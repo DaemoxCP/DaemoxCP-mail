@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -161,14 +161,14 @@ public final class MailboxAddressMap {
             boolean fileCurrent = true;
             if (aliasesFile) {
                 Path own = Path.of(dir, FILE);
-                String expected = mapText(Files.readString(Path.of(dir, ALIASES), StandardCharsets.UTF_8));
-                fileCurrent = expected == null || (Files.isRegularFile(own, LinkOption.NOFOLLOW_LINKS)
-                        && expected.equals(Files.readString(own, StandardCharsets.UTF_8)));
+                String expected = mapText(FileText.read(Path.of(dir, ALIASES)));
+                fileCurrent = expected == null || (Files.isRegularFile(own)
+                        && expected.equals(FileText.read(own)));
             }
             Decision d = decide(installed, dir, maps, aliasesFile, fileCurrent);
             switch (d.action()) {
                 case NOTHING -> { return; }
-                case LEFT_ALONE -> { LOGGER.warning("[MailboxAddressMap] " + d.reason()); return; }
+                case LEFT_ALONE -> { LOGGER.info("[MailboxAddressMap] " + d.reason()); return; }
                 case ADD, REWRITE -> add(Path.of(dir), d);
             }
         } catch (Throwable t) {
@@ -178,13 +178,13 @@ public final class MailboxAddressMap {
 
     private static void add(Path dir, Decision d) throws Exception {
         Path aliases = dir.resolve(ALIASES), file = dir.resolve(FILE), mainCf = dir.resolve("main.cf");
-        String text = mapText(Files.readString(aliases, StandardCharsets.UTF_8));
+        String text = mapText(FileText.read(aliases));
         if (text == null) {
-            LOGGER.warning("[MailboxAddressMap] " + aliases + " does not have exactly one query line: left as it is, and no catch-all can be created");
+            LOGGER.info("[MailboxAddressMap] " + aliases + " does not have exactly one query line: left as it is, and no catch-all can be created");
             return;
         }
-        if (!Files.isRegularFile(mainCf, LinkOption.NOFOLLOW_LINKS)) {
-            LOGGER.warning("[MailboxAddressMap] " + mainCf + " not found: left as it is");
+        if (!Files.isRegularFile(mainCf)) {
+            LOGGER.info("[MailboxAddressMap] " + mainCf + " not found: left as it is");
             return;
         }
         byte[] mainBefore = Files.readAllBytes(mainCf);
@@ -261,9 +261,10 @@ public final class MailboxAddressMap {
 
     /** Atomic write, with the owner, group and permissions of another file (the aliases map). */
     static void writeLike(Path file, String text, PosixFileAttributes like) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, text, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(text));
         restoreAttributes(tmp, like);
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

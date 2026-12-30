@@ -101,7 +101,6 @@ is always zero. A test that does not start at all, read that way, looks passed.
 
     java -De2e.vm=yes -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.AddressTransformLinksTest   (VM, as root, real /var/vmail)
 
-    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.SieveRulesRefreshTest
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.system.DovecotMasterUserTest   (VM, as root, real doveadm)
 
@@ -384,7 +383,7 @@ what each number counts. The senders from outside are addresses of the run's dom
 Postfix refuses it as a sender.
 
 `MenuReinstall` is not a test but the driver of the full reinstallation from the menu
-(`ReinstallJob.runFromMenu`, the same function as the menu entry: it starts it detached with
+(`ServerInstallation.start`, the same function as the menu entry: it starts it detached with
 daemon(8) and follows its log) on a server where the panel has already started: it unlocks the
 protected packages, runs the script with the panel's turn, locks them again. It stops the mail,
 empties `/var/vmail` and changes the panel's MySQL password: only on a clone of a boot environment,
@@ -663,6 +662,9 @@ leaves behind the sentences that send to it. The names of other programs are in 
 `notice-kinds.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): in the scripts
 of every page, no notice of a fixed kind says words that depend on how it went. On the pages before 25/12/2026 it names
 six: "Done" in red on Home and for the permanent bans, four answers of the Security page said without looking at them.
+
+`silent-copies.js` (node, no browser, no panel; called by check-pages.sh; the same file in DaemoxCP Web): a copy the
+browser does not let the panel make is said, on every page (`panelCopy`). On the pages before 29/12/2026 it names nine.
 
 `refused-answers-browser-test.js` (Playwright, simulated server): a refused answer said as one on the pages that draw
 what comes back (`panelRefused`, panel-reboot.js): the DNS check of a domain; "fix everything" of Fail2ban, Unbound and
@@ -1185,17 +1187,6 @@ it cannot write: the conversion runs the panel's mail configuration script, whic
 the alias part is skipped, saying so (otherwise folders in `/var/vmail` and Postfix and Dovecot reloaded). As nobody the
 test gives the vault a public key of its own in its temporary secrets folder, as root writes it for the web part.
 Measured on 10/11/2026 on the VM: 36 OK; with SSLMailServer as before 8 fail, one for each place that saves rules.
-
-**SieveRulesRefreshTest** — a Sieve filter that moves or copies to a folder that is not there yet creates it (finding
-229), and the panel's rules already written are written again from the database at start, where they differ from what
-the panel writes now. Before, «Move» to a new folder (also the dialog's own suggestion, INBOX.Filtered) moved nothing:
-Dovecot answered «Mailbox doesn't exist» and the message stayed in INBOX (seen on the real server and on the VM). The
-generator writes `fileinto :create` (require "mailbox"); SieveForcedKeep still recognises the require line of before.
-With a fake store of rule files and the real generator: a file of before written again once and the second run writes
-nothing; today's text, a script written by hand and a mailbox without rules or file untouched; a missing file with
-rules in the database written; a refused write counted by the mailbox's number. On the VM SieveActionsE2ETest case 9
-does it with real deliveries: the text of before leaves the message in INBOX and makes no folder, the refresh writes
-it again (compiled by sievec), then the folder is made and the message is only there; a copy too.
 
 **SieveBinariesTest** — the panel's Sieve rules compiled by the Pigeonhole installed now (finding 241). After the move
 to Dovecot 2.4 the binaries next to the panel's rules were still 2.3's (header version 02 against 03): Dovecot compiled
@@ -2525,6 +2516,12 @@ of the logs page (spam found, active mailboxes, from `/api/stats`) in Chromium, 
 simulated server: a count the server read is shown as it is, 0 included; one it did not read (null, or missing when
 MySQL is down) is shown as "-", never as 0 (until 16/12/2026 the pages wrote 0 for both); the logs page asks
 `/api/stats` with GET, its only method; the labels say what is counted, read from both language files by key.
+
+**StatisticsRowsTest** — the counts of the Statistics page in the test MySQL: one row a day for each mailbox, domain and
+the whole server however often they are counted, the many rows a day of before 29/12/2026 summed right, a deleted domain
+under "Deleted domains" with the server's totals unchanged, and the two foreign keys an older panel made taken away.
+
+    java -Dmysql.port=33062 -Dmysql.password=... -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.webserver.StatisticsRowsTest
 
 **MailTrafficStatsTest** — `/api/stats`' answer (`MailTrafficHandlers.statsJson`): the spam Rspamd found and the
 active mailboxes, null where Rspamd's controller or the database was silent, a real 0 kept, and nothing else (until

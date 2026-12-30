@@ -93,7 +93,7 @@ final class AdminHandlers {
      *
      *  GET  ?action=list
      *  POST {action: create, username, email, role} | {action: update, id, role, email}
-     *       | {action: delete, id} | {action: vault_backup_key} | {action: vault_rotate_key}
+     *       | {action: delete, id} | {action: vault_backup_key} | {action: vault_rotate_key} | {action: vault_copies, keep}
      */
     void handleApiAdmins(HttpExchange exchange) throws IOException {
         Optional<WebSessions.Current> session = server.currentSession(exchange);
@@ -135,13 +135,14 @@ final class AdminHandlers {
             JSONObject req = new JSONObject(body);
             String action = req.optString("action", "");
 
-            if ("vault_backup_key".equals(action) || "vault_rotate_key".equals(action)) {
+            if ("vault_backup_key".equals(action) || "vault_rotate_key".equals(action) || "vault_copies".equals(action)) {
                 if (!AuthStore.may(me, "vault.manage")) {
                     server.sendJsonError(exchange, 403, I18n.tr("server.admins.forbidden"));
                     return;
                 }
                 // The recent confirmation was already asked for by the route's filter (Access.needsConfirmation).
-                if ("vault_backup_key".equals(action)) vaultBackupKey(response, me, ip);
+                if ("vault_copies".equals(action)) vaultCopies(req, response, me, ip);
+                else if ("vault_backup_key".equals(action)) vaultBackupKey(response, me, ip);
                 else vaultRotateKey(response, me, ip);
                 server.sendJsonResponse(exchange, response);
                 return;
@@ -232,6 +233,25 @@ final class AdminHandlers {
             response = new JSONObject().put("success", false).put("error", I18n.tr("server.requestFailed"));
         }
         server.sendJsonResponse(exchange, response);
+    }
+
+    /** Whether a readable copy of the mailboxes' passwords is kept (PasswordCopies): without them the keys go too. */
+    private void vaultCopies(JSONObject req, JSONObject response, AuthStore.Admin me, String ip) {
+        if (!(req.opt("keep") instanceof Boolean keep)) {
+            response.put("success", false).put("error", I18n.tr("server.badRequest"));
+            return;
+        }
+        try {
+            int deleted = org.daemoxcp.mail.security.PasswordCopies.set(keep, Main.mailDatabase);
+            response.put("success", true).put("deleted", deleted).put("message", keep ? I18n.tr("server.copies.kept")
+                    : I18n.tr("server.copies.notKept", java.util.Map.of("n", deleted)));
+            server.audit.logAudit("MAILBOX_PASSWORD_COPIES_CHANGED", ip, "admin_id=" + me.id() + (keep ? " a readable copy is kept from now on"
+                    : " no readable copy is kept: " + deleted + " deleted, with their keys"));
+        } catch (Exception e) {
+            SSLMailServer.LOGGER.log(Level.WARNING, "The choice on the password copies failed", e);
+            response.put("success", false).put("error", I18n.tr("server.copies.failed", java.util.Map.of(
+                    "file", String.valueOf(org.daemoxcp.mail.security.PasswordCopies.file()))));
+        }
     }
 
     /** Exports the private key of the vault in base64, for the backup copy. Only the root (the route is its own). */

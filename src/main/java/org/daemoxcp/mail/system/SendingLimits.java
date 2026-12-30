@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONObject;
@@ -374,6 +375,9 @@ public final class SendingLimits {
         limitsAt = 0;
     }
 
+    /** The panel answers Postfix: only then Postfix is told to ask it. */
+    static boolean answering() { return server != null; }
+
     /** The service, once per process. True if it is listening. */
     public static synchronized boolean start() {
         if (server != null) return true;
@@ -504,7 +508,7 @@ public final class SendingLimits {
 
     private static void load(Counter counter, Path file) {
         try {
-            if (Files.exists(file)) counter.load(Files.readString(file, StandardCharsets.UTF_8), Instant.now().getEpochSecond());
+            if (Files.exists(file)) counter.load(FileText.read(file), Instant.now().getEpochSecond());
         } catch (IOException e) {
             LOGGER.warning("[SendingLimits] cannot read " + file + ": counting starts again");
         }
@@ -527,7 +531,7 @@ public final class SendingLimits {
             Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
             Files.deleteIfExists(tmp);
             Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(text));
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (Exception e) {
             LOGGER.warning("[SendingLimits] cannot save " + file.getFileName() + ": " + e.getMessage());

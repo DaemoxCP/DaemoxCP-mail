@@ -35,10 +35,14 @@ public class DnsSetupTest {
         final Map<String, String> rc = new LinkedHashMap<>();
         final List<String> calls = new ArrayList<>();
         List<String> network = new ArrayList<>(List.of("192.0.2.1", "192.0.2.2"));
-        boolean runs, port853 = true, signatures = true, breaks, setupFails;
+        boolean runs, port853 = true, signatures = true, certificate = true, breaks, setupFails;
         /** Servers that answer, besides the services' own. */
         List<String> alive = new ArrayList<>(List.of("192.0.2.1", "192.0.2.2", "198.51.100.53"));
         String port53 = "";
+        /** What resolvconf(8) was told by each network card: what dhclient says to it, which the old step's line changes. */
+        final Map<String, String> told = new LinkedHashMap<>();
+        /** A command that does not work. */
+        String fails = "nothing";
 
         Machine(Path dir) throws Exception {
             etc = Files.createDirectories(dir.resolve("etc"));
@@ -46,6 +50,8 @@ public class DnsSetupTest {
             DnsSetup.resolvConf = etc.resolve("resolv.conf");
             DnsSetup.resolvconfConf = etc.resolve("resolvconf.conf");
             DnsSetup.unbound = unbound;
+            DnsSetup.dhclientConf = etc.resolve("dhclient.conf");
+            DnsSetup.leases = Files.createDirectories(dir.resolve("leases"));
             DnsSetup.state = Files.createDirectories(dir.resolve("state"));
             DnsSetup.runner = this;
             DnsSetup.patience = Duration.ZERO;
@@ -65,6 +71,7 @@ public class DnsSetupTest {
 
         @Override public Shell.Result run(Duration limit, String... c) {
             calls.add(String.join(" ", c));
+            if (String.join(" ", c).contains(fails)) return r(1, "it does not work: " + fails, c);
             try {
                 return r(0, answer(c), c);
             } catch (Exception e) {
@@ -81,10 +88,17 @@ public class DnsSetupTest {
                     for (int i = 1; i < c.length; i++) rc.put(c[i].substring(0, c[i].indexOf('=')), c[i].substring(c[i].indexOf('=') + 1));
                     return "";
                 }
-                case "install" -> { Files.createDirectories(Path.of(c[c.length - 1])); return ""; }
+                case "nc" -> { if (!port853) throw new Exception("timed out"); return ""; }
                 case "sh" -> {
+                    if (c[2].contains("resolvconf -a")) {
+                        told.put(c[5], c[4]);
+                        network = new ArrayList<>(DnsChoice.named(c[4]));
+                        resolvconf();
+                        return "";
+                    }
                     // From inside the real folder, a new file under the name: what install -S does.
                     Path dir = Path.of(c[4]);
+                    if (c.length == 5) { Files.createDirectories(dir.resolve("conf.d")); return ""; }
                     if (!dir.toRealPath().equals(dir)) throw new Exception("not the real folder");
                     Path to = dir.resolve(c[c.length - 1]);
                     Files.deleteIfExists(to);
@@ -93,6 +107,7 @@ public class DnsSetupTest {
                 }
                 case "service" -> { return service(c[2]); }
                 case "resolvconf" -> {
+                    if (c.length == 3 && c[1].equals("-l")) return told.getOrDefault(c[2], "");
                     if (c[1].equals("-l")) return network.isEmpty() ? "" : "# resolv.conf from vtnet0\nnameserver " + String.join("\nnameserver ", network);
                     resolvconf();
                     return "";
@@ -142,7 +157,7 @@ public class DnsSetupTest {
             Path f = unbound.resolve("forward.conf");
             if (!Files.exists(f)) return true;
             String text = Files.readString(f);
-            if (text.contains("upstream: yes") ? !port853 : false) return false;
+            if (text.contains("upstream: yes") && !(port853 && certificate)) return false;
             return signatures;
         }
 
@@ -157,6 +172,11 @@ public class DnsSetupTest {
     static DnsSetup.Outcome to(String kind, String typed) {
         DnsSetup.Outcome o = DnsSetup.change(DnsSetup.chosen(kind, typed), s -> { });
         return o;
+    }
+
+    static List<Kind> inUse() {
+        DnsChoice now = DnsSetup.now();
+        return DnsSetup.options().stream().filter(o -> DnsSetup.used(o, now)).map(DnsChoice::kind).toList();
     }
 
     static boolean all(DnsSetup.Outcome o, DnsSetup.State worst) {
@@ -209,8 +229,15 @@ public class DnsSetupTest {
         m.port853 = false;
         o = to("quad9", "");
         check("a network that stops port 853: the same service without encryption, and said", o.done() && DnsSetup.now().kind() == Kind.QUAD9 && !DnsSetup.now().encrypted()
-                && o.checks().stream().anyMatch(c -> c.state() == DnsSetup.State.NOTE));
+                && o.checks().stream().anyMatch(c -> c.state() == DnsSetup.State.NOTE && c.text().contains("853")));
         m.port853 = true;
+        to("own", "");
+        m.certificate = false;
+        m.calls.clear();
+        o = to("quad9", "");
+        check("the port is open and the service does not answer encrypted: back, never without encryption and with a reason nobody looked at (" + o.checks() + ")",
+                !o.done() && m.files().equals(was) && m.calls.stream().noneMatch(c -> c.contains("local_unbound_forwarders=9.9.9.9 ")) && !o.checks().toString().contains("853"));
+        m.certificate = true;
         to("own", "");
         check("  and back to itself: as it was", m.files().equals(was));
         m.signatures = false;
@@ -219,7 +246,7 @@ public class DnsSetupTest {
         m.signatures = true;
         m.setupFails = true;
         o = to("google", "");
-        check("the setup fails: back, with its own words", !o.done() && m.files().equals(was) && o.checks().toString().contains("no space left"));
+        check("the setup fails: back at once, with its own words", m.calls.stream().noneMatch(c -> c.contains("local_unbound_forwarders=8.8.8.8 ")) && !o.done() && m.files().equals(was) && o.checks().toString().contains("no space left"));
         m.setupFails = false;
         Path good = DnsSetup.resolvconfConf;
         DnsSetup.resolvconfConf = dir.resolve("no-such-folder/resolvconf.conf");
@@ -242,6 +269,43 @@ public class DnsSetupTest {
         DnsSetup.runner = whole;
         check("at the next start: the DNS of before is back", DnsSetup.undoCut() && m.files().equals(was) && DnsSetup.now().kind() == Kind.OWN);
         check("  once only", !DnsSetup.undoCut());
+
+        System.out.println("\n== What it was cannot be written down ==");
+        was = m.files();
+        Path half = DnsSetup.state.resolve(".new-dns-before.json");
+        Files.createDirectories(half.resolve("in the way"));
+        o = to("google", "");
+        check("said as that, nothing touched, and nothing to put back (" + o.text() + ")", !o.done() && o.text().equals(I18n.tr("dns.notKept")) && m.files().equals(was) && !DnsSetup.cut());
+        Files.delete(half.resolve("in the way"));
+        check("  once it can: changed", to("google", "").done() && to("own", "").done() && !Files.exists(half));
+
+        System.out.println("\n== The way back itself does not work ==");
+        for (String what : List.of("local_unbound onerestart", "sysrc local_unbound_tls=", "unbound.conf")) {
+            to("own", "");
+            to("google", "");
+            to("own", "");
+            was = m.files();
+            m.signatures = false;
+            m.fails = what;
+            // A file: the folder it is placed in refuses it.
+            boolean file = what.equals("unbound.conf");
+            if (file) m.fails = "sh " + m.unbound + " ";
+            o = to("cloudflare", "");
+            check("a change that does not work, and its way back neither (" + what + "): said, and what it was is kept (" + o.text() + ")", !o.done() && DnsSetup.cut() && !DnsSetup.undoCut() && DnsSetup.cut());
+            m.fails = "nothing";
+            m.signatures = true;
+            check("  tried again once it can: all of it is back, once", DnsSetup.undoCut() && m.files().equals(was) && !DnsSetup.cut() && !DnsSetup.undoCut());
+        }
+        m.signatures = false;
+        m.fails = "local_unbound onerestart";
+        to("cloudflare", "");
+        Files.writeString(DnsSetup.resolvConf, "# mine\nnameserver 192.0.2.53\n");
+        check("the files are back and only the service is not: whoever puts the DNS right by hand meanwhile does not find it written over", !DnsSetup.undoCut() && !DnsSetup.undoCut()
+                && Files.readString(DnsSetup.resolvConf).equals("# mine\nnameserver 192.0.2.53\n"));
+        m.signatures = true;
+        m.fails = "nothing";
+        check("a DNS chosen meanwhile puts it right too, and nothing is left to go back to", to("quad9", "").done() && DnsSetup.now().kind() == Kind.QUAD9 && !DnsSetup.cut());
+        to("own", "");
 
         System.out.println("\n== What is not the panel's to change ==");
         m.runs = false;
@@ -279,6 +343,49 @@ public class DnsSetupTest {
         check("the provider's are the network's", DnsSetup.now().kind() == Kind.NETWORK && DnsSetup.networks().equals(List.of("198.51.100.53")));
         check("chosen another, then theirs again: the same file", to("google", "").done() && to("network", "").done() && Files.readString(DnsSetup.resolvConf).replace("\n\n", "\n").endsWith(first));
 
+        System.out.println("\n== The menu of before had written Cloudflare's servers, and hidden the network's ==");
+        String line = "supersede domain-name-servers 1.1.1.1, 1.0.0.1;";
+        for (boolean dhcp : new boolean[] { true, false }) {
+            m = new Machine(dir.resolve("old-" + dhcp));
+            String written = "nameserver 1.1.1.1\nnameserver 1.0.0.1\nnameserver 2606:4700:4700::1111\nnameserver 2606:4700:4700::1001\n";
+            Files.writeString(DnsSetup.resolvConf, written);
+            Files.writeString(DnsSetup.dhclientConf, "# mine\nsend host-name \"here\";\n" + line + "\n");
+            m.network = new ArrayList<>(dhcp ? List.of("1.1.1.1", "1.0.0.1") : List.of());
+            if (dhcp) {
+                m.told.put("vtnet0", "# resolv.conf from vtnet0\nsearch example.net\nnameserver 1.1.1.1\nnameserver 1.0.0.1\n");
+                Files.writeString(DnsSetup.leases.resolve("dhclient.leases.vtnet0"), "lease {\n  option domain-name-servers 203.0.113.1;\n}\nlease {\n  interface \"vtnet0\";\n"
+                        + "  option routers 192.0.2.254;\n  option domain-name-servers 192.0.2.1, 192.0.2.2;\n  renew 2 2026/12/29 10:00:00;\n}\n");
+            }
+            check((dhcp ? "DHCP" : "fixed addresses") + ": in use is Cloudflare, asked directly", DnsSetup.now().kind() == Kind.CLOUDFLARE && !DnsSetup.now().encrypted());
+            check("  the network's own servers: " + DnsSetup.networks(), DnsSetup.networks().equals(dhcp ? List.of("192.0.2.1", "192.0.2.2") : List.of()));
+            check("  and they can be chosen only where the network gives some", dhcp == DnsSetup.options().stream().anyMatch(c -> c.kind() == Kind.NETWORK));
+            if (dhcp) {
+                o = to("network", "");
+                check("  chosen: asked, and the line that hid them is gone, the rest of the file is not (" + o.text() + ")", o.done() && DnsSetup.now().servers().equals(List.of("192.0.2.1", "192.0.2.2"))
+                        && Files.readString(DnsSetup.dhclientConf).equals("# mine\nsend host-name \"here\";\n"));
+                check("  what tells the system of a change of network now says the network's own, its domain kept: " + m.told.get("vtnet0").replace("\n", " | "),
+                        m.told.get("vtnet0").equals("search example.net\nnameserver 192.0.2.1\nnameserver 192.0.2.2\n"));
+            }
+            check("  another one chosen: made, and the line is gone too", to("google", "").done() && !Files.readString(DnsSetup.dhclientConf).contains("supersede"));
+        }
+
+        System.out.println("\n== A network that gives a public service's addresses ==");
+        m = new Machine(dir.resolve("c"));
+        m.network = new ArrayList<>(List.of("1.1.1.1", "1.0.0.1"));
+        m.resolvconf();
+        check("asked directly: the service is named, and the choice in use is the network's", DnsSetup.now().kind() == Kind.CLOUDFLARE && inUse().equals(List.of(Kind.NETWORK)) && !DnsSetup.usesTyped(DnsSetup.now()));
+        DnsSetup.startCheck();
+        for (int i = 0; i < 200 && DnsSetup.status().has("step"); i++) Thread.sleep(25);
+        String seen = DnsSetup.status().getJSONObject("last").toString();
+        check("  looked at: it works, and no fault is made up (" + seen + ")", DnsSetup.status().getJSONObject("last").getBoolean("done") && !seen.contains("\"bad\"") && !seen.contains("853") && !DnsSetup.status().getBoolean("signed"));
+        check("  the service chosen: then it is that one, encrypted", to("cloudflare", "").done() && DnsSetup.now().encrypted() && inUse().equals(List.of(Kind.CLOUDFLARE)));
+        m.signatures = false;
+        m.alive.add("1.1.1.1");
+        check("the same address typed, and asked directly: it is the typed one", to("custom", "1.1.1.1").done() && inUse().equals(List.of(Kind.NETWORK)) == false && DnsSetup.usesTyped(DnsSetup.now())
+                && DnsSetup.status().getBoolean("customUsed"));
+        m.signatures = true;
+        m = new Machine(dir.resolve("d"));
+
         System.out.println("\n== The browser ==");
         var s = DnsSetup.start("nobody", "", (d, n) -> { });
         check("a wrong choice is answered at once", !s.optBoolean("success", true) && !s.optString("error").isBlank());
@@ -293,10 +400,21 @@ public class DnsSetupTest {
         check("the checks alone", DnsSetup.startCheck().getBoolean("success"));
         for (int i = 0; i < 200 && DnsSetup.status().has("step"); i++) Thread.sleep(25);
         check("  well, and nothing changed", DnsSetup.status().getJSONObject("last").getBoolean("done") && m.files().equals(was));
+        check("  whoever loads the page again is told", DnsSetup.status().getJSONObject("last").getBoolean("recent"));
         m.breaks = true;
         DnsSetup.startCheck();
         for (int i = 0; i < 200 && DnsSetup.status().has("step"); i++) Thread.sleep(25);
         check("  with no answer: not well, and what to do is said", !DnsSetup.status().getJSONObject("last").getBoolean("done"));
+
+        System.out.println("\n== The server's time, written as the reader writes one ==");
+        String english = TimeSetup.written("2026-12-30T00:06 CET");
+        I18n.setCurrent("it");
+        String italian = TimeSetup.written("2026-12-30T00:06 CET"), offset = TimeSetup.written("2026-12-30T21:36 +0330");
+        I18n.setCurrent("en");
+        check("in English: " + english, english.contains("Dec 30, 2026") && english.contains("12:06 AM") && english.endsWith(" CET"));
+        check("in Italian: " + italian, italian.startsWith("30 dic 2026") && italian.contains("00:06") && italian.endsWith(" CET"));
+        check("a zone without letters: " + offset, offset.contains("21:36") && offset.endsWith(" +0330"));
+        check("what is not a time stays as it came", TimeSetup.written("").isEmpty() && TimeSetup.written("date: no").equals("date: no"));
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

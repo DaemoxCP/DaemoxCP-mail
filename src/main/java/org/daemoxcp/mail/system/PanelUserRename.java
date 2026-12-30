@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -195,7 +196,7 @@ public final class PanelUserRename {
         }
         @Override public List<String> groups() {
             try {
-                return Files.readAllLines(Path.of("/etc/group"));
+                return FileText.lines(Path.of("/etc/group"));
             } catch (IOException e) {
                 return List.of();
             }

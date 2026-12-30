@@ -15,7 +15,7 @@
 {{part:bans-card}}
             <!-- Setup Wizard / Health Check -->
             <div class="card mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="card-heading"><i class="fas fa-stethoscope me-2" aria-hidden="true"></i>{{t:sec.f2bState}} <small class="ms-2" id="fhcOverallStatus"></small></h2>
                     <div class="d-flex gap-2 flex-wrap">
                         <button class="btn btn-sm btn-warning d-none" id="btnFixAll" data-on-click="runFhcFixAll()">
@@ -56,7 +56,7 @@
 
             <!-- Postfix Aliases Health / Auto-fix -->
             <div class="card mb-4">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <h2 class="card-heading"><i class="fas fa-at me-2" aria-hidden="true"></i>{{t:sec.paliasTitle}} <small class="ms-2" id="paliasOverallBadge"></small></h2>
                     <div class="d-flex gap-2">
                         <button class="btn btn-sm btn-warning d-none" id="paliasFixBtn" data-on-click="paliasFix()">
@@ -211,7 +211,7 @@
                             <div class="card-body py-2">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <strong>${escHtml(jail.name)}</strong>
-                                    <span class="badge bg-danger">${escHtml(tn('sec.bannedN', jail.currently_banned))}</span>
+                                    <span class="badge ${jail.currently_banned > 0 ? 'bg-danger' : 'bg-secondary'}">${escHtml(tn('sec.bannedN', jail.currently_banned))}</span>
                                 </div>
                                 <small class="text-muted">
                                     ${escHtml(t('sec.jailCounts', { failed: jail.currently_failed, total: jail.total_banned }))}
@@ -240,7 +240,7 @@
                             <i class="fas fa-${event.action === 'ban' ? 'ban text-danger' : 'unlock text-success'}" aria-hidden="true"></i>
                             <span class="ip-badge">${escHtml(event.ip)}</span>
                             <span class="text-muted ms-2">${escHtml(event.jail)}</span>
-                            <small class="float-end text-muted">${event.timestamp ? new Date(event.timestamp).toLocaleString(window.I18N_LANG) : ''}</small>
+                            <small class="float-end text-muted">${event.timestamp ? panelDateTime(event.timestamp) : ''}</small>
                         </div>
                     `).join('') || '<p class="text-muted">' + escHtml(t('sec.noRecent')) + '</p>';
                     document.getElementById('recentBans').innerHTML = recentHtml;

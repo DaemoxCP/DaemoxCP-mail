@@ -258,6 +258,7 @@ public class TerminalMenuTest {
         System.out.println("\n== " + lang + ": the pages ==");
         TerminalMenu.closes = () -> "";
         TerminalMenu.ipfw = () -> false;
+        TerminalMenu.rules = () -> "/usr/local/etc/pf.conf";
         TerminalMenu.firewall = () -> PfPolicy.Whose.NOBODYS;
         MenuAnswers.mailName(name -> null);
         MenuChoices.set(MenuChoices.ADMIN, "");
@@ -317,12 +318,16 @@ public class TerminalMenuTest {
             clear();
             type(MAIL);
             key(KeyType.Enter, KeyType.Enter);
-            check("a mail server here already (" + (others ? "somebody else's" : "the panel's") + "): asked, with its button", page("what is here", t(lang, others ? "console.install" : "console.reinstall")));
+            check("a mail server here already (" + (others ? "somebody else's" : "the panel's") + "): asked, with its button", page("what is here", t(lang, others ? "console.guide.goOn" : "console.reinstall")));
+            if (others) {
+                key(KeyType.ArrowRight, KeyType.Enter);
+                check("  then what is about to be installed, as on a new server", page(t(lang, "console.setup.intro", Map.of("name", MAIL)), "[x] " + t(lang, "console.setup.what.mail"), t(lang, "console.install")));
+            }
             key(KeyType.Escape);
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }
         TerminalMenu.here = () -> "";
-        for (PfPolicy.Whose whose : List.of(PfPolicy.Whose.NOBODYS, PfPolicy.Whose.OTHERS)) {
+        for (PfPolicy.Whose whose : PfPolicy.Whose.values()) {
             TerminalMenu.firewall = () -> whose;
             key('3');
             page(t(lang, "console.guide.mail.name.title"), t(lang, "console.guide.mail.name.text"));
@@ -332,7 +337,7 @@ public class TerminalMenuTest {
             check("the installation: its name, all it puts, how long it takes, the buttons", page(t(lang, "console.setup.intro", Map.of("name", MAIL)), "[x] " + t(lang, "console.setup.what.mail"),
                     "[x] " + t(lang, "console.setup.what.filters"), "[x] " + t(lang, "console.setup.what.webmail"), "[x] " + t(lang, "console.setup.what.mysql"), "[x] " + t(lang, "console.setup.what.guard"),
                     t(lang, "console.setup.time"), t(lang, "console.install"), t(lang, "console.back")));
-            check("  and what it does to the firewall (" + whose + ")", page(t(lang, whose == PfPolicy.Whose.NOBODYS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn()))));
+            check("  and what it does to the firewall (" + whose + ")", page(t(lang, whose != PfPolicy.Whose.OTHERS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn(), "file", "/usr/local/etc/pf.conf"))));
             key(KeyType.Escape);
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }
@@ -361,7 +366,7 @@ public class TerminalMenuTest {
         check("installed: said, with where to install again", page(t(lang, "console.setup.allHere")));
         key(KeyType.Enter);
         page(menu1);
-        Map<String, Object> on = Map.of("service", "daemoxcp_mail", "ports", PfPolicy.portsLetIn());
+        Map<String, Object> on = Map.of("service", "daemoxcp_mail", "ports", PfPolicy.portsLetIn(), "file", "/usr/local/etc/pf.conf");
         for (PfPolicy.Whose whose : List.of(PfPolicy.Whose.NOBODYS, PfPolicy.Whose.OTHERS)) {
             TerminalMenu.firewall = () -> whose;
             key('4');
@@ -420,7 +425,7 @@ public class TerminalMenuTest {
                 s.why.equals("console.setup.mysqlOthers") && s.aside.equals("service mysql-server onestop && mv /var/db/mysql /var/db/mysql.old"));
         s = read.apply(List.of(begins, over, said.apply(org.daemoxcp.mail.scripts.MailInstallDatabase.BROKEN), "[InnoDB] The data files are of a newer version", "[Server] Aborting", aside.get(0)));
         check("a MySQL that does not start: its first words, and the command: " + s.aside,
-                s.why.equals("console.setup.mysqlBroken") && s.last.contains("newer version") && s.aside.equals("mv /var/db/mysql /var/db/mysql.old"));
+                s.why.equals("console.setup.mysqlBroken") && s.last.contains("newer version") && s.aside.equals("service mysql-server onestop; mv /var/db/mysql /var/db/mysql.old"));
         for (String lang : List.of("en", "it")) for (String k : List.of("download", "mysqlOthers", "mysqlBroken"))
             check(lang + ": " + k + " has its words and its remedy", !t(lang, "console.setup." + k).startsWith("console.") && !t(lang, "console.setup." + k + ".fix").startsWith("console."));
     }
@@ -559,7 +564,13 @@ public class TerminalMenuTest {
         String said = ConsoleCommands.makeChosenAdministrator();
         AuthStore.Admin a = AuthStore.adminByUsername("owner").orElse(null);
         check("the one given in step 2 is made: " + said, a != null && a.role().equals("superadmin") && "owner@example.net".equals(a.email()) && a.active());
-        check("  and not kept beside the panel any more", MenuChoices.get(MenuChoices.ADMIN).isEmpty() && MenuChoices.get(MenuChoices.ADMIN_EMAIL).isEmpty());
+        check("  still written: the installation is not over yet", MenuChoices.get(MenuChoices.ADMIN).equals("owner"));
+        Main.mailDatabase.dropAllTables();
+        ConsoleCommands.database();
+        check("  cut off there and tried again from empty tables: made again", ConsoleCommands.makeChosenAdministrator().equals(said) && AuthStore.adminByUsername("owner").isPresent());
+        a = AuthStore.adminByUsername("owner").orElse(null);
+        ConsoleCommands.forgetChosenAdministrator();
+        check("  over: not kept beside the panel any more", MenuChoices.get(MenuChoices.ADMIN).isEmpty() && MenuChoices.get(MenuChoices.ADMIN_EMAIL).isEmpty());
         check("  again: nothing to make, nothing said", ConsoleCommands.makeChosenAdministrator().isEmpty());
         MenuChoices.set(MenuChoices.ADMIN, "another");
         MenuChoices.set(MenuChoices.ADMIN_EMAIL, "another@example.net");

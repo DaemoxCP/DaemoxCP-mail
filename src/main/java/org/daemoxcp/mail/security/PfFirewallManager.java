@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.util.WholeFile;
@@ -14,7 +15,7 @@ import java.util.logging.Logger;
 
 /**
  * pf firewall management with:
- *  - Manual CIDR whitelist/blacklist (e.g. 109.105.211.0/24)
+ *  - Manual CIDR whitelist/blacklist (e.g. 198.51.100.0/24)
  *  - Country whitelist/blacklist via GeoIP (CIDR ranges from ipdeny.com)
  *  - Separate 'panel-fw' anchor on /etc/pf.conf
  *  - Atomic apply with syntax check + rollback
@@ -143,6 +144,12 @@ public class PfFirewallManager {
     }
 
     /**
+     * The mail's ports have changed (POP3 on or off): the rules by country cover the new ones too, at once. Until 29/12/2026 only from the
+     * panel's next start: in between, POP3 answered every country. Rules changed by hand stay as they are.
+     */
+    public static void portsChanged() { org.daemoxcp.mail.system.HandEdits.tend(place()); }
+
+    /**
      * The panel-fw anchor again, from the saved state, without starting the background jobs: for the console, which changes
      * the IPv4/IPv6 choice (Main --ip-family) and then exits. The anchor depends on the choice (refusing the closed
      * family is its first rule): from the page /api/ip-family already reloads it, from the console nobody
@@ -237,7 +244,7 @@ public class PfFirewallManager {
         Path p = stateDir().resolve(STATE_NAME);
         try {
             if (!Files.exists(p, LinkOption.NOFOLLOW_LINKS)) return;
-            String content = Files.readString(p);
+            String content = FileText.read(p);
             org.json.JSONObject j = new org.json.JSONObject(content);
             state.mode = Mode.valueOf(j.optString("mode", "CIDR_ONLY"));
             state.enabled = j.optBoolean("enabled", false);
@@ -536,10 +543,10 @@ public class PfFirewallManager {
         synchronized (APPLY) {
             try {
                 if (!Files.exists(anchorFile)) return new ListsLoaded(false, null);
-                List<Path> lists = listsInUse(Files.readString(anchorFile, StandardCharsets.UTF_8));
+                List<Path> lists = listsInUse(FileText.read(anchorFile));
                 if (lists.isEmpty()) return new ListsLoaded(false, null);
                 long addresses = 0;
-                for (Path list : lists) if (Files.exists(list)) addresses += countCidr(Files.readString(list));
+                for (Path list : lists) if (Files.exists(list)) addresses += countCidr(FileText.read(list));
                 room.accept(addresses);
                 Shell.Result load = Shell.run(Duration.ofSeconds(20), "/sbin/pfctl", "-a", anchor, "-f", anchorFile.toString());
                 return new ListsLoaded(true, load.success() ? null : load.output().trim());
@@ -574,7 +581,7 @@ public class PfFirewallManager {
             Path p = Paths.get(GEOIP_DIR, cc.toLowerCase() + ".zone");
             if (!Files.exists(p)) return 0;
             int n = 0;
-            for (String line : Files.readAllLines(p)) {
+            for (String line : FileText.lines(p)) {
                 String t = line.trim();
                 if (!t.isEmpty() && !t.startsWith("#") && t.matches("^[0-9a-fA-F:.]+/\\d+\\s*$")) n++;
             }
@@ -604,7 +611,7 @@ public class PfFirewallManager {
         StringBuilder sb = new StringBuilder();
         sb.append("# Anchor panel-fw — written by DaemoxCP Mail\n");
         sb.append("# Generated: ").append(Instant.now()).append("\n");
-        sb.append("# Do NOT edit by hand: it is overwritten.\n\n");
+        sb.append("# What you change by hand stays, until you choose the panel's rules again on its pages.\n\n");
         if (state.mode == Mode.DISABLED) return sb.append(anchorBody(state, List.of(), null)).toString();
         List<String> geoFiles = new ArrayList<>();
         if (state.mode == Mode.GEO_WHITELIST || state.mode == Mode.GEO_BLACKLIST) {
@@ -732,7 +739,7 @@ public class PfFirewallManager {
 
             // Persistence in /etc/sysctl.conf
             Path sysctl = Paths.get("/etc/sysctl.conf");
-            String existing = Files.exists(sysctl) ? Files.readString(sysctl) : "";
+            String existing = Files.exists(sysctl) ? FileText.read(sysctl) : "";
             // Remove any old net.pf.request_maxcount= lines
             StringBuilder cleaned = new StringBuilder();
             for (String line : existing.split("\n", -1)) {
@@ -788,6 +795,8 @@ public class PfFirewallManager {
                 r.message = I18n.tr("server.pffw.othersConf", java.util.Map.of("lines", theirs));
                 return r;
             }
+            // Changed by hand: pf gets it as it is written, or nothing when the firewall is turned off, and the file stays.
+            if (org.daemoxcp.mail.system.HandEdits.theirs(place())) return asWritten(r);
             Files.createDirectories(Paths.get("/etc/pf.anchors"));
 
             // 0. PRE-CHECK: if geo mode is active, make sure net.pf.request_maxcount
@@ -802,7 +811,7 @@ public class PfFirewallManager {
             // 1. Generate the new content
             String newContent = generateAnchorContent();
             Path tempFile = Paths.get(ANCHOR_FILE + ".new");
-            Files.writeString(tempFile, newContent, StandardCharsets.UTF_8);
+            Files.write(tempFile, FileText.bytes(newContent));
 
             // 2. Syntax check
             Shell.Result check = Shell.run(Duration.ofSeconds(15),
@@ -822,7 +831,7 @@ public class PfFirewallManager {
             }
 
             // 4. Replace
-            Files.move(tempFile, current, StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tempFile, org.daemoxcp.mail.util.LinkTarget.of(current), StandardCopyOption.REPLACE_EXISTING);
 
             // 5. Make sure pf.conf includes the panel-fw anchor
             ensureAnchorInPfConf();
@@ -838,6 +847,7 @@ public class PfFirewallManager {
 
             state.enabled = (state.mode != Mode.DISABLED);
             saveState();
+            org.daemoxcp.mail.system.HandEdits.settle(List.of(place()));
 
             r.success = true;
             r.message = I18n.tr("server.pffw.applied", java.util.Map.of("mode", String.valueOf(state.mode)));
@@ -849,6 +859,37 @@ public class PfFirewallManager {
         return r;
     }
 
+    private ApplyResult asWritten(ApplyResult r) throws IOException {
+        boolean off = state.mode == Mode.DISABLED;
+        Shell.Result load = Shell.run(Duration.ofSeconds(20), off ? new String[] {"/sbin/pfctl", "-a", "panel-fw", "-F", "rules"}
+                : new String[] {"/sbin/pfctl", "-a", "panel-fw", "-f", ANCHOR_FILE});
+        if (load.success()) {
+            state.enabled = !off;
+            saveState();
+        }
+        r.success = off && load.success();
+        if (!load.success()) r.message = I18n.tr("server.pffw.loadFailed", java.util.Map.of("out", String.valueOf(load.output())));
+        else if (off) r.message = I18n.tr("server.pffw.offByHand", java.util.Map.of("file", ANCHOR_FILE));
+        else r.message = I18n.tr("server.pffw.byHand", java.util.Map.of("file", ANCHOR_FILE));
+        return r;
+    }
+
+    /** The rules as the panel writes them from what is chosen on its page. The time of writing is not looked at. */
+    static org.daemoxcp.mail.system.HandEdits.Place place() { return place(Paths.get(ANCHOR_FILE)); }
+
+    static org.daemoxcp.mail.system.HandEdits.Place place(Path file) {
+        return org.daemoxcp.mail.system.HandEdits.Place.part("firewall", file, () -> undated(org.daemoxcp.mail.system.HandEdits.text(file)), () -> {
+            PfFirewallManager m = new PfFirewallManager(false);
+            if (!m.state.enabled) {
+                if (!Files.exists(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return null;
+                m.state.mode = Mode.DISABLED;   // what the page chose since and did not apply is not in the file yet
+            }
+            return undated(m.generateAnchorContent());
+        }, PfFirewallManager::reapplySaved).away(file).since("1.0.9");
+    }
+
+    private static String undated(String text) { return text == null ? null : text.replaceFirst("(?m)^# Generated: .*\\R", ""); }
+
     public static class ApplyResult {
         public boolean success;
         public String message;
@@ -856,18 +897,13 @@ public class PfFirewallManager {
         public String anchorContent;
     }
 
-    /**
-     * Checks that /etc/pf.conf names 'anchor "panel-fw"', raises the table limit and has no 'load anchor panel-fw';
-     * if not, writes it so through PfConfFile: only a text pfctl accepts replaces it, and if pf refuses to load it the
-     * pf.conf of before goes back. Until 15/12/2026 it was written in place without asking pfctl and kept when the
-     * load failed: pf would refuse it again at the next boot, with every port open.
-     */
     /** The lines this needs in a pf.conf that is not the panel's; null if it is the panel's, or has them all. */
     private String missingInOthers() throws IOException {
-        Path pfConf = PfConfFile.path();
+        String theirs = PfPolicy.theirFile();
+        Path pfConf = theirs == null ? PfConfFile.path() : Path.of(theirs);
         if (state.mode == Mode.DISABLED || !Files.exists(pfConf)) return null;
-        String content = Files.readString(pfConf, StandardCharsets.UTF_8);
-        return PfPolicy.panels(content) ? null : missingLines(content, tableLimit());
+        String content = FileText.read(pfConf);
+        return theirs == null && PfPolicy.panels(content) ? null : missingLines(content, tableLimit());
     }
 
     /** The same, from the text; null if nothing is missing. Pure. */
@@ -882,10 +918,16 @@ public class PfFirewallManager {
         return Math.max((countTotalGeoCidrs() + state.whitelistCidrs.size() + state.blacklistCidrs.size()) * 2L, 2_000_000L);
     }
 
+    /**
+     * In a pf.conf that is the panel's own: checks that it names 'anchor "panel-fw"', raises the table limit and has no 'load anchor panel-fw';
+     * if not, writes it so through PfConfFile: only a text pfctl accepts replaces it, and if pf refuses to load it the
+     * pf.conf of before goes back. Until 15/12/2026 it was written in place without asking pfctl and kept when the
+     * load failed: pf would refuse it again at the next boot, with every port open.
+     */
     private void ensureAnchorInPfConf() throws IOException {
         Path pfConf = PfConfFile.path();
-        if (!Files.exists(pfConf)) return;
-        String content = Files.readString(pfConf);
+        if (!Files.exists(pfConf) || PfPolicy.theirFile() != null) return;
+        String content = FileText.read(pfConf);
         if (!PfPolicy.panels(content)) return;
         long targetLimit = tableLimit();
         String newContent = withAnchor(content, targetLimit);

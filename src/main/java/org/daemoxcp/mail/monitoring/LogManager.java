@@ -104,21 +104,22 @@ public class LogManager {
         int n = boundedLines(lines);
         if (filter == null || filter.isEmpty())
             return List.of("tail", "-n", String.valueOf(n), "--", path);
-        // twice the lines before filtering, as before: a filter keeps fewer than it reads
-        return List.of("/bin/sh", "-c", "tail -n \"$1\" -- \"$2\" | grep -i -E -e \"$3\"", "sh",
-                String.valueOf(2 * n), path, filter);
+        // Twice the lines before filtering, as before: a filter keeps fewer than it reads. Of those found, the last ones: until
+        // 29/12/2026 they were the first, so with many the page left out the newest.
+        return List.of("/bin/sh", "-c", "tail -n \"$1\" -- \"$2\" | grep -i -E -e \"$3\" | tail -n \"$4\"", "sh",
+                String.valueOf(2 * n), path, filter, String.valueOf(n));
     }
 
     /**
-     * The command that searches a log with an extended regular expression and keeps the last
-     * {@code maxResults} lines found. The same rule as {@link #readCommand}: the values are positional
+     * The command that searches a log with an extended regular expression, without minding case as the filter of the page
+     * does, and keeps the last {@code maxResults} lines found. The same rule as {@link #readCommand}: the values are positional
      * parameters (this one already quoted its pattern well), and the pattern comes after {@code -e}.
      * Before, a pattern starting with a dash was an option: {@code -v} took the log's path for the
      * pattern, and grep waited for ever on a standard input nobody closed, with the request's thread
      * (Shell gives /dev/null and a timeout).
      */
     static List<String> searchCommand(String path, String pattern, int maxResults) {
-        return List.of("/bin/sh", "-c", "grep -E -e \"$1\" -- \"$2\" | tail -n \"$3\"", "sh",
+        return List.of("/bin/sh", "-c", "grep -i -E -e \"$1\" -- \"$2\" | tail -n \"$3\"", "sh",
                 pattern, path, String.valueOf(boundedLines(maxResults)));
     }
 
@@ -170,7 +171,6 @@ public class LogManager {
             return outputLines(asReader(logFile.path, readCommand(logFile.path, lines, filter))).stream()
                 .map(line -> parseLogLine(line, logFile.type))
                 .filter(Objects::nonNull)
-                .limit(boundedLines(lines))
                 .collect(Collectors.toList());
 
         } catch (Exception e) {

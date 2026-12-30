@@ -350,14 +350,18 @@ final class MailRuleHandlers {
      */
     private void putRulesOutcome(JSONObject response, int mailboxId) {
         List<String> leftOut = new ArrayList<>();
-        boolean written = server.regenerateSieveScript(mailboxId, leftOut);
-        if (written && leftOut.isEmpty()) {
+        SSLMailServer.Rules rules = server.regenerateSieveScript(mailboxId, leftOut, false);
+        if (rules == SSLMailServer.Rules.WRITTEN && leftOut.isEmpty()) {
             response.put("success", true);
             return;
         }
         response.put("success", false);
         response.put("saved", true);
-        response.put("error", written ? I18n.tr("server.sieve.leftOut", Map.of("names", String.join(", ", leftOut))) : I18n.tr("server.sieve.notWritten"));
+        response.put("error", switch (rules) {
+            case WRITTEN -> I18n.tr("server.sieve.leftOut", Map.of("names", String.join(", ", leftOut)));
+            case NOT_WRITTEN -> I18n.tr("server.sieve.notWritten");
+            case BY_HAND -> I18n.tr("server.sieve.byHand");
+        });
     }
 
     /**

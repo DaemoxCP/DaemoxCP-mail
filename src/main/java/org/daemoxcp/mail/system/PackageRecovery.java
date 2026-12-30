@@ -52,9 +52,9 @@ public final class PackageRecovery {
 
     private static Thread retry;
 
-    /** The pkg working right now ("pid name arguments"), or "" if none. */
+    /** Root's pkg working right now ("pid name arguments"), or "" if none. */
     static String pkgRunning() {
-        return Shell.runShell(Duration.ofSeconds(15), "pgrep -lfx 'pkg(-static)? .*' 2>/dev/null").outputTrim();
+        return Shell.runShell(Duration.ofSeconds(15), "pgrep -U 0 -lfx 'pkg(-static)? .*' 2>/dev/null").outputTrim();
     }
 
     /**
@@ -282,11 +282,11 @@ public final class PackageRecovery {
 
     /** The notice's text in the request's language, for the page and for the report. */
     static String text(JSONObject n) {
-        String what = n.optString("description", "");
+        String what = I18n.forReader(n.optString("description", ""));
         String list = String.join(" ", n.optJSONArray("packages") == null ? List.of()
                 : n.getJSONArray("packages").toList().stream().map(String::valueOf).toList());
         String state = !n.optString("relockedUtc").isEmpty()
-                ? I18n.tr("server.recovery.relocked", java.util.Map.of("when", n.optString("relockedUtc")))
+                ? I18n.tr("server.recovery.relocked", java.util.Map.of("when", I18n.utc(n.optString("relockedUtc"))))
                 : I18n.tr("server.recovery.notYetRelocked");
         String pkg = n.optString("pkgWasRunning", "").isEmpty() ? "" : " " + I18n.tr("server.recovery.pkgWasRunning");
         String reinstall = !n.optBoolean("reinstall") ? ""
@@ -296,21 +296,21 @@ public final class PackageRecovery {
         if (s != null) {
             List<String> parts = new java.util.ArrayList<>();
             parts.add(I18n.tr("server.recovery.stoppedText", Map.of("what", what.isEmpty() ? I18n.tr("server.recovery.unknownJob") : what,
-                    "started", n.optString("startedUtc", "?"), "detected", n.optString("detectedUtc", "?"))));
+                    "started", I18n.utc(n.optString("startedUtc", "?")), "detected", I18n.utc(n.optString("detectedUtc", "?")))));
             if (r != null) parts.add(actions(r));
             String how = s.optString("state");
             if (r != null && !"done".equals(how) && r.optJSONArray("problems") != null)
                 for (Object p : r.getJSONArray("problems").toList()) parts.add(String.valueOf(p));
-            parts.add(I18n.tr("server.recovery.resume." + how, Map.of("when", s.optString("atUtc", "?"), "why", s.optString("detail"))));
+            parts.add(I18n.tr("server.recovery.resume." + how, Map.of("when", I18n.utc(s.optString("atUtc", "?")), "why", s.optString("detail"))));
             return String.join(" ", parts);
         }
         if (r != null && !n.optBoolean("reinstall")) {
             // The panel completed it: we say what it did, and only if something does not add up, what is left.
             Map<String, String> v = new java.util.HashMap<>();
             v.put("what", what.isEmpty() ? I18n.tr("server.recovery.unknownJob") : what);
-            v.put("started", n.optString("startedUtc", "?"));
-            v.put("detected", n.optString("detectedUtc", "?"));
-            v.put("done", r.optString("finishedUtc", "?"));
+            v.put("started", I18n.utc(n.optString("startedUtc", "?")));
+            v.put("detected", I18n.utc(n.optString("detectedUtc", "?")));
+            v.put("done", I18n.utc(r.optString("finishedUtc", "?")));
             v.put("actions", actions(r));
             v.put("problems", String.join(" ", r.optJSONArray("problems") == null ? List.of()
                     : r.getJSONArray("problems").toList().stream().map(String::valueOf).toList()));
@@ -318,8 +318,8 @@ public final class PackageRecovery {
         }
         return I18n.tr("server.recovery.text", java.util.Map.of(
                 "what", what.isEmpty() ? I18n.tr("server.recovery.unknownJob") : what,
-                "started", n.optString("startedUtc", "?"),
-                "detected", n.optString("detectedUtc", "?"),
+                "started", I18n.utc(n.optString("startedUtc", "?")),
+                "detected", I18n.utc(n.optString("detectedUtc", "?")),
                 "state", state + pkg,
                 "list", list.isEmpty() ? "?" : list)) + reinstall;
     }

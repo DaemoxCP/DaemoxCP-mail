@@ -42,6 +42,11 @@ public class Fail2banKeepChosenTest {
         String fresh = (String) template.invoke(setup, "/usr/local/www/roundcube/logs/userlogins.log");
         Predicate<String> there = name -> java.util.List.of("dovecot", "postfix-sasl", "postfix", "roundcube-auth", "rspamd", "recidive").contains(name);
 
+        String five = BanPlaces.jails("[" + String.join("]\n[", Fail2banJailSetup.JAILS) + "]");
+        check("the file the panel writes has its five jails", five.split("\n").length == 5 && five.equals(BanPlaces.jails(fresh)));
+        check("  another number, a comment, a jail of one's own: still the five", five.equals(BanPlaces.jails(set(fresh, "dovecot", "maxretry", "9") + "# mine\n[my-own]\nenabled = true\n")));
+        check("  one taken away: seen", !five.equals(BanPlaces.jails(fresh.replace(of(fresh, "recidive"), ""))) && BanPlaces.jails(null) == null);
+
         check("nothing set: the new file as it is", Fail2banJailSetup.keepChosen(fresh, fresh, there).equals(fresh));
 
         String mine = set(set(set(fresh, "dovecot", "maxretry", "9"), "dovecot", "bantime", "2h"), "postfix-auth", "findtime", "1200");
@@ -61,6 +66,12 @@ public class Fail2banKeepChosenTest {
         check("the jails nobody changed are the new ones", of(kept, "roundcube-auth").equals(of(fresh, "roundcube-auth")));
         check("nothing else than those lines", kept.equals(mine));
         check("the second time nothing changes", Fail2banJailSetup.keepChosen(kept, fresh, there).equals(kept));
+
+        String more = mine.replace("[dovecot]\nenabled = true\n", "[dovecot]\nenabled = true\nusedns = no\n") + "\n# my own\n[my-jail]\nenabled = true\nfilter = mine\nport = 8080\n";
+        String all = Fail2banJailSetup.keepChosen(more, fresh, there);
+        check("a jail of somebody's in the same file goes on, whole", of(all, "my-jail").contains("\nenabled = true\nfilter = mine\nport = 8080\n"));
+        check("  and a setting of theirs in a jail of the panel's", of(all, "dovecot").contains("\nusedns = no\n") && of(all, "dovecot").contains("\nmaxretry = 9\n"));
+        check("  once: the second time nothing changes", Fail2banJailSetup.keepChosen(all, fresh, there).equals(all));
 
         String odd = set(set(set(fresh, "dovecot", "maxretry", "many"), "dovecot", "findtime", "0"), "dovecot", "bantime", "3600; pass");
         check("values fail2ban would not take: the defaults", Fail2banJailSetup.keepChosen(odd, fresh, there).equals(fresh));

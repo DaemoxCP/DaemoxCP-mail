@@ -288,6 +288,32 @@ public final class I18n {
         function shownCount(value) {
             return typeof value === 'number' ? String(value) : '-';
         }
+        // Every date of the pages is written by these three, in the panel's language and the reader's time zone.
+        function panelLang() { return window.I18N_LANG || document.documentElement.lang || 'en'; }
+        function panelDateOf(value) {
+            if (value instanceof Date) return value;
+            const text = String(value == null ? '' : value);
+            const day = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(text);
+            if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
+            // A moment as the panel's database keeps it ("2026-12-21 15:43:00"): UTC (r13), never the reader's own time.
+            if (/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$/.test(text)) return new Date(text.replace(' ', 'T') + 'Z');
+            return new Date(value);
+        }
+        // "1 dic 2027" / "Dec 1, 2027"; what is not a date comes back as it was.
+        function panelDate(value) {
+            const d = panelDateOf(value);
+            return isNaN(d.getTime()) ? String(value == null ? '' : value) : d.toLocaleDateString(panelLang(), { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+        // "21 dic 2026, 15:43" / "Dec 21, 2026, 3:43 PM".
+        function panelDateTime(value) {
+            const d = panelDateOf(value);
+            return isNaN(d.getTime()) ? String(value == null ? '' : value) : d.toLocaleString(panelLang(), { dateStyle: 'medium', timeStyle: 'short' });
+        }
+        // The time of day with seconds, for the lines of a job's console.
+        function panelTime(value) {
+            const d = value === undefined ? new Date() : panelDateOf(value);
+            return isNaN(d.getTime()) ? '' : d.toLocaleTimeString(panelLang());
+        }
         function tn(key, count, params) {
             var values = Object.assign({ n: count }, params || {});
             var category = count === 1 ? 'one' : 'other';
@@ -345,6 +371,36 @@ public final class I18n {
         return lang != null ? lang : processLanguage;
     }
 
+    /**
+     * A day in the current language, as the pages write it (the scripts' panelDate): "Sep 29, 2026", "29 set 2026". Before
+     * 29/12/2026 the server wrote "29/09/2026" in every language, which an English reader takes for the 9th of a 29th
+     * month at best.
+     */
+    public static String date(java.time.LocalDate day) {
+        return day.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+                .withLocale(Locale.forLanguageTag(current())));
+    }
+
+    /** A moment in the current language, as the pages write it (panelDateTime); with the seconds for a job's log. A plain space before AM: Java's narrow one is a box on some terminals. */
+    public static String dateTime(java.time.ZonedDateTime when, boolean seconds) {
+        return when.format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM,
+                seconds ? java.time.format.FormatStyle.MEDIUM : java.time.format.FormatStyle.SHORT).withLocale(Locale.forLanguageTag(current()))).replace('\u202f', ' ');
+    }
+
+    /** A moment kept in UTC ("2026-12-30T00:13:47Z"), as the current language writes one, still in UTC; what is not one comes back as it was. */
+    public static String utc(String iso) {
+        try {
+            return dateTime(java.time.Instant.parse(iso).atZone(java.time.ZoneOffset.UTC), false);
+        } catch (java.time.format.DateTimeParseException e) { return iso; }
+    }
+
+    /** The server's own clock as its commands say it ("2026-12-30 00:02"), as the current language writes one; what is not one comes back as it was. */
+    public static String local(String said) {
+        try {
+            return dateTime(java.time.LocalDateTime.parse(said.replace(' ', 'T')).atZone(java.time.ZoneOffset.UTC), false);
+        } catch (java.time.format.DateTimeParseException e) { return said; }
+    }
+
     /** A text in the language of the current request. */
     public static String tr(String key) {
         return t(current(), key);
@@ -353,6 +409,19 @@ public final class I18n {
     /** A text with its values in the language of the current request. The result is not HTML. */
     public static String tr(String key, Map<String, ?> params) {
         return t(current(), key, params);
+    }
+
+    /**
+     * A sentence kept from somebody else's request (the name of a job, with its turn), in the language of who reads it now; as it
+     * is when it is no whole text of the dictionary. Until 30/12/2026 the name of a job begun by the panel itself was in Italian
+     * for everybody.
+     */
+    public static String forReader(String text) {
+        String lang = current();
+        if (bundle(lang).containsValue(text)) return text;
+        for (String l : LANGUAGES)
+            for (Map.Entry<String, String> e : bundle(l).entrySet()) if (e.getValue().equals(text)) return t(lang, e.getKey());
+        return text;
     }
 
     /**

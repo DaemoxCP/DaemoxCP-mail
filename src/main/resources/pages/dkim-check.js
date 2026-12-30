@@ -116,7 +116,7 @@
                         // Show the end date of the grace period
                         const endsTs = (typeof pickTs === 'function') ? pickTs(r, 'grace_period_ends_at') : null;
                         if (endsTs) {
-                            const endsStr = (typeof formatPanelDate === 'function') ? formatPanelDate(endsTs) : endsTs.toLocaleString(window.I18N_LANG);
+                            const endsStr = panelDateTime(endsTs);
                             stateExtra = '<br><small class="text-muted">' + escHtml(t('dns.removableFrom', { date: endsStr })) + '</small>';
                         }
                     } else {
@@ -224,7 +224,7 @@
                     const tsDate = (typeof pickTs === 'function') ? pickTs(ev, 'occurred_at')
                         : (typeof parseTs === 'function' ? parseTs(ev.occurred_at) : null);
                     const tsDisplay = tsDate
-                        ? (typeof formatPanelDate === 'function' ? formatPanelDate(tsDate) : tsDate.toLocaleString(window.I18N_LANG))
+                        ? panelDateTime(tsDate)
                         : (ev.occurred_at || '');
                     html += '<td><small class="text-nowrap">' + escHtml(tsDisplay) + '</small></td>';
                     html += '<td><span class="badge ' + lbl.badge + '">' + escHtml(lbl.txt) + '</span></td>';

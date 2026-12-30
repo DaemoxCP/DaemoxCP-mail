@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -119,7 +119,7 @@ public final class RcScriptRepair {
     /** Repairs a script. syntaxCheck tests the file written alongside (sh -n on the server). */
     static Report repair(Path script, List<String[]> pairs, Function<Path, Shell.Result> syntaxCheck) throws IOException {
         if (!Files.isRegularFile(script, LinkOption.NOFOLLOW_LINKS)) return new Report(Outcome.NOTHING, "");
-        String text = Files.readString(script, StandardCharsets.UTF_8);
+        String text = FileText.read(script);
         List<String> old = oldPathsIn(text, pairs);
         String named = currentMessages(current(text, pairs)), repaired = writtenByPanel(text) ? PanelRcScript.withJavaBack(named) : named;
         boolean messages = !currentMessages(text).equals(text), javaBack = !repaired.equals(named);
@@ -130,7 +130,7 @@ public final class RcScriptRepair {
         // A file that starts with a dot: rc(8) takes the rc.d scripts with a glob, which does not see it.
         Path temp = script.resolveSibling("." + script.getFileName() + ".panel-new");
         try {
-            Files.writeString(temp, repaired, StandardCharsets.UTF_8);
+            Files.write(temp, FileText.bytes(repaired));
             Shell.Result check = syntaxCheck.apply(temp);
             if (!check.success())
                 return new Report(Outcome.REFUSED, "sh -n refused the repaired " + script + ": " + check.outputTrim() + "; left as it was");
@@ -159,7 +159,8 @@ public final class RcScriptRepair {
                         f -> Shell.run(Duration.ofSeconds(30), "sh", "-n", f.toString()));
                 if (r.outcome() == Outcome.NOTHING) continue;
                 String line = "[RcScriptRepair] " + r.outcome() + ": " + r.detail();
-                if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+                if (r.outcome() == Outcome.REFUSED) LOGGER.warning(line);
+                else LOGGER.info(r.outcome() == Outcome.NOT_OURS ? AsItIs.line("RcScriptRepair", r.detail()) : line);
             } catch (Throwable t) {
                 LOGGER.warning("[RcScriptRepair] " + p + ": " + t);
             }

@@ -1,7 +1,6 @@
 package org.daemoxcp.mail.security;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -11,6 +10,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.Set;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 /**
@@ -45,6 +45,8 @@ public final class PfConfFile {
 
     /** Replaces pf.conf with "next" if pfctl accepts it; when it does not, pf.conf is not touched and no copy is made. */
     public static Replaced replace(String next) throws IOException {
+        String theirs = PfPolicy.theirFile();
+        if (theirs != null) return new Replaced(null, "pf reads its rules from " + theirs + " (pf_rules in rc.conf), not from " + conf);
         Path tmp = written(next);
         try {
             Shell.Result check = Shell.run(LIMIT, pfctl, "-nf", tmp.toString());
@@ -54,8 +56,8 @@ public final class PfConfFile {
             Path backup = Files.exists(conf, LinkOption.NOFOLLOW_LINKS)
                     ? org.daemoxcp.mail.system.ConfigBackups.copy(conf, StandardCopyOption.COPY_ATTRIBUTES) : null;
             // The panel's own file stays the panel's; to somebody else's only what they asked for is added.
-            if (!Files.exists(conf, LinkOption.NOFOLLOW_LINKS) || PfPolicy.panels(Files.readString(conf, StandardCharsets.UTF_8))) PfWritten.add(next);
-            Files.move(tmp, conf, StandardCopyOption.ATOMIC_MOVE);
+            if (!Files.exists(conf, LinkOption.NOFOLLOW_LINKS) || PfPolicy.panels(FileText.read(conf))) PfWritten.add(next);
+            Files.move(tmp, org.daemoxcp.mail.util.LinkTarget.of(conf), StandardCopyOption.ATOMIC_MOVE);
             tmp = null;
             return new Replaced(backup, null);
         } finally {
@@ -67,8 +69,9 @@ public final class PfConfFile {
     public static void putBack(String before) throws IOException {
         Path tmp = written(before);
         try {
-            Files.move(tmp, conf, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(tmp, org.daemoxcp.mail.util.LinkTarget.of(conf), StandardCopyOption.ATOMIC_MOVE);
             tmp = null;
+            PfWritten.settle(before);
         } finally {
             if (tmp != null) Files.deleteIfExists(tmp);
         }
@@ -79,9 +82,11 @@ public final class PfConfFile {
      * back and loads that. Null if loaded or pf is disabled, otherwise pf's answer to the new file.
      */
     public static String loadOrPutBack(String before) throws IOException {
-        if (!enabled()) return null;
-        Shell.Result load = Shell.run(LIMIT, pfctl, "-f", conf.toString());
-        if (load.success()) return null;
+        Shell.Result load = enabled() ? Shell.run(LIMIT, pfctl, "-f", conf.toString()) : null;
+        if (load == null || load.success()) {
+            PfWritten.settle(FileText.read(conf));
+            return null;
+        }
         putBack(before);
         Shell.run(LIMIT, pfctl, "-f", conf.toString());
         return load.timedOut() ? "pfctl -f did not answer in " + LIMIT.toSeconds() + " s" : load.outputTrim();
@@ -111,18 +116,19 @@ public final class PfConfFile {
     }
 
     /** pf is enabled: "Status: Enabled" in pfctl -s info, whose exit code is 0 either way. */
-    static boolean enabled() {
+    public static boolean enabled() {
         return Shell.run(Duration.ofSeconds(15), pfctl, "-s", "info").output().contains("Status: Enabled");
     }
 
     /** The text in a new file next to pf.conf, with pf.conf's mode (or {@link #NEW_MODE}); root's, as the panel is. */
     private static Path written(String text) throws IOException {
-        Set<PosixFilePermission> mode = Files.exists(conf, LinkOption.NOFOLLOW_LINKS)
-                ? Files.getPosixFilePermissions(conf, LinkOption.NOFOLLOW_LINKS) : NEW_MODE;
-        Path tmp = TemporaryFiles.file(conf.getParent(), "." + conf.getFileName() + ".", ".panel-new",
+        // Beside the file a link of somebody's leads to: it is moved over that one, and the link stays.
+        Path at = org.daemoxcp.mail.util.LinkTarget.of(conf);
+        Set<PosixFilePermission> mode = Files.exists(at) ? Files.getPosixFilePermissions(at) : NEW_MODE;
+        Path tmp = TemporaryFiles.file(at.getParent(), "." + at.getFileName() + ".", ".panel-new",
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
-            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(text));
             Files.setPosixFilePermissions(tmp, mode);
             return tmp;
         } catch (IOException | RuntimeException e) {

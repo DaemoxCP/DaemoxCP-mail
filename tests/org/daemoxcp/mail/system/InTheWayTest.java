@@ -58,6 +58,9 @@ public class InTheWayTest {
         check("held by others, by name, in order: " + taken, taken.equals(List.of("443 (httpd)", "587 (smtpd)", "3306 (my program)")));
         check("  the installation's own are not, one of them is enough", InTheWay.ports(SOCKSTAT, List.of(new InTheWay.Need(Set.of(443), Set.of("httpd")))).isEmpty());
         check("nothing listens, or nothing was read: nothing in the way", InTheWay.ports("", needs).isEmpty());
+        check("pf's rules in another file than /etc/pf.conf (pf_rules in rc.conf): which", "/usr/local/etc/pf.conf".equals(InTheWay.otherRules("/usr/local/etc/pf.conf\n")));
+        check("  /etc/pf.conf, however it is written, or nothing: none", InTheWay.otherRules("/etc/pf.conf\n") == null
+                && InTheWay.otherRules("/etc//pf.conf") == null && InTheWay.otherRules("") == null);
         String open = SOCKSTAT + """
                 root     ntpd         70 20 udp4   *:123                 *:*
                 root     syslogd      71  6 udp6   *:514                 *:*

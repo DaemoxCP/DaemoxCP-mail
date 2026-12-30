@@ -18,6 +18,11 @@ public final class TestHooks {
         PfConfFile.conf = folder.resolve("pf.conf");
     }
 
+    /** An installation gone through by a test does not set up the server's own fail2ban. */
+    public static void noFail2ban() {
+        Fail2banAutoSetup.notHere = true;
+    }
+
     /** The webmail's certificate in this folder; the folder. */
     public static Path webmailCertificateIn(Path folder) {
         WebmailCertificate.dir = folder;

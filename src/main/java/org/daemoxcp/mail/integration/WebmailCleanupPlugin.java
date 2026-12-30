@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.integration;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -39,7 +39,7 @@ public final class WebmailCleanupPlugin {
                 <?php
                 /**
                  * DaemoxCP Mail: automatic emptying of Junk and Trash for the signed-in mailbox (Settings > Preferences).
-                 * Written by DaemoxCP Mail, which rewrites it: do not edit (WebmailCleanupPlugin).
+                 * Part of DaemoxCP Mail, like its own program: it is put back as it was at each start (WebmailCleanupPlugin).
                  */
                 class daemoxcp_mail_cleanup extends rcube_plugin
                 {
@@ -151,7 +151,7 @@ public final class WebmailCleanupPlugin {
     public static Map<String, String> localization() {
         Map<String, String> m = new LinkedHashMap<>();
         for (String lang : I18n.LANGUAGES) {
-            StringBuilder file = new StringBuilder("<?php\n// Written by DaemoxCP Mail, which rewrites it: do not edit (WebmailCleanupPlugin).\n$labels = [];\n");
+            StringBuilder file = new StringBuilder("<?php\n// Part of DaemoxCP Mail, like its own program: it is put back as it was at each start (WebmailCleanupPlugin).\n$labels = [];\n");
             for (String label : LABELS) file.append(label(label, I18n.t(lang, key(label))));
             m.put(roundcubeLocale(lang), file.toString());
         }
@@ -209,10 +209,10 @@ public final class WebmailCleanupPlugin {
     }
 
     private static boolean write(Path file, String content) throws IOException {
-        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && content.equals(Files.readString(file, StandardCharsets.UTF_8))) return false;
+        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && content.equals(FileText.read(file))) return false;
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         return true;

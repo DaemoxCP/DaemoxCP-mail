@@ -137,18 +137,24 @@ public class Main {
             processBuilder.redirectInput(ProcessBuilder.Redirect.from(new File("/dev/null")));
             processBuilder.directory(new File(System.getProperty("user.dir")));
 
-            Process process = processBuilder.start();
-
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    System.out.println(line);
-                    System.out.flush();
-                    if (onLine != null) onLine.accept(line);
+            int exitCode;
+            org.daemoxcp.mail.util.LinkKept links = org.daemoxcp.mail.util.LinkKept.before(processBuilder.command());
+            String lost;
+            try {
+                Process process = processBuilder.start();
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        System.out.println(line);
+                        System.out.flush();
+                        if (onLine != null) onLine.accept(line);
+                    }
                 }
+                exitCode = process.waitFor();
+            } finally {
+                lost = links.after();
             }
-
-            int exitCode = process.waitFor();
+            if (lost != null) throw new IOException(lost);
 
             System.out.println();
             System.out.println("═══════════════════════════════════════════════════════════════");
@@ -206,6 +212,7 @@ public class Main {
         // service, jar, jail. Only the service or the menu, as root, and before anyone reads those names.
         boolean renameApplies = org.daemoxcp.mail.system.ProductRename.applies(args);
         if (renameApplies) org.daemoxcp.mail.system.ProductRename.atServiceStart();
+        if ("root".equals(System.getProperty("user.name"))) org.daemoxcp.mail.system.StateFolder.open();
         // The comments that earlier versions wrote in Italian in the server's files, into English (2026-11-22):
         // after the product name, and before the repairs that recognise their blocks by the comment.
         if (renameApplies) org.daemoxcp.mail.system.EnglishComments.atBoot();
@@ -433,9 +440,28 @@ public class Main {
     /** For the check of the installation, which also looks at the administrators: before the installation there are none. */
     static void connectIfInstalled() {
         if (!org.daemoxcp.mail.system.ReinstallJob.mailServerHere(dbManager.isServiceInstalled("postfix"))) return;
+        // One that is off is known at once: the driver tries again for four seconds, twice for each page of the menu, which
+        // stayed empty meanwhile (29/12/2026).
+        if (!mysqlListens()) { mysqlAvailable = false; return; }
         // An installation beside the menu gives MySQL another password: the connection of before is of no use then.
         if (mysqlAvailable) mailDatabase.getConnection();
         if (!mysqlAvailable || !mailDatabase.isConnected()) connectFromConfig();
+    }
+
+    /** Whether something listens where the panel's MySQL is. True also when that place is not known: who connects says why. */
+    static boolean mysqlListens() {
+        try (ResultSet r = dbManager.get_data_config(); java.net.Socket s = new java.net.Socket()) {
+            if (!r.next()) return true;
+            var place = new java.net.InetSocketAddress(r.getString("mysql_host"), Integer.parseInt(r.getString("mysql_port")));
+            try {
+                s.connect(place, 2000);
+                return true;
+            } catch (java.io.IOException e) {
+                return false;
+            }
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     /** The console language: chooseConsoleLanguage picks it, once, at startup. */

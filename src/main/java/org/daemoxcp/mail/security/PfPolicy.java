@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.charset.StandardCharsets;
@@ -28,8 +29,14 @@ import java.util.regex.Pattern;
  * service, for root only, and mail over IPv6 when it is chosen so:
  * <ul>
  *   <li>SSH: the ports sshd listens on now, and port 22 in any case, open to everyone as before. SSH is not
- *       touched: its rule lets in what used to get in, and the blocks that concerned it
- *       (fail2ban, permaban, the panel's lists) stay the same;</li>
+ *       touched, and an open session goes on in both cases measured on 29/12/2026: pf turned on under it ("flags any": until
+ *       1.0.9 plain "keep state" made state only from a connection's first packet, and froze the session of whoever turned pf on
+ *       from the server's terminal), and its address banned (its state goes on: without one a ban that closes SSH too would
+ *       cut the administrator's own session). "sloppy", because of a session pf did not see begin it does not know the
+ *       window; tcp.opening, because pf takes it for one still beginning, and would forget it after 30 seconds of silence (measured on
+ *       30/12/2026: banned after 45 idle, it was cut); "max", because that line makes a state of any packet. A session that begins
+ *       after pf has a line of its own, the last.
+ *       The blocks that concern it (fail2ban, permaban, the panel's lists) stay the same;</li>
  *   <li>mail: 25, 465, 587, 143, 993. For the client ports the panel's country rules
  *       (anchor panel-fw) come first and they decide, as before;</li>
  *   <li>the web: 80 (the HTTP challenge of the certificates, AcmeUser) and 443 (MTA-STS, autoconfig), the webmail
@@ -116,8 +123,11 @@ public final class PfPolicy {
             "pass in inet proto icmp ", "pass in inet6 proto icmp6", "pass in inet proto udp from port 67 to port 68",
             "pass in proto tcp to port {", "pass in inet proto tcp to port {", "pass in inet6 proto tcp to port {",
             "block return in inet proto tcp to port {", "block return in inet6 proto tcp to port {", SMTP_OUT6_RULE,
-            "include \"" + PfWritten.local + "\"", "include \"" + PfWritten.ACCEPTED + "\"", "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
+            "include \"" + PfWritten.ACCEPTED + "\"", "table " + TABLE + " persist file ", "pass in" + FROM_CLOUDFLARE, "pass in inet" + FROM_CLOUDFLARE,
             "pass in inet6" + FROM_CLOUDFLARE);
+
+    /** The ports a ban by hand leaves open, SSH's or none: a variable only for the tests. */
+    static java.util.function.Supplier<SortedSet<Integer>> bansLeaveOpen = SshAndBans::leftOpen;
 
     /**
      * Where the panel's port is let in from: the word {@link #EVERYONE} or {@link #CLOUDFLARE} (the default, also when the
@@ -194,8 +204,9 @@ public final class PfPolicy {
         if (tableLimit != null) b.append("# The country tables are big.\nset limit table-entries ").append(tableLimit).append("\n\n");
         b.append("# The loopback is not filtered.\nset skip on lo\n\n");
         b.append("# fail2ban's blocks (block in quick, from the pf action of its jails).\nanchor \"f2b/*\"\n\n");
-        b.append("# The panel's permanent blocks.\n");
-        b.append("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"\nblock in quick from <permaban>\n\n");
+        SortedSet<Integer> left = bansLeaveOpen.get();
+        b.append(left.isEmpty() ? "# The panel's permanent blocks.\n" : "# The addresses banned by hand: everything but SSH, as chosen on the Fail2ban page.\n");
+        b.append("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"\n").append(String.join("\n", SshAndBans.rules(left))).append("\n\n");
         if (cloudflareOnly > 0) {
             b.append("# Cloudflare's addresses, kept up to date by the panel from cloudflare.com/ips-v4 and ips-v6.\n");
             b.append("table ").append(TABLE).append(" persist file \"").append(CloudflareRanges.TABLE_FILE).append("\"\n\n");
@@ -211,8 +222,12 @@ public final class PfPolicy {
         b.append("pass in inet proto icmp icmp-type { echoreq, unreach, timex, paramprob }\n");
         b.append("pass in inet6 proto icmp6\n");
         b.append("pass in inet proto udp from port 67 to port 68\n\n");
-        b.append("# SSH: sshd's ports, open to everyone as before.\n");
-        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" keep state\n\n");
+        b.append("# SSH: sshd's ports, open to everyone as before. The first line is for a session open already when this file is loaded: pf\n");
+        b.append("# did not see how it began (flags any, sloppy), and it goes on, also idle for a day (tcp.opening) and when its\n");
+        b.append("# address is banned (keep state). At most 1000 of them, or packets of no connection would fill pf's memory. The second line\n");
+        b.append("# is for all the others.\n");
+        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(OPEN_BEFORE).append("\n");
+        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" flags S/SA keep state\n\n");
         b.append("# Mail, web (the certificates' HTTP challenge, MTA-STS), webmail, panel.\n");
         b.append("pass in ").append(fam).append("proto tcp to port ").append(list(open)).append(" keep state\n");
         if (cloudflareOnly > 0) {
@@ -263,11 +278,17 @@ public final class PfPolicy {
     /** Whose the server's pf.conf is: nobody's (there is none), the panel's, or somebody else's, which the panel leaves alone. */
     public enum Whose { NOBODYS, PANELS, OTHERS }
 
+    /** The file pf reads, when it is not the panel's: somebody keeps their rules elsewhere (pf_rules in rc.conf). Null otherwise. */
+    public static String theirFile() {
+        return PfConfFile.path().equals(Path.of("/etc/pf.conf")) ? org.daemoxcp.mail.system.InTheWay.otherRules() : null;
+    }
+
     public static Whose whose() {
+        if (theirFile() != null) return Whose.OTHERS;
         Path conf = PfConfFile.path();
         try {
             if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() || org.daemoxcp.mail.system.InTheWay.ipfw() ? Whose.OTHERS : Whose.NOBODYS;
-            return panels(Files.readString(conf, StandardCharsets.UTF_8)) ? Whose.PANELS : Whose.OTHERS;
+            return panels(FileText.read(conf)) ? Whose.PANELS : Whose.OTHERS;
         } catch (java.io.IOException e) {
             return Whose.OTHERS;
         }
@@ -285,7 +306,8 @@ public final class PfPolicy {
         known.addAll(List.of(110, 995));
         addPort(known, configValue("panel_port"));
         if (org.daemoxcp.mail.Main.dbManager != null) addPort(known, org.daemoxcp.mail.Main.dbManager.getRoundcubePort());
-        return PfWritten.plausible(pfConf, known);
+        SortedSet<Integer> open = new TreeSet<>(currentPorts().services());
+        return PfWritten.plausible(pfConf, known, open);
     }
 
     /** The ports the panel's pf.conf lets in now, for a sentence of the terminal menu: "22, 25, 80". */
@@ -340,7 +362,7 @@ public final class PfPolicy {
                 tableLimit = m.group(1);
                 continue;
             }
-            if (PANEL_RULES.contains(t)) continue;
+            if (PANEL_RULES.contains(t) || SshAndBans.rule(t)) continue;
             if (ours && POLICY_PREFIXES.stream().anyMatch(t::startsWith)) continue;
             return null;
         }
@@ -383,6 +405,17 @@ public final class PfPolicy {
         if (org.daemoxcp.mail.Main.dbManager != null) addPort(services, org.daemoxcp.mail.Main.dbManager.getRoundcubePort());
         if (org.daemoxcp.mail.system.Pop3.wanted()) services.addAll(List.of(110, 995));
         return new Ports(ssh, services);
+    }
+
+    /** The end of SSH's first line: a session open already when the rules are loaded goes on. */
+    static final String OPEN_BEFORE = " flags any keep state (max 1000, sloppy, tcp.opening 86400)";
+
+    /** pf has just been turned on, or has begun to close: what was open before is closed, with somebody's own rules only on the panel's port. */
+    public static void closeWhatWasOpen() {
+        SortedSet<Integer> panel = new TreeSet<>();
+        addPort(panel, configValue("panel_port"));
+        if (whose() == Whose.PANELS) PfTurnedOn.closeWhatWasOpen(0);
+        else if (!panel.isEmpty()) PfTurnedOn.closeWhatWasOpen(panel.first());
     }
 
     private static String configValue(String column) {
@@ -429,10 +462,15 @@ public final class PfPolicy {
         boolean tableChanged = CloudflareRanges.writeTableAtBoot();
         try {
             Path conf = PfConfFile.path();
-            if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PfConfFile.pfctl))) return;
+            String theirs = theirFile();     // looked at first: with their own file there may be no /etc/pf.conf at all
+            if (theirs == null && !Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PfConfFile.pfctl))) return;
             if ("1".equals(Shell.run(Duration.ofSeconds(10), "sysctl", "-n", "security.jail.jailed").outputTrim())) return;
             if (!Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-s", "info").output().contains("Status: Enabled")) return;
-            String current = Files.readString(conf, StandardCharsets.UTF_8);
+            if (theirs != null) {
+                LOGGER.info("[PfPolicy] pf reads its rules from " + theirs + " (pf_rules in rc.conf): left as it is");
+                return;
+            }
+            String current = FileText.read(conf);
             Ports ports = currentPorts();
             int cloudflareOnly = cloudflareOnlyPort();
             // The list changed while the panel was off: the table pf holds is the old one (found on DaemoxCP Web's VM).
@@ -450,10 +488,17 @@ public final class PfPolicy {
                 return;
             }
             PfWritten.add(current);
+            PfWritten.settle(current);
+            String drawn = next;
+            next = PfWritten.withComments(drawn, current);
+            PfWritten.drew(drawn);
             // The same file, and pf without it: its own rules changed, or a start of the server at which pf refused it.
-            if (next.equals(current) && !own.news() && PfConfFile.inForce()) {
-                dropUnusedTable(current);
-                return;
+            if (PfWritten.same(next, current)) {
+                next = current;
+                if (!own.news() && PfConfFile.inForce()) {
+                    dropUnusedTable(current);
+                    return;
+                }
             }
             apply(conf, current, next, ports, cloudflareOnly);
         } catch (Exception e) {
@@ -468,6 +513,7 @@ public final class PfPolicy {
             return;
         }
         Path backup = replaced.backup();
+        boolean closed = PfConfFile.inForce();
         Shell.Result load = Shell.run(Duration.ofSeconds(30), PfConfFile.pfctl, "-f", PfConfFile.path().toString());
         String rules = Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-sr").output();
         boolean sshOpen = load.success() && ports.ssh().stream().allMatch(p -> letsIn(rules, p));
@@ -482,12 +528,15 @@ public final class PfPolicy {
                     + (load.success() ? "rules checked" : load.outputTrim()) + ")");
             return;
         }
+        PfWritten.settle(next);
         dropUnusedTable(next);
         SortedSet<Integer> open = new TreeSet<>(ports.services());
         if (cloudflareOnly > 0) open.remove(cloudflareOnly);
         LOGGER.info("[PfPolicy] DONE: pf lets in only SSH " + list(ports.ssh()) + ", " + list(open)
                 + (cloudflareOnly > 0 ? ", the panel's port " + cloudflareOnly + " only from Cloudflare's addresses [" + inTable + " ranges]" : "")
                 + ", essential ICMP, IPv6 neighbours and DHCP replies; the rest is dropped. The previous pf.conf is " + backup);
+        // Until now everything passed, also what pf had not seen begin (the installation turns it on with rules that close nothing).
+        if (!closed) closeWhatWasOpen();
     }
 
     /**
@@ -553,7 +602,7 @@ public final class PfPolicy {
     static boolean ruleInPf() {
         try {
             Path conf = PfConfFile.path();
-            return Files.isRegularFile(conf) && Files.readString(conf, StandardCharsets.UTF_8).contains(FROM_CLOUDFLARE + "{");
+            return Files.isRegularFile(conf) && FileText.read(conf).contains(FROM_CLOUDFLARE + "{");
         } catch (Exception e) {
             return false;
         }
@@ -568,7 +617,7 @@ public final class PfPolicy {
             int port = cloudflareOnlyPort();
             if (ruleInPf() == port > 0) return;
             // A pf.conf with rules of someone else stays as it is, and is not said again every hour.
-            String current = Files.readString(PfConfFile.path(), StandardCharsets.UTF_8);
+            String current = FileText.read(PfConfFile.path());
             if (!panels(current)) return;
             ensureAtBoot();
         } catch (Exception e) {
@@ -624,11 +673,11 @@ public final class PfPolicy {
         return render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), cloudflareOnlyPort());
     }
 
-    /** Why pf refuses pf.conf as it is now, or "" (no pf.conf, or ipfw's server, too): for the installation's check. */
+    /** Why pf refuses pf.conf as it is now, or "" (no pf.conf, or a server whose firewall is ipfw alone, too): for the installation's check. */
     public static String refusedNow() {
         try {
             Path conf = PfConfFile.path();
-            return Files.isRegularFile(conf) && !org.daemoxcp.mail.system.InTheWay.ipfw() ? PfConfFile.refused(Files.readString(conf, StandardCharsets.UTF_8)) : "";
+            return theirFile() == null && Files.isRegularFile(conf) && (Fail2banAutoSetup.pfEnabled() || !org.daemoxcp.mail.system.InTheWay.ipfw()) ? PfConfFile.refused(FileText.read(conf)) : "";
         } catch (Exception e) {
             return "";
         }
@@ -637,7 +686,7 @@ public final class PfPolicy {
     /** Why pf refuses the administrator's own rules (PfWritten), which are then left out, or "". */
     public static String ownRulesRefused() {
         try {
-            return Files.isRegularFile(PfConfFile.path()) ? PfWritten.localRefused(PfWritten.withoutLocal(Files.readString(PfConfFile.path(), StandardCharsets.UTF_8))) : "";
+            return Files.isRegularFile(PfConfFile.path()) ? PfWritten.localRefused(PfWritten.withoutLocal(FileText.read(PfConfFile.path()))) : "";
         } catch (Exception e) {
             return "";
         }

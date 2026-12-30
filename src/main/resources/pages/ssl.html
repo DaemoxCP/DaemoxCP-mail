@@ -475,7 +475,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                                     <table class="table table-sm table-borderless mb-0"><caption class="visually-hidden">${escHtml(t('ssl.tableTempCert'))}</caption>
                                         <tr><th scope="row" data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></th><td>${escHtml(data.common_name || data.hostname || 'N/A')}</td></tr>
                                         <tr><th scope="row"><strong>${escHtml(t('ssl.cIssuer'))}</strong></th><td>${escHtml(data.issuer || t('ssl.selfSigned'))}</td></tr>
-                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cExpires'))}</strong></th><td>${escHtml(data.expires_at || 'N/A')} ${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cExpires'))}</strong></th><td>${escHtml(data.expires_at ? panelDateTime(data.expires_at) : 'N/A')} ${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</td></tr>
                                         <tr><th scope="row"><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></th><td>${escHtml(data.algorithm || 'RSA')}</td></tr>
                                     </table>
                                 </div>
@@ -512,8 +512,8 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
                                     <table class="table table-sm table-borderless mb-0"><caption class="visually-hidden">${escHtml(t('ssl.tableCert'))}</caption>
                                         <tr><th scope="row" data-style="width:150px"><strong>${escHtml(t('ssl.cDomain'))}</strong></th><td>${escHtml(data.common_name || 'N/A')}</td></tr>
                                         <tr><th scope="row"><strong>${escHtml(t('ssl.cIssuer'))}</strong></th><td>${escHtml(data.issuer || 'N/A')} ${certType}</td></tr>
-                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cFrom'))}</strong></th><td>${escHtml(data.valid_from || 'N/A')}</td></tr>
-                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cExpires'))}</strong></th><td>${escHtml(data.expires_at || 'N/A')} <strong>${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</strong></td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cFrom'))}</strong></th><td>${escHtml(data.valid_from ? panelDateTime(data.valid_from) : 'N/A')}</td></tr>
+                                        <tr><th scope="row"><strong>${escHtml(t('ssl.cExpires'))}</strong></th><td>${escHtml(data.expires_at ? panelDateTime(data.expires_at) : 'N/A')} <strong>${data.days_until_expiry ? escHtml(tn('dns.daysParen', data.days_until_expiry)) : ''}</strong></td></tr>
                                         <tr><th scope="row"><strong>${escHtml(t('ssl.cAlgorithm'))}</strong></th><td>${escHtml(data.algorithm || 'N/A')}</td></tr>
                                         ${data.serial ? '<tr><th scope="row"><strong>' + escHtml(t('ssl.cSerial')) + '</strong></th><td><code>' + escHtml(data.serial) + '</code></td></tr>' : ''}
                                     </table>
@@ -575,7 +575,7 @@ MIIE...   ← (3) {{t:ssl.mgRoot}}
 
         function copyToClipboard(elementId) {
             const text = document.getElementById(elementId).textContent;
-            navigator.clipboard.writeText(text).then(() => {
+            panelCopy(text, () => {
                 panelSay('success', t('dns.copiedClipboard'));
             });
         }

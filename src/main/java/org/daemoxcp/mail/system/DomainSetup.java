@@ -76,7 +76,9 @@ public class DomainSetup {
             // 3. The reports mailbox, with the destination copied from another domain.
             String target = DutyAddresses.proposedForReports();
             JSONObject deliveryState = auto.reportDelivery(d);
-            if (deliveryState.optBoolean("exists", false))
+            if (deliveryState.has("off"))
+                put.accept(entry(I18n.tr("server.cfgdom.reportBox"), false, deliveryState.getString("off")));
+            else if (deliveryState.optBoolean("exists", false))
                 put.accept(entry(I18n.tr("server.cfgdom.reportBox"), true, I18n.tr("server.cfgdom.boxPresent", java.util.Map.of("kind", AutoDns.kindWord(deliveryState)))));
             else if (target == null)
                 put.accept(entry(I18n.tr("server.cfgdom.reportBox"), false,

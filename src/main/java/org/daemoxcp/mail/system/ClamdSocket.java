@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -67,6 +67,22 @@ public final class ClamdSocket {
     public enum Outcome { NOTHING, DONE, LEFT, ROLLED_BACK, INCOMPLETE }
 
     public record Result(Outcome outcome, String detail) {}
+
+    /** What the panel wants there. */
+    static final String LINES = "LocalSocket " + SOCKET + "\nLocalSocketGroup " + GROUP + "\nLocalSocketMode 660";
+    private static final java.util.regex.Pattern KEYS = java.util.regex.Pattern.compile("\\s*(LocalSocket|LocalSocketGroup|LocalSocketMode)\\s.*");
+
+    /** Where clamd's socket is and whose, as clamd.conf says it: each line once, in the order of {@link #LINES}; null without the file. Pure. */
+    static String lines(String conf) {
+        return conf == null ? null : conf.lines().filter(l -> KEYS.matcher(l).matches()).map(l -> l.strip().replaceAll("\\s+", " ")).distinct().sorted()
+                .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    /** clamd.conf with the panel's socket alone, for the page's button: the panel then adds its own block, as on a new server. Pure. */
+    static String withoutLines(String conf) {
+        String rest = conf.replace("\n" + BLOCK, "").replace(MARK, "").lines().filter(l -> !KEYS.matcher(l).matches()).collect(java.util.stream.Collectors.joining("\n"));
+        return rest + "\nLocalSocket " + SOCKET + "\n";
+    }
 
     /** clamd.conf has the panel's socket and no active LocalSocketGroup or LocalSocketMode. Pure. */
     static boolean packageLike(String conf) {
@@ -168,10 +184,10 @@ public final class ClamdSocket {
     static Services real() {
         return new Services() {
             @Override public String read(Path file) throws IOException {
-                return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+                return Files.isRegularFile(file) ? FileText.read(file) : null;
             }
             @Override public void write(Path file, String text) throws IOException {
-                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, Files.readString(file, StandardCharsets.UTF_8)));
+                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, FileText.read(file)));
             }
             @Override public boolean isMember(String group, String user) {
                 return RspamdUser.members(group).contains(user);

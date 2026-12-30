@@ -195,9 +195,21 @@ final class UpdateHandlers {
                 case "dns_status" -> response = org.daemoxcp.mail.system.DnsSetup.status();
                 case "dns_check" -> response = org.daemoxcp.mail.system.DnsSetup.startCheck();
                 case "dns_change" -> {
-                    String before = String.valueOf(org.daemoxcp.mail.system.DnsSetup.now());
+                    String before = String.valueOf(org.daemoxcp.mail.system.DnsSetup.now()), who = AuditFile.who();
                     response = org.daemoxcp.mail.system.DnsSetup.start(req.optString("kind", ""), req.optString("servers", ""),
-                            (done, now) -> server.audit.logAudit(done ? "SERVER_DNS" : "SERVER_DNS_NOT_CHANGED", ip, before + " -> " + now));
+                            (done, now) -> server.audit.logAudit(who, done ? "SERVER_DNS" : "SERVER_DNS_NOT_CHANGED", ip, before + " -> " + now));
+                }
+                // What is not as the panel writes it (HandPlaces): seen, left as it is, or put as the panel writes it.
+                case "hand_status" -> response = new JSONObject().put("success", true).put("items", org.daemoxcp.mail.system.HandPlaces.shown());
+                case "hand_choose" -> {
+                    String id = req.optString("id", "");
+                    boolean use = "panel".equals(req.optString("text", ""));
+                    if (!id.matches("[a-z0-9-]{1,40}") || !use && !"mine".equals(req.optString("text", ""))) {
+                        response = new JSONObject().put("success", false).put("error", I18n.tr("server.badRequest"));
+                        break;
+                    }
+                    response = org.daemoxcp.mail.system.HandPlaces.choose(id, use);
+                    server.audit.logAudit(!response.optBoolean("success") ? "HAND_EDIT_NOT_CHANGED" : use ? "HAND_EDIT_REPLACED" : "HAND_EDIT_KEPT", ip, id);
                 }
                 case "provider_firewall_ack" -> {
                     if (!"UPDATED".equals(req.optString("confirm", ""))) {

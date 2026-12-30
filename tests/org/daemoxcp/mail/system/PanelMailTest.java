@@ -207,7 +207,7 @@ public class PanelMailTest {
         return new JSONObject()
                 .put("toDo", toDo)
                 .put("system", new JSONObject().put("installedKernel", "15.1-RELEASE-p3").put("runningKernel", "15.1-RELEASE-p2")
-                        .put("userland", "15.1-RELEASE-p3").put("arch", "arm64").put("endOfSupport", "31/12/2026"))
+                        .put("userland", "15.1-RELEASE-p3").put("arch", "arm64").put("endOfSupport", "2026-12-31"))
                 .put("daysToEndOfSupport", 56)
                 .put("branch", new JSONObject().put("branch", "quarterly"))
                 .put("totalPackages", 143).put("lockedPackageCount", 40).put("packagesWithUpdate", 3)
@@ -257,6 +257,8 @@ public class PanelMailTest {
         check("HTML: the urgencies in words", m.html().contains(">Act now<") && m.html().contains(">Urgent<") && m.html().contains(">To do<"));
         check("an item without a title uses its text", flat(m.text()).contains("An item from an older producer, without a title."));
         check("status at the top: how many, and how many urgent", m.text().contains("4 THINGS TO DO") && flat(m.text()).contains("3 are urgent and come first."));
+        check("at the end, which version of the panel wrote it: " + PanelInfo.named(), !PanelInfo.build().version().isEmpty()
+                && m.text().stripTrailing().endsWith("\n" + PanelInfo.named()) && m.html().contains(">" + PanelInfo.named() + "<"));
         check("kind of report and time with the zone", m.text().contains("Weekly report, 5 November 2026 at 20:15 UTC"));
         check("the status sections, in text and in HTML", List.of("System", "Packages", "Known vulnerabilities", "TLS certificate",
                 "Services", "Libraries", "Disk space", "Ways back (boot environments)").stream()
@@ -285,6 +287,22 @@ public class PanelMailTest {
         PanelMail.Message none = ReportMail.message(en, data(new JSONArray()));
         check("subject with nothing to do", none.subject().equals("[mail.example.org] All good, nothing to do - report of 5 November 2026"));
         check("with nothing to do it says so in one line", none.text().contains("ALL GOOD: NOTHING TO DO") && !none.text().contains("WHAT TO DO"));
+
+        for (String lang : List.of("en", "it")) {
+            ReportMail.Context c = new ReportMail.Context(lang, SERVER, "admin@example.org", true, "weekly", WHEN);
+            String none1 = flat(I18n.t(lang, "mail.report.vulnNone")), not = flat(I18n.t(lang, "mail.report.vulnNotRead")), lapsed = I18n.t(lang, "mail.report.fact.lapsed");
+            java.util.function.Function<JSONObject, String> text = d -> flat(ReportMail.message(c, d).text());
+            JSONObject clean = data(one).put("vulnWithRemedy", new JSONArray());
+            check(lang + ": the vulnerabilities read and none: said", text.apply(clean).contains(none1) && !text.apply(clean).contains(not));
+            check("  not read: that, never \"none\"", text.apply(clean.put("vulnRead", false)).contains(not) && !text.apply(clean).contains(none1));
+            check("  a count that does not add up, or packages not understood: neither", !text.apply(clean.put("vulnRead", true).put("vulnCountMismatch", "2 of 3")).contains(none1)
+                    && !text.apply(data(one).put("vulnWithRemedy", new JSONArray()).put("vulnNotUnderstood", new JSONArray().put("a line"))).contains(none1));
+            check("  a FreeBSD out of support: said beside its date, and only then", text.apply(data(one).put("daysToEndOfSupport", -3).put("supportOver", true)).contains(lapsed)
+                    && !text.apply(data(one)).contains(lapsed) && !text.apply(data(one).put("daysToEndOfSupport", -1)).contains(lapsed));
+        }
+        java.time.LocalDate today = java.time.LocalDate.now();
+        check("the days to a date: ahead, today, passed, and not readable", UpdatesReport.daysToDate(today.plusDays(40).toString()) == 40 && UpdatesReport.daysToDate(today.toString()) == 0
+                && UpdatesReport.daysToDate(today.minusDays(3).toString()) == -3 && UpdatesReport.daysToDate("") == null && UpdatesReport.daysToDate("2026-02-31") == null && UpdatesReport.daysToDate(null) == null);
 
         ReportMail.Context onRequest = new ReportMail.Context("en", SERVER, "admin@example.org", false, "weekly", WHEN);
         PanelMail.Message manual = ReportMail.message(onRequest, data(one));

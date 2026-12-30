@@ -482,7 +482,7 @@ public class PanelContent {
         return resource("pages/jail-configuration-card.html");
     }
 
-    /** HTML markup of the "Vault master key" card (backup management + rotation). */
+    /** HTML markup of the card on the readable copies of the passwords (kept or not, backup of the key, rotation). */
     private static String getVaultManagementCard() {
         return resource("pages/vault-management-card.html");
     }
@@ -551,6 +551,7 @@ public class PanelContent {
                 "report-card", resource("pages/report-card.html"),
                 "vault-management-card", getVaultManagementCard(),
                 "root-ssh-keys-card", getRootSshKeysCard(),
+                "filter-stopped-card", resource("pages/filter-stopped-card.html"),
                 "account-modals", getAccountModals(),
                 "footer-section", getFooterSection(),
                 "web-authn-script", getWebAuthnScript(),
@@ -561,7 +562,8 @@ public class PanelContent {
                 "port465", resource("pages/port465.js"),
                 "server-addresses", resource("pages/server-addresses.js"),
                 "check-notice", resource("pages/check-notice.js"),
-                "panel-door", resource("pages/panel-door.js"));
+                "panel-door", resource("pages/panel-door.js"),
+                "filter-stopped", resource("pages/filter-stopped.js"));
     }
 
     /** JS of the Settings page for changing the hostname and the Roundcube domain. */
@@ -782,7 +784,7 @@ public class PanelContent {
                         "service-users", resource("pages/service-users.js"),
                         "cf-ranges", resource("pages/cf-ranges.js"))
                 + getUpdatesScriptPackages() + resource("pages/branch.js") + resource("pages/os-update.js") + resource("pages/guided.js")
-                + resource("pages/update-center.js") + resource("pages/diag-all.js") + resource("pages/check-notice.js") + resource("pages/install-check.js") + resource("pages/server-time.js") + resource("pages/server-dns.js")
+                + resource("pages/update-center.js") + resource("pages/diag-all.js") + resource("pages/check-notice.js") + resource("pages/install-check.js") + resource("pages/by-hand.js") + resource("pages/server-time.js") + resource("pages/server-dns.js")
                 + resource("pages/panel-release.js");
     }
 

@@ -106,6 +106,13 @@ public class RspamdControllerTest {
         check("  the secret stored, the file with its hash", !m.secret.isEmpty() && m.files.get(FILE).equals(RspamdController.text(fakeHash(m.secret))));
         check("  401 without the password on 127.0.0.1 and ::1, 200 with it, 401 with q1", m.status("127.0.0.1", null) == 401
                 && m.status("[::1]", null) == 401 && m.status("127.0.0.1", m.secret) == 200 && m.status("127.0.0.1", "q1") == 401);
+        String ours = m.files.get(FILE);
+        check("the file is as the panel writes it: Rspamd answers the panel's password alone", RspamdController.right(m, ours));
+        m.up = false;
+        check("  and while Rspamd is off too: its own text, nothing else to ask", RspamdController.right(m, ours));
+        check("  one changed by hand is not, nor one taken away", !RspamdController.right(m, ours.replace("secure_ip = []", "secure_ip = [\"192.0.2.0/24\"]"))
+                && !RspamdController.right(m, ours.replaceFirst("(?m)^password = .*$", "password = \"nobody\";")) && !RspamdController.right(m, null));
+        m.up = true;
         String secret = m.secret;
         int reloads = m.reloads;
         r = run(m);

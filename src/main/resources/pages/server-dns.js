@@ -31,9 +31,9 @@
         function serverDnsDraw(r) {
             const now = document.getElementById('dns-now'), options = document.getElementById('dns-options'), servers = document.getElementById('dns-servers');
             now.textContent = t('serverDns.now', { dns: r.now.line }) + ' ' + t(r.signed ? 'serverDns.signed' : 'serverDns.signedNot');
-            const custom = { kind: 'custom', name: t('serverDns.custom'), servers: [], text: r.customText };
-            options.replaceChildren(...r.options.concat(custom).map(o => serverDnsOption(o, o.kind === r.now.kind)));
-            if (r.now.kind === 'custom' && !servers.value) servers.value = r.now.servers.join('\n');
+            const custom = { kind: 'custom', name: t('serverDns.custom'), servers: [], text: r.customText, used: r.customUsed };
+            options.replaceChildren(...r.options.concat(custom).map(o => serverDnsOption(o, o.used)));
+            if (r.customUsed && !servers.value) servers.value = r.now.servers.join('\n');
             serverDnsTyped();
             document.getElementById('dns-form').hidden = !!r.not;
             document.getElementById('dns-change').hidden = !!r.not;
@@ -94,6 +94,7 @@
             if (!r || !r.success) { now.textContent = (r && r.error) || t('common.errorShort'); return; }
             serverDnsDraw(r);
             if (r.step) { serverDnsWorking(r.step); serverDnsFollow(); }
+            else if (r.last && r.last.recent) serverDnsEnded(r.last);
         }
 
         async function serverDnsAsk(action, extra) {

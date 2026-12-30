@@ -366,8 +366,8 @@ public final class PackageWayBack {
         return snapshot.matches("[0-9]{1,18}") ? held + Long.parseLong(snapshot) : held;
     }
 
-    /** A snapshot's name as zfs writes it. */
-    private static final String SNAPSHOT = "[A-Za-z0-9_./:-]+@[A-Za-z0-9_.:-]+";
+    /** The name bectl gives the snapshot it makes for a new boot environment. Any other is one that somebody made, and stays. */
+    private static final String SNAPSHOT = "[A-Za-z0-9_./:-]+@[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}:[0-9]{2}:[0-9]{2}-[0-9]+";
 
     /** Which of the DATA sit inside the boot environment in use (that is, would go back with it). */
     static List<String> dataInside() {

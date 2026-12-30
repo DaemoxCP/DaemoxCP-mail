@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -104,20 +105,41 @@ public final class DovecotAuthWorker {
         return new Decision(Action.APPLY, "auth-worker runs as root without needing it");
     }
 
+    /** The user it has now, the one the panel would give it, and what is to be done. */
+    private record Found(String now, String internal, Decision what) {}
+
+    /** Null when Dovecot does not answer. */
+    private static Found found() {
+        Shell.Result worker = Shell.run(Duration.ofSeconds(15), DOVECONF, "-h", "service/auth-worker/user");
+        Shell.Result conf = Shell.run(Duration.ofSeconds(15), DOVECONF, "-n");
+        Shell.Result internal = Shell.run(Duration.ofSeconds(15), DOVECONF, "-h", "default_internal_user");
+        if (!worker.success() || !conf.success() || !internal.success()) return null;
+        String user = internal.outputTrim();
+        boolean exists = USER_NAME.matcher(user).matches() && Shell.run(Duration.ofSeconds(10), "id", "-u", user).success();
+        return new Found(worker.outputTrim(), user, decide(worker.outputTrim(), conf.output(), user, exists));
+    }
+
+    /** The user it runs as, now or as the panel wants it; null when the panel wants nothing here. */
+    static String user(boolean wanted) {
+        Found f = Files.isExecutable(Path.of(DOVECONF)) ? found() : null;
+        if (f == null) return null;
+        String now = f.now().isEmpty() ? "root" : f.now();
+        return !wanted ? now : switch (f.what().action()) {
+            case NOTHING -> now;
+            case STAYS_ROOT -> null;
+            case APPLY -> f.internal();
+        };
+    }
+
     public static void ensureAtBoot() {
         try {
             if (!Files.isExecutable(Path.of(DOVECONF)) || !Files.isExecutable(Path.of(DOVEADM))) return;
-            Shell.Result worker = Shell.run(Duration.ofSeconds(15), DOVECONF, "-h", "service/auth-worker/user");
-            Shell.Result conf = Shell.run(Duration.ofSeconds(15), DOVECONF, "-n");
-            Shell.Result internal = Shell.run(Duration.ofSeconds(15), DOVECONF, "-h", "default_internal_user");
-            if (!worker.success() || !conf.success() || !internal.success()) return;
-            String user = internal.outputTrim();
-            boolean exists = USER_NAME.matcher(user).matches() && Shell.run(Duration.ofSeconds(10), "id", "-u", user).success();
-            Decision d = decide(worker.outputTrim(), conf.output(), user, exists);
-            switch (d.action()) {
+            Found f = found();
+            if (f == null) return;
+            switch (f.what().action()) {
                 case NOTHING -> { return; }
-                case STAYS_ROOT -> { LOGGER.info("[DovecotAuthWorker] " + d.reason()); return; }
-                case APPLY -> apply(user);
+                case STAYS_ROOT -> { LOGGER.info("[DovecotAuthWorker] " + f.what().reason()); return; }
+                case APPLY -> apply(f.internal());
             }
         } catch (Throwable t) {
             LOGGER.warning("[DovecotAuthWorker] ensureAtBoot exception: " + t.getMessage());
@@ -210,8 +232,9 @@ public final class DovecotAuthWorker {
     }
 
     private static void write(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
-        Files.writeString(tmp, content);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Shell.run(Duration.ofSeconds(10), "chown", "root:wheel", tmp.toString());
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

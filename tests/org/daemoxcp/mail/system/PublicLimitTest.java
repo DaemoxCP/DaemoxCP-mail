@@ -47,7 +47,32 @@ public class PublicLimitTest {
         return now.replaceAll("(?m)^ *# Said as 429, .*\\R *limit_req_status .*\\R *limit_conn_status .*\\R", "");
     }
 
+    /** The policy senders read is a file: it follows the mode and the name chosen in the panel. */
+    static void policy() throws Exception {
+        Path folder = Files.createTempDirectory("mta-sts"), file = folder.resolve("mta-sts.txt");
+        check("no policy there (MTA-STS never turned on): none made", WebProtection.policyFollows(folder, file, "mail.example.org", "enforce") == null && !Files.exists(file));
+        Files.writeString(file, MtaSts.policy("mail.example.org", "testing", MtaSts.recommendedMaxAge("testing")));
+        check("the same already: left alone", WebProtection.policyFollows(folder, file, "mail.example.org", "testing") == null);
+        check("no name known: left alone", WebProtection.policyFollows(folder, file, "", "enforce") == null && WebProtection.policyFollows(folder, file, null, "enforce") == null);
+        for (String[] c : new String[][] {{"mail.example.org", "enforce", "604800"}, {"mx.example.org", "enforce", "604800"}, {"mx.example.org", "none", "86400"}}) {
+            var r = WebProtection.policyFollows(folder, file, c[0], c[1]);
+            List<String> now = Files.readAllLines(file);
+            check(c[0] + ", " + c[1] + ": the file says so, for everybody to read", r != null && r.getBoolean("success") && now.contains("mx: " + c[0]) && now.contains("mode: " + c[1])
+                    && now.contains("max_age: " + c[2]) && java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(file)).equals("rw-r--r--"));
+            check("  and what answers is right for that, wrong for another", MtaSts.fault(Files.readString(file), c[0], c[1]).isEmpty()
+                    && !MtaSts.fault(Files.readString(file), c[0], "testing").isEmpty() && !MtaSts.fault(Files.readString(file), "ail." + c[0], c[1]).isEmpty());
+        }
+        check("a page of something else: not a policy", !MtaSts.fault("<html>mode: none</html>", "mx.example.org", "none").isEmpty());
+        String j = "src/main/java/org/daemoxcp/mail/";
+        for (String f : List.of("system/MtaSts.java", "webserver/DnsHandlers.java", "webserver/SettingsHandlers.java")) {
+            String s = Files.readString(Path.of(j + f));
+            java.util.regex.Matcher follows = java.util.regex.Pattern.compile("WebProtection\\.policy(?:Follows|Renamed)\\(").matcher(s);
+            check(f + ": whoever changes the mode or the name has the policy follow", follows.find() && follows.start() > s.indexOf("mailDatabase.setSetting("));
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        policy();
         System.out.println("== 1. The file ==");
         String now = WebProtection.configuration("/c.pem", "/k.pem", 2096, false), beside = WebProtection.configuration("/c.pem", "/k.pem", 2087, true);
         check("over the limits: 429, which the jail counts", now.contains("limit_req_status  429;") && now.contains("limit_conn_status 429;")

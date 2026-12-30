@@ -21,12 +21,13 @@ const XSS = '<img src=x onerror="window.injected=1">';
 let LANG = 'en', TEXTS = {};
 const say = (key, values) => TEXTS[key].replace(/\{([A-Za-z0-9_]{1,40})\}/g, (all, name) => (values && name in values) ? String(values[name]) : all);
 
-let state, refuse;
+let state, refuse, off;
 const asked = [];
 function fresh() {
     asked.length = 0;
     refuse = false;
-    state = { success: true, clock: true, zone: 'Europe/Rome', now: '2026-12-28 14:34 CET', areas: [
+    off = '';
+    state = { success: true, clock: true, zone: 'Europe/Rome', now: 'Dec 28, 2026, 2:34 PM CET', areas: [
         { area: 'America', zones: [{ zone: 'America/Argentina/Buenos_Aires', city: 'Argentina / Buenos Aires', distance: 'UTC-03:00' }, { zone: 'America/New_York', city: 'New York', distance: 'UTC-05:00' }] },
         { area: 'Europe', zones: [{ zone: 'Europe/Lisbon', city: 'Lisbon', distance: 'UTC+00:00' }, { zone: 'Europe/Rome', city: 'Rome' + XSS, distance: 'UTC+01:00' }] },
         { area: 'UTC', zones: [{ zone: 'UTC', city: 'UTC', distance: 'UTC+00:00' }] }] };
@@ -57,8 +58,8 @@ async function serve(route) {
     if (body.action === 'time_zone') {
         asked.push(body);
         if (refuse) return json(route, { success: false, error: 'tzsetup did not set it.' + XSS });
-        state = { ...state, zone: body.zone, now: '2026-12-28 08:34 EST' };
-        return json(route, { ...state, changed: true });
+        state = { ...state, zone: body.zone, now: 'Dec 28, 2026, 8:34 AM EST' };
+        return json(route, { ...state, changed: true, off });
     }
     return json(route, { success: false, error: 'not in this test' });
 }
@@ -81,7 +82,7 @@ async function serve(route) {
         await page.waitForSelector('#time-change:enabled');
         const text = s => page.locator(s).innerText();
         const cities = () => page.$$eval('#time-city option', o => o.map(x => x.textContent));
-        check(where + ': what the clock says, with its zone', (await text('#time-now')) === say('serverTime.now', { time: '2026-12-28 14:34 CET', zone: 'Europe/Rome' }));
+        check(where + ': what the clock says, with its zone', (await text('#time-now')) === say('serverTime.now', { time: 'Dec 28, 2026, 2:34 PM CET', zone: 'Europe/Rome' }));
         check(where + ': the area and the city of now chosen', await page.$eval('#time-area', s => s.selectedOptions[0].textContent) === 'Europe'
             && await page.inputValue('#time-city') === 'Europe/Rome');
         check(where + ': each city with how far it is, its name as text', (await cities()).join('|') === 'Lisbon (UTC+00:00)|Rome' + XSS + ' (UTC+01:00)');
@@ -97,7 +98,11 @@ async function serve(route) {
             && Object.keys(asked[0]).filter(k => !['action', 'zone', 'csrf_token'].includes(k)).length === 0, JSON.stringify(asked));
         const said = await text('#time-result');
         check(where + ': done, and what still keeps the one of before', said.includes(say('serverTime.done', { zone: 'America/New_York' })) && said.includes(say('serverTime.after'))
-            && (await text('#time-now')).includes('08:34 EST'));
+            && (await text('#time-now')).includes('Dec 28, 2026, 8:34 AM EST'));
+        off = 'fail2ban did not start again.' + XSS;
+        await page.click('#time-change');
+        await page.waitForSelector('#time-result .alert-warning');
+        check(where + ': what did not start again in it is said, and not in green', (await text('#time-result')).includes(off) && await page.locator('#time-result .alert-success').count() === 0);
         refuse = true;
         await page.click('#time-change');
         const refusal = page.locator('.alert-danger[role="alert"]', { hasText: 'tzsetup' });
@@ -108,11 +113,11 @@ async function serve(route) {
         state = { ...state, clock: false };
         await page.reload();
         await page.waitForSelector('#time-keep:visible');
-        const off = await text('#time-clock');
+        const clock = await text('#time-clock');
         asked.length = 0;
         await page.click('#time-keep');
         await page.waitForSelector('#time-keep', { state: 'hidden' });
-        check(where + ': ntpd off: said, and turned on from there', off === say('serverTime.clockNot') && asked.length === 1 && asked[0].action === 'time_clock' && (await text('#time-clock')) === say('serverTime.clock'));
+        check(where + ': ntpd off: said, and turned on from there', clock === say('serverTime.clockNot') && asked.length === 1 && asked[0].action === 'time_clock' && (await text('#time-clock')) === say('serverTime.clock'));
         // The Home page's link to this card: the card's title below the top bar, which stays over the page.
         await page.goto('about:blank');
         await page.goto(BASE + '/diagnostics#server-time');

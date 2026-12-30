@@ -138,7 +138,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
         === [IT['que.state.deferred'], IT['que.state.deferred'], IT['que.state.active']].join('|'));
     check('the state badge has its color class', await page.locator('.queue-state.state-deferred').count() === 2 && await page.locator('.queue-state.state-active').count() === 1);
     check('the empty sender explained', (await page.textContent('#queueBody')).includes(IT['que.nullSender']));
-    check('arrival in the page language and local time (12:00 in Rome)', (await page.textContent('#queueBody')).includes('10/10/2025, 12:00:00'));
+    check('arrival in the page language and local time (12:00 in Rome)', (await page.textContent('#queueBody')).includes(await page.evaluate(() => panelDateTime('2025-10-10T10:00:00Z'))) && /10 ott 2025, 12:00/.test(await page.textContent('#queueBody')));
     check('the sender with HTML in it shown as text, nothing run', (await page.textContent('#queueBody')).includes('<img src=x onerror=')
         && await page.locator('#queueBody img').count() === 0 && await page.evaluate(() => window.__xss === undefined));
     check('the row buttons have a name', await page.getAttribute('[data-queue-remove="3A1F2B4C5D"]', 'aria-label') === fill(IT['que.removeOf'], { id: '3A1F2B4C5D' }));
@@ -204,7 +204,7 @@ async function text(page, sel) { return (await page.textContent(sel)).replace(/\
         && (await text(page, '#releaseBtn')) === 'Release held' && (await text(page, '#queueTable thead th:nth-child(7)')) === 'Deferral reason');
     check('states in English, the held one enables Release', (await page.$$eval('.queue-state', e => e.map(x => x.textContent))).join('|') === 'Deferred|Held'
         && !(await page.isDisabled('#releaseBtn')) && await page.isDisabled('#purgeBtn'));
-    check('the date in English', (await page.textContent('#queueBody')).includes('10/10/2025, 13:00:00') || (await page.textContent('#queueBody')).includes('10/10/2025, 1:00:00 PM'));
+    check('the date in English', /Oct 10, 2025, 1:00\sPM/.test(await page.textContent('#queueBody')));
     if (shots) await page.screenshot({ path: path.join(shots, 'queue-english.png') });
     queue = [];
     await page.click('text=Refresh');

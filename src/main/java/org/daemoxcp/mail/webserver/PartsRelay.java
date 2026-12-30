@@ -115,6 +115,9 @@ public final class PartsRelay {
             if (server.filters.restartLocked(ex, access, r.route())) return;
             if (server.filters.confirmationMissing(ex, access)) return;
             handler.handle(ex);
+            // What a page has just written is the panel's, not somebody's by hand.
+            if (access.changes(ex.getRequestMethod(), ex.getAttribute(RequestFilters.ACTION_ATTRIBUTE) instanceof String a ? a : null))
+                org.daemoxcp.mail.system.HandPlaces.soon();
         } finally {
             I18n.clearCurrent();
             SSLMailServer.forgetCurrentSession();
@@ -236,6 +239,7 @@ public final class PartsRelay {
                 server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
                 return;
             }
+            SSLMailServer.CURRENT_SESSION.set(new Object[]{exchange, session});   // who, in the log's lines
             if (op.anyOf().stream().noneMatch(p -> AuthStore.may(session.get().admin(), p))) {
                 server.audit.logAudit("PERMISSION_DENIED", r.clientIp(), "user=" + session.get().admin().username() + " operation=" + r.route());
                 server.sendJsonError(exchange, 403, I18n.tr("server.access.forbidden"));
@@ -245,6 +249,7 @@ public final class PartsRelay {
             server.sendJsonResponse(exchange, new JSONObject().put("success", true));
         } finally {
             I18n.clearCurrent();
+            SSLMailServer.forgetCurrentSession();
         }
     }
 

@@ -16,6 +16,7 @@
                 if (!data.success) throw new Error(data.error || data.message || t('common.unknownError'));
                 bansState = data;
                 bansWarnings();
+                banSshShow();
                 // Read again every minute by itself: never under the hands of whoever is on a button of the list.
                 if (bansChanged || !banEl('bansBody').contains(document.activeElement)) bansShow();
                 bansChanged = false;
@@ -40,28 +41,61 @@
             return out.filter(Boolean).join(' ') || tn('securityPage.span.seconds', 0);
         }
 
-        function banDate(iso) { return new Date(iso).toLocaleString(window.I18N_LANG); }
-
         function banUntil(ban) {
             if (!ban.until) return t('securityPage.forEver');
             const left = (new Date(ban.until) - new Date(bansState.now)) / 1000;
-            return t('securityPage.untilValue', { date: banDate(ban.until), left: left > 0 ? banSpan(Math.max(60, left)) : banSpan(0) });
+            return t('securityPage.untilValue', { date: panelDateTime(ban.until), left: left > 0 ? banSpan(Math.max(60, left)) : banSpan(0) });
         }
 
         // ---------- what stands in the way ----------
 
         function bansWarnings() {
             const s = bansState, say = [];
-            if (!s.pf) say.push(t('securityPage.warn.pfOff'));
+            if (s.ipfw) say.push(t('securityPage.warn.ipfw'));
+            // Their rules are in a file the panel does not write: no button of this page can put the lines there
+            else if (s.theirFile && !(s.pf && s.rule)) say.push(t('securityPage.warn.theirFile', { file: s.theirFile, table: s.table }));
+            else if (!s.pf) say.push(t('securityPage.warn.pfOff'));
             else if (!s.rule) say.push(t('securityPage.warn.noRule', { table: s.table }));
             if (!s.installed) say.push(t('securityPage.warn.notInstalled'));
-            else if (!s.running) say.push(t('securityPage.warn.stopped'));
+            else if (!s.running) say.push(s.refused ? t('securityPage.warn.refused', { said: s.refused }) : t('securityPage.warn.stopped'));
             if (s.strange.length) say.push(t('securityPage.warn.strange', { file: s.file, lines: s.strange.join(' / ') }));
             banEl('bansWarnings').replaceChildren(...say.map(function (text) {
                 const p = panelRebootEl('div', 'alert alert-warning py-2');
                 panelIconText(p, 'fa-triangle-exclamation', text);
                 return p;
             }));
+        }
+
+        // ---------- what a ban closes ----------
+
+        function banSshShow() {
+            const g = bansState.guard, go = banEl('banSshGo');
+            go.hidden = g.ssh === 'other';
+            if (g.ssh === 'other') {
+                banEl('banSsh').textContent = g.jail && g.action ? t('securityPage.ssh.handmade', { file: g.file, line: g.action }) : t('securityPage.ssh.noJail', { file: g.file });
+                return;
+            }
+            const open = g.ssh === 'open', ports = (open ? g.leftOpen : g.sshPorts).join(', ');
+            const moved = open && g.sshPorts.some(function (p) { return !g.leftOpen.includes(p); });
+            banEl('banSsh').textContent = moved ? t('securityPage.ssh.moved', { open: ports, now: g.sshPorts.join(', ') })
+                : open ? t('securityPage.ssh.open', { ports: ports }) : t('securityPage.ssh.closed', { ports: ports });
+            panelIconText(go, open && !moved ? 'fa-lock' : 'fa-lock-open', moved ? t('securityPage.ssh.follow') : open ? t('securityPage.ssh.close') : t('securityPage.ssh.leave'));
+            go.dataset.closed = String(open && !moved);
+        }
+
+        async function banSshChange() {
+            const go = banEl('banSshGo'), closed = go.dataset.closed === 'true';
+            if (!await panelConfirm(t(closed ? 'securityPage.ssh.confirmClose' : 'securityPage.ssh.confirmLeave'))) return;
+            go.disabled = true;
+            try {
+                const d = await banAsk({ action: 'ban_ssh', closed: closed });
+                if (!panelRefused(d)) panelSay('success', t('securityPage.ssh.saved'));
+            } catch (e) {
+                panelSay('danger', t('common.networkError', { message: e.message }));
+            } finally {
+                go.disabled = false;
+            }
+            loadStatus();
         }
 
         // ---------- the list ----------
@@ -102,7 +136,7 @@
                 address.append(panelRebootEl('span', 'ip-badge', ban.address));
                 const by = [panelRebootEl('span', '', ban.jail ? t('securityPage.byJail', { jail: ban.jail }) : t('securityPage.byHand'))];
                 if (ban.note) by.push(panelRebootEl('div', 'small text-muted text-long', ban.note));
-                if (ban.since) by.push(panelRebootEl('div', 'small text-muted', t('securityPage.since', { date: banDate(ban.since) })));
+                if (ban.since) by.push(panelRebootEl('div', 'small text-muted', t('securityPage.since', { date: panelDateTime(ban.since) })));
                 const buttons = panelRebootEl('div', 'd-flex flex-wrap gap-2');
                 buttons.append(banButton('btn-outline-secondary', 'fa-stopwatch', t('securityPage.change'), 'banAgain', ban.address),
                     banButton('btn-outline-success', 'fa-unlock', t('securityPage.unban'), 'banEnd', ban.address),

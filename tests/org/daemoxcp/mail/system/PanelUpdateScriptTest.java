@@ -327,7 +327,7 @@ public class PanelUpdateScriptTest {
         for (int i = 0; i < 1200 && !"snapshot".equals(status("step")) && p.isAlive(); i++) Thread.sleep(50);
         String pid = status("pid");
         boolean there = "snapshot".equals(status("step")) && pid.matches("[0-9]{1,10}");
-        check("the round reached the snapshot (step " + status("step") + ")", there);
+        check("the round reached the snapshot (step " + status("step") + ")" + (there ? "" : ": " + status("message")), there);
         if (there) out("kill", "-TERM", pid);
         if (!p.waitFor(300, TimeUnit.SECONDS)) p.destroyForcibly();
         reader.join(5000);
@@ -366,15 +366,53 @@ public class PanelUpdateScriptTest {
         check("a warning: stopped", update("--check-log", log.toString(), "first").code() == 1);
         Files.writeString(log, "WARNING: [LocalMta] myorigin example.org is not in mydestination: it becomes localhost first\n");
         check("the announcement of LocalMtaRepair is not a warning that stops", update("--check-log", log.toString(), "first").code() == 0);
+        String start = "Starting in web-only mode: no on-screen menu.\n";
+        Path before = Files.writeString(base.resolve("before.log"), "WARNING: [A] of an older start\n" + start + "WARNING: [B] how this server is made\n");
+        Files.writeString(log, start + "WARNING: [B] how this server is made\n");
+        check("what the panel of before said at its last start too, in the same words: go", update("--check-log", log.toString(), "second", before.toString()).code() == 0);
+        Files.writeString(log, start + "WARNING: [A] of an older start\n");
+        check("  at an older start only (one of a version that went back, say): stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
+        Files.writeString(log, start + "WARNING: [B] how this server is made now\n");
+        check("  other words: stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
+        String web = "DaemoxCP Mail started: the web part answers on port 2096\n", acme = "INFO: [ACME] Checking certificate status at startup...\n";
+        for (String over : List.of(web + "WARNING: [C] of the certificates' thread\n" + acme, acme + "WARNING: [C] of the certificates' thread\n" + web)) {
+            Files.writeString(before, start + over);
+            Files.writeString(log, start + "WARNING: [C] of the certificates' thread\n");
+            check("  between the start's two last lines, whichever comes first: go", update("--check-log", log.toString(), "first", before.toString()).code() == 0);
+        }
+        Files.writeString(before, start + web + acme + "WARNING: [D] said weeks after its start\n");
+        Files.writeString(log, start + "WARNING: [D] said weeks after its start\n");
+        check("  said after its start was over: stopped, it is not what a start says", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
+
+        // Whose the programs are that the update waits for: another user's can call itself as the panel's do, or "pkg" (29/12/2026).
+        System.out.println("== The panel's own programs, and nobody else's ==");
+        Path whose = base.resolve("whose.sh");
+        Files.writeString(whose, "pgrep() { [ \"$1 $2 $3 $4 $5\" = \"-j none -f -- -jar /p/panel.jar\" ] && echo 41 42; }\nps() { case $4 in 41) echo 'shop    ' ;; 42) echo \"$OTHER\" ;; esac; }\n"
+                + out("sed", "-n", "/^panel_runs() {/,/^}/p", script.toString()) + "\nOTHER=$1; panel_runs /p/panel.jar\n");
+        boolean own = true;
+        for (String u : List.of("root", "daemoxcp_mail", "mailpanel  ")) own &= sh(List.of("/bin/sh", whose.toString(), u), Map.of()).code() == 0;
+        check("root's and its web part's are the panel's", own);
+        check("  another user's with the same words is not", sh(List.of("/bin/sh", whose.toString(), "shop"), Map.of()).code() == 1);
+        List<String> anybody = Files.readString(script).lines().filter(l -> !l.strip().startsWith("#") && l.contains("pgrep ") && !l.matches(".*pgrep (-q?U 0|-q?j none) .*")).toList();
+        check("no process is looked for by its name alone" + (anybody.isEmpty() ? "" : ": " + anybody), anybody.isEmpty());
+
+        // A page of the panel left open reads with pkg: the upgrade refused to start for that (29/12/2026).
+        Path pkg = base.resolve("pkg.sh");
+        Files.writeString(pkg, "say() { echo \"$*\"; }\nn=0; pgrep() { n=$((n + 1)); [ $n -le $FOR ]; }\nsleep() { :; }\nFOR=$1\nPKG_WAIT=120\n"
+                + out("sed", "-n", "/^pkg_over() {/,/^}/p", script.toString()) + "\npkg_over; echo \"code $? after $n\"\n");
+        check("a pkg at work is waited for, and it is said once", sh(List.of("/bin/sh", pkg.toString(), "3"), Map.of()).out().strip().matches("A pkg is running: [^\\n]*\\ncode 0 after 4"));
+        check("  none: nothing said, nothing waited", sh(List.of("/bin/sh", pkg.toString(), "0"), Map.of()).out().strip().equals("code 0 after 1"));
+        check("  one that goes on is not waited for ever", sh(List.of("/bin/sh", pkg.toString(), "9000"), Map.of()).out().strip().endsWith("\ncode 1 after 121"));
 
         System.out.println("== The server is still starting ==");
         // As ps wrote them two minutes after a start (23/12/2026), then what stays in the background, what only names it, a jail's.
-        String rc = "    1 Is+  /bin/sh -o verify /etc/rc autoboot";
-        String[] not = {"    1 I    /bin/sh -o verify /etc/rc autoboot", "    1 Is   vi /etc/rc", "  700 Is   /bin/sh /etc/rc autoboot", "    1 Is   /bin/sh /etc/rc", ""};
+        String rc = "  0 root       1 Is+  /bin/sh -o verify /etc/rc autoboot";
+        String[] not = {"  0 root       1 I    /bin/sh -o verify /etc/rc autoboot", "  0 root       1 Is   vi /etc/rc", "  0 root     700 Is   /bin/sh /etc/rc autoboot",
+                "  0 root       1 Is   /bin/sh /etc/rc", "  0 shop       1 Is   /bin/sh /etc/rc autoboot", "  3 root       1 Is   /bin/sh /etc/rc autoboot", ""};
         String functions = out("sed", "-n", "/^rc_at_work() {/,/^}/p; /^wait_for_services() {/,/^}/p", script.toString());
         Path is = base.resolve("starting.sh");
         Files.writeString(is, functions + "\nprintf '%s\\n' \"$1\" | rc_at_work\n");
-        boolean told = sh(List.of("/bin/sh", is.toString(), "   18 I+   /bin/sh -o verify /etc/rc autoboot\n" + rc), Map.of()).code() == 0;
+        boolean told = sh(List.of("/bin/sh", is.toString(), "  0 root      18 I+   /bin/sh -o verify /etc/rc autoboot\n" + rc), Map.of()).code() == 0;
         for (String l : not) told &= sh(List.of("/bin/sh", is.toString(), l), Map.of()).code() != 0;
         check("the server's start is recognised, and nothing else is taken for it", told);
         Path left = base.resolve("starting");

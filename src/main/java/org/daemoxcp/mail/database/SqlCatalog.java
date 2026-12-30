@@ -229,9 +229,7 @@ public final class SqlCatalog {
             + "    bounced_count INT DEFAULT 0,\n"
             + "    bytes_sent BIGINT DEFAULT 0,\n"
             + "    bytes_received BIGINT DEFAULT 0,\n"
-            + "    UNIQUE KEY unique_daily_stat (stat_date, mailbox_id, domain_id),\n"
-            + "    FOREIGN KEY (mailbox_id) REFERENCES mailboxes(id) ON DELETE SET NULL,\n"
-            + "    FOREIGN KEY (domain_id) REFERENCES domains(id) ON DELETE SET NULL\n"
+            + "    UNIQUE KEY unique_daily_stat (stat_date, mailbox_id, domain_id)\n"
             + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4\n";
 
     /** MailSchema.createSchema */
@@ -563,6 +561,10 @@ public final class SqlCatalog {
     /** MailboxStore.fillMissingVaultCopy */
     public static final String MAIL_FILL_MISSING_VAULT_COPY = "UPDATE mailboxes SET password_encrypted = ?, password_encrypted_at = ? WHERE id = ?";
 
+    /** No readable copy of the passwords any more ({@link org.daemoxcp.mail.security.PasswordCopies}). */
+    public static final String MAIL_DELETE_PASSWORD_COPIES = "UPDATE mailboxes SET password_encrypted = NULL, password_encrypted_at = NULL"
+            + " WHERE password_encrypted IS NOT NULL OR password_encrypted_at IS NOT NULL";
+
     /** MailboxStore.repairPlaintextMailboxPasswords */
     public static final String MAIL_REPAIR_PLAINTEXT_MAILBOX_PASSWORDS = "SELECT id, password FROM mailboxes";
 
@@ -746,7 +748,7 @@ public final class SqlCatalog {
 
     /** TrafficStore.getEmailStatistics */
     public static final String MAIL_GET_EMAIL_STATISTICS = "SELECT es.*,\n"
-            + "    COALESCE(m.email, d.domain, 'Total') as name\n"
+            + "    COALESCE(m.email, d.domain) as name\n"
             + "FROM email_statistics es\n"
             + "LEFT JOIN mailboxes m ON es.mailbox_id = m.id\n"
             + "LEFT JOIN domains d ON es.domain_id = d.id\n"
@@ -1015,30 +1017,54 @@ public final class SqlCatalog {
 
 
 
+    /** MailSchema.ensureStatisticsWithoutKeys */
+    public static final String MAIL_STATISTICS_KEYS = "SELECT constraint_name FROM information_schema.table_constraints WHERE table_schema = DATABASE() AND table_name = 'email_statistics' AND constraint_type = 'FOREIGN KEY'";
+
+    /** MailSchema.ensureStatisticsWithoutKeys */
+    public static final String MAIL_DROP_STATISTICS_KEY_1 = "ALTER TABLE email_statistics DROP FOREIGN KEY email_statistics_ibfk_1";
+
+    /** MailSchema.ensureStatisticsWithoutKeys */
+    public static final String MAIL_DROP_STATISTICS_KEY_2 = "ALTER TABLE email_statistics DROP FOREIGN KEY email_statistics_ibfk_2";
+
+    /** TrafficStore.incrementEmailStatOn: the row of the day, when there is one already. One only: see there. */
+    public static final String MAIL_MORE_STAT_SENT = "UPDATE email_statistics SET sent_count = sent_count + ?, bytes_sent = bytes_sent + ?\n"
+            + "WHERE stat_date = ? AND mailbox_id <=> ? AND domain_id <=> ? ORDER BY id LIMIT 1\n";
+
+    /** TrafficStore.incrementEmailStatOn: the row of the day, when there is one already. One only: see there. */
+    public static final String MAIL_MORE_STAT_RECEIVED = "UPDATE email_statistics SET received_count = received_count + ?, bytes_received = bytes_received + ?\n"
+            + "WHERE stat_date = ? AND mailbox_id <=> ? AND domain_id <=> ? ORDER BY id LIMIT 1\n";
+
+    /** TrafficStore.incrementEmailStatOn: the row of the day, when there is one already. One only: see there. */
+    public static final String MAIL_MORE_STAT_SPAM = "UPDATE email_statistics SET spam_count = spam_count + ?, bytes_received = bytes_received + ?\n"
+            + "WHERE stat_date = ? AND mailbox_id <=> ? AND domain_id <=> ? ORDER BY id LIMIT 1\n";
+
+    /** TrafficStore.incrementEmailStatOn: the row of the day, when there is one already. One only: see there. */
+    public static final String MAIL_MORE_STAT_VIRUS = "UPDATE email_statistics SET virus_count = virus_count + ?, bytes_received = bytes_received + ?\n"
+            + "WHERE stat_date = ? AND mailbox_id <=> ? AND domain_id <=> ? ORDER BY id LIMIT 1\n";
+
+    /** TrafficStore.incrementEmailStatOn: the row of the day, when there is one already. One only: see there. */
+    public static final String MAIL_MORE_STAT_BOUNCED = "UPDATE email_statistics SET bounced_count = bounced_count + ?, bytes_received = bytes_received + ?\n"
+            + "WHERE stat_date = ? AND mailbox_id <=> ? AND domain_id <=> ? ORDER BY id LIMIT 1\n";
+
     /** TrafficStore.incrementEmailStatOn: the day of the message (UTC), not the day it is counted on (MailLogStats) */
     public static final String MAIL_ADD_STAT_SENT_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, sent_count, bytes_sent)\n"
-            + "VALUES (?, ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE sent_count = sent_count + ?, bytes_sent = bytes_sent + ?\n";
+            + "VALUES (?, ?, ?, ?, ?)";
 
     /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_RECEIVED_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, received_count, bytes_received)\n"
-            + "VALUES (?, ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE received_count = received_count + ?, bytes_received = bytes_received + ?\n";
+            + "VALUES (?, ?, ?, ?, ?)";
 
     /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_SPAM_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, spam_count, bytes_received)\n"
-            + "VALUES (?, ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE spam_count = spam_count + ?, bytes_received = bytes_received + ?\n";
+            + "VALUES (?, ?, ?, ?, ?)";
 
     /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_VIRUS_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, virus_count, bytes_received)\n"
-            + "VALUES (?, ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE virus_count = virus_count + ?, bytes_received = bytes_received + ?\n";
+            + "VALUES (?, ?, ?, ?, ?)";
 
     /** TrafficStore.incrementEmailStatOn */
     public static final String MAIL_ADD_STAT_BOUNCED_ON = "INSERT INTO email_statistics (stat_date, mailbox_id, domain_id, bounced_count, bytes_received)\n"
-            + "VALUES (?, ?, ?, ?, ?)\n"
-            + "ON DUPLICATE KEY UPDATE bounced_count = bounced_count + ?, bytes_received = bytes_received + ?\n";
+            + "VALUES (?, ?, ?, ?, ?)";
 
     /** TrafficStore.deleteEmailStatsBefore: the counts kept for a defined time (MailLogStats.KEEP_DAYS) */
     public static final String MAIL_DELETE_STATS_BEFORE = "DELETE FROM email_statistics WHERE stat_date < ?";
@@ -2349,7 +2375,7 @@ public final class SqlCatalog {
             + "    DECLARE v_admin INT;\n"
             + "    CALL web_session_admin(p_session, 'mail.view', v_admin);\n"
             + "    SELECT es.stat_date, es.mailbox_id, es.domain_id, es.sent_count, es.received_count, es.spam_count, es.virus_count,\n"
-            + "            es.bounced_count, es.bytes_sent, es.bytes_received, COALESCE(m.email, d.domain, 'Total') AS name\n"
+            + "            es.bounced_count, es.bytes_sent, es.bytes_received, COALESCE(m.email, d.domain) AS name\n"
             + "        FROM email_statistics es LEFT JOIN mailboxes m ON es.mailbox_id = m.id LEFT JOIN domains d ON es.domain_id = d.id\n"
             + "        WHERE es.stat_date >= DATE_SUB(CURDATE(), INTERVAL p_days DAY)\n"
             + "        ORDER BY es.stat_date DESC, es.domain_id, es.mailbox_id;\n"

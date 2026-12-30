@@ -88,8 +88,11 @@ public final class RestartLock {
         cachedAt = 0;
     }
 
+    /** The restart of this server: root's shutdown, and not a jail's or a program that a user named like it. */
+    static final String PGREP = "/bin/pgrep -U 0 -j none -x shutdown";
+
     private static State read(long now) {
-        Shell.Result r = Shell.run(Duration.ofSeconds(10), "/bin/pgrep", "-x", "shutdown");
+        Shell.Result r = Shell.run(Duration.ofSeconds(10), PGREP.split(" "));
         String out = r.output() == null ? "" : r.output().trim();
         // pgrep: 0 found, 1 none; anything else is an error, and "I don't know" does not count as "no restart".
         if (r.exitCode() == 1 && out.isEmpty()) return State.NONE;

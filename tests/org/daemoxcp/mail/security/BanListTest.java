@@ -103,6 +103,10 @@ public class BanListTest {
         }
         check("your own IPv6 network, from another address of it", "you".equals(BanList.mustNot("2001:db8:1:2::/64", "2001:db8:1:2::77", List.of(), List.of(), List.of())));
         check("without knowing who asks, the rest still counts", "server".equals(BanList.mustNot("192.0.2.10", null, server, proxies, never)));
+        check("a network as fail2ban takes it too, with its mask in full", BanList.meet("192.0.2.9", "192.0.2.0/255.255.255.0") && !BanList.meet("192.0.3.9", "192.0.2.0/255.255.255.0")
+                && "never".equals(BanList.mustNot("192.0.2.9", null, List.of(), List.of(), List.of("192.0.2.0/255.255.255.0"))) && BanList.meet("2001:db8:1:2::/64", "2001:db8::/ffff:ffff::"));
+        for (String wrong : new String[]{"192.0.2.0/255.0.255.0", "192.0.2.0/33", "192.0.2.0/x", "192.0.2.0/", "192.0.2.0/ffff::", "192.0.2.0/99999999999", "example.net", ""})
+            check("\"" + wrong + "\" in the never banned ones: nobody's address, and no error", !BanList.meet("192.0.2.9", wrong));
         check("a network inside another", BanList.within("203.0.113.5", "203.0.113.0/24") && !BanList.within("203.0.113.0/24", "203.0.113.5"));
         check("a network is inside itself", BanList.within("203.0.113.0/24", "203.0.113.0/24"));
         check("two networks apart are not one inside the other", !BanList.within("203.0.113.0/24", "198.51.0.0/16"));
@@ -161,6 +165,9 @@ public class BanListTest {
         check("  still said after that, until a hand takes it away", BanList.strange(tidy).equals(BanList.strange(wrong)) && BanList.tidy(tidy, now).equals(tidy));
         check("  a network wider than one may ban too", BanList.tidy("10.0.0.0/8\n", now).equals("# not a ban, left out: 10.0.0.0/8\n"));
         check("  at most 100 characters of it", BanList.tidy("x".repeat(500), now).equals("# not a ban, left out: " + "x".repeat(100)));
+        String own = "# mine\n  2001:DB8:1:2:3::9   # for ever; the neighbour\n203.0.113.9/32\n2001:db8:1:3::/64\n";
+        check("an IPv6 address alone becomes the /64 it stands for, as pf will read it at the machine's start", BanList.tidy(own, now)
+                .equals("# mine\n  2001:db8:1:2::/64   # for ever; the neighbour\n203.0.113.9\n2001:db8:1:3::/64\n") && BanList.tidy(BanList.tidy(own, now), now).equals(BanList.tidy(own, now)));
         check("no text at all", BanList.tidy("", now).isEmpty() && BanList.tidy(null, now).isEmpty() && BanList.without(null, "203.0.113.9").isEmpty());
 
         OUT.println(failed == 0 ? "\nALL OK (" + done + " checks)" : "\n" + failed + " FAILED of " + done);

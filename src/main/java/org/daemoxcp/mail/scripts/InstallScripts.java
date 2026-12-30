@@ -165,7 +165,7 @@ public final class InstallScripts {
             if (!Files.exists(p)) continue;
             Path to = Path.of(DIR, name + ".retired");
             if (Files.exists(to)) {
-                LOGGER.warning("Install script " + p + " is no longer written by the panel, and " + to
+                LOGGER.info("Install script " + p + " is no longer written by the panel, and " + to
                         + " is already there: both left as they are. It is a script of an older panel version: do not run it.");
                 continue;
             }

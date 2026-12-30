@@ -1,10 +1,10 @@
 package org.daemoxcp.mail.security;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.List;
 import java.util.regex.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 
 /**
@@ -80,7 +80,7 @@ public final class Fail2banJailSetup {
             String mailJailsConfig = generateMailJailsConfig();
             Path mailJailsPath = Paths.get(Fail2banManager.JAIL_D, "mail.local");
             if (Files.exists(mailJailsPath)) {   // what an administrator set on the jails stays
-                String before = Files.readString(mailJailsPath, StandardCharsets.UTF_8);
+                String before = FileText.read(mailJailsPath);
                 mailJailsConfig = keepChosen(before, mailJailsConfig, Fail2banJailSetup::filterThere);
                 if (!mailJailsConfig.equals(before)) Files.copy(mailJailsPath, manager.backupCopy(mailJailsPath));
             }
@@ -185,7 +185,7 @@ public final class Fail2banJailSetup {
         try {
             Path cfg = Paths.get(installPath + "/config/config.inc.php");
             if (Files.exists(cfg)) {
-                String t = Files.readString(cfg, java.nio.charset.StandardCharsets.UTF_8);
+                String t = FileText.read(cfg);
                 java.util.regex.Matcher m = Pattern.compile(
                         "\\$config\\[['\"]log_file_ext['\"]\\]\\s*=\\s*['\"]([^'\"]*)['\"]").matcher(t);
                 if (m.find()) return m.group(1);
@@ -218,7 +218,7 @@ public final class Fail2banJailSetup {
                 LOGGER.warning("[Fail2banManager] Roundcube config not found in " + configPath);
                 return;
             }
-            String config = Files.readString(configPath, java.nio.charset.StandardCharsets.UTF_8);
+            String config = FileText.read(configPath);
             StringBuilder additions = new StringBuilder();
 
             // log_logins = true (required to log the attempts)
@@ -285,6 +285,9 @@ public final class Fail2banJailSetup {
         return withWebmailPorts(generateMailJailsConfigImpl(roundcubeLogpath), webmailPort());
     }
 
+    /** The jails this file holds. */
+    static final List<String> JAILS = List.of("dovecot", "postfix-auth", "roundcube-auth", "rspamd", "recidive");
+
     /** What the page of a jail changes in its section, and the shape a value must have to be kept. */
     private static final java.util.Map<String, java.util.regex.Pattern> CHOSEN = java.util.Map.of(
             "maxretry", java.util.regex.Pattern.compile("[1-9][0-9]{0,5}"),
@@ -302,7 +305,7 @@ public final class Fail2banJailSetup {
      */
     static String keepChosen(String before, String fresh, java.util.function.Predicate<String> filterThere) {
         String out = fresh;
-        for (String jail : List.of("dovecot", "postfix-auth", "roundcube-auth", "rspamd", "recidive")) {
+        for (String jail : JAILS) {
             String old = section(before, jail);
             if (old == null) continue;
             for (String key : List.of("maxretry", "findtime", "bantime", "filter", "ignoreip")) {
@@ -320,6 +323,32 @@ public final class Fail2banJailSetup {
                 int at = out.indexOf(now);
                 out = out.substring(0, at) + changed + out.substring(at + now.length());
             }
+        }
+        return withTheirs(before, out);
+    }
+
+    /** What the panel itself has ever written in a jail of its own: anything else there is somebody's. */
+    private static final java.util.Set<String> PANELS_KEYS = java.util.Set.of("enabled", "port", "filter", "logpath", "maxretry", "findtime", "bantime", "action", "ignoreip");
+    private static final java.util.regex.Pattern SECTION = java.util.regex.Pattern.compile("(?m)^\\[([^\\]\\n]+)\\][ \\t]*$");
+    private static final java.util.regex.Pattern SETTING = java.util.regex.Pattern.compile("(?m)^([A-Za-z_][A-Za-z0-9_.-]*)[ \\t]*=.*(?:\\n[ \\t]+\\S.*)*\\n?");
+
+    /** The jails of somebody's in the panel's file, and the settings of theirs in the panel's jails: they go on as they are. Pure. */
+    static String withTheirs(String before, String fresh) {
+        String out = fresh;
+        java.util.regex.Matcher s = SECTION.matcher(before);
+        while (s.find()) {
+            String jail = s.group(1), old = section(before, jail), now = section(out, jail);
+            if (now == null) {
+                out += (out.endsWith("\n") ? "" : "\n") + (out.endsWith("\n\n") ? "" : "\n") + old.stripTrailing() + "\n";
+                continue;
+            }
+            StringBuilder more = new StringBuilder();
+            java.util.regex.Matcher k = SETTING.matcher(old);
+            while (k.find()) if (!PANELS_KEYS.contains(k.group(1)) && value(now, k.group(1)) == null) more.append(k.group().stripTrailing()).append('\n');
+            if (more.isEmpty()) continue;
+            int at = out.indexOf(now);
+            String body = now.stripTrailing();
+            out = out.substring(0, at) + body + "\n" + more + now.substring(Math.min(now.length(), body.length() + 1)) + out.substring(at + now.length());
         }
         return out;
     }
@@ -365,8 +394,8 @@ public final class Fail2banJailSetup {
     static boolean refreshPostfixLevel(List<Path> files, Fail2banManager manager) {
         boolean changed = false;
         for (Path file : files) try {
-            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) continue;
-            String now = Files.readString(file, StandardCharsets.UTF_8), wanted = withPostfixLevel(now);
+            if (!Files.isRegularFile(file)) continue;
+            String now = FileText.read(file), wanted = withPostfixLevel(now);
             if (wanted.equals(now)) continue;
             Files.copy(file, manager.backupCopy(file));
             org.daemoxcp.mail.system.PanelMarker.replaceKeeping(file, wanted);
@@ -399,7 +428,7 @@ public final class Fail2banJailSetup {
     public static String filterOf(String jail) {
         String of = null;
         try {
-            String s = section(Files.readString(Paths.get(Fail2banAutoSetup.MAIL_JAILS)), jail);
+            String s = section(FileText.read(Paths.get(Fail2banAutoSetup.MAIL_JAILS)), jail);
             of = s == null ? null : value(s, "filter");
         } catch (java.io.IOException e) {
             LOGGER.fine("[Fail2banManager] " + Fail2banAutoSetup.MAIL_JAILS + " not read: " + e.getMessage());
@@ -444,8 +473,8 @@ public final class Fail2banJailSetup {
     /** At startup, on a server set up before, or whose webmail has changed port. Returns whether the file changed. */
     static boolean refreshWebmailPorts(Path mailLocal, String port) {
         try {
-            if (!Files.isRegularFile(mailLocal, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
-            String now = Files.readString(mailLocal, java.nio.charset.StandardCharsets.UTF_8);
+            if (!Files.isRegularFile(mailLocal)) return false;
+            String now = FileText.read(mailLocal);
             String wanted = withWebmailPorts(now, port);
             if (wanted.equals(now)) return false;
             org.daemoxcp.mail.system.PanelMarker.replaceKeeping(mailLocal, wanted);
@@ -460,7 +489,8 @@ public final class Fail2banJailSetup {
     private String generateMailJailsConfigImpl(String roundcubeLogpath) {
         return ("" + """
             # DaemoxCP Mail - Fail2ban mail jails
-            # Generated automatically - Do not edit manually
+            # Written by the panel. What you add here stays, and so do the numbers you change, also when the panel's page
+            # installs the jails again: that button writes port, logpath, action and enabled, after a copy of this file.
 
             # Dovecot (IMAP/POP3 authentication failures)
             [dovecot]
@@ -525,10 +555,9 @@ public final class Fail2banJailSetup {
             # port inherited from jail.conf's [DEFAULT] — a file the panel neither writes nor
             # checks. If the port is empty there, pf refuses the rule: the table is
             # created anyway and the bans end up in it with nothing reading them. For the jail
-            # that bans repeat offenders for seven days it is the worst place for a doubt, and
-            # "allports" is also what is really wanted: the repeat offender is blocked on everything.
-            action = pf[name=recidive, port="0:65535"]
-            """);
+            # that bans repeat offenders for seven days it is the worst place for a doubt.
+            # Every TCP port, with SSH's in or out as chosen on the panel's Fail2ban page.
+            action = """ + " " + SshAndBans.action("recidive", SshAndBans.leftOpen()) + "\n");
     }
 
     /** The Postfix filter's file name, in fail2ban's filter.d. */
@@ -575,8 +604,8 @@ public final class Fail2banJailSetup {
      */
     static boolean refreshPostfixFilter(Path file) {
         try {
-            if (!Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return false;
-            String now = Files.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            if (!Files.isRegularFile(file)) return false;
+            String now = FileText.read(file);
             if (now.equals(POSTFIX_FILTER)) return false;
             int end = now.indexOf('\n');
             String body = now.startsWith("#") && end >= 0 ? now.substring(end + 1) : now;
@@ -601,11 +630,13 @@ public final class Fail2banJailSetup {
         Files.createDirectories(Paths.get(FILTER_D));
 
         // Postfix SASL filter (postfix-sasl.conf)
-        WholeFile.write(Paths.get(FILTER_D, POSTFIX_FILTER_NAME), POSTFIX_FILTER);
+        Path postfix = Paths.get(FILTER_D, POSTFIX_FILTER_NAME);
+        if (Files.exists(postfix)) refreshPostfixFilter(postfix);   // changed by hand, it stays
+        else WholeFile.write(postfix, POSTFIX_FILTER);
 
         // The webmail's and Rspamd's (Fail2banWebFilters): the webmail's beside the package's own file, never over it
         Fail2banWebFilters.rspamdIfMissing(Paths.get(FILTER_D));
-        Fail2banWebFilters.refresh(Paths.get(FILTER_D));
+        org.daemoxcp.mail.system.HandEdits.tend(BanPlaces.webmailFilter());   // changed by hand, it stays (until 29/12/2026 this wrote over it)
 
         // Readable by all, as the package's filters (until 16/12/2026 "chmod 644 *.conf" through a shell, every filter of
         // the folder)

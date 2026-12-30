@@ -1,31 +1,54 @@
-                    <!-- Master key vault management -->
-                    <div class="card mb-4">
-                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-shield-alt me-2" aria-hidden="true"></i>{{t:set.vaultTitle}}</h2></div>
+                    <!-- The readable copies of the mailboxes' passwords: kept or not (PasswordCopies), and their keys -->
+                    <div class="card mb-4" id="passwordCopies">
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-key me-2" aria-hidden="true"></i>{{t:set.vaultTitle}}</h2></div>
                         <div class="card-body">
-                            <div class="alert alert-info py-2 mb-3 small">
-                                <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
-                                {{t:set.vaultInfo.html}}
+                            <p class="small">{{t:set.copiesWhat}}</p>
+                            <p class="small text-muted">{{t:set.copiesWho}}</p>
+                            <div class="border rounded p-3 mb-3">
+                                <div class="pw-kept">
+                                    <p class="mb-1"><strong>{{t:set.copiesOn}}</strong></p>
+                                    <p class="small text-muted">{{t:set.copiesOnMeans}}</p>
+                                    <button class="btn btn-outline-danger btn-sm" id="copiesTurnOff" data-on-click="vaultCopies(false)">
+                                        <i class="fas fa-trash me-1" aria-hidden="true"></i>{{t:set.copiesTurnOff}}
+                                    </button>
+                                </div>
+                                <div class="pw-not-kept">
+                                    <p class="mb-1"><strong>{{t:set.copiesOff}}</strong></p>
+                                    <p class="small text-muted">{{t:set.copiesOffMeans}}</p>
+                                    <button class="btn btn-outline-secondary btn-sm" id="copiesTurnOn" data-on-click="vaultCopies(true)">
+                                        <i class="fas fa-key me-1" aria-hidden="true"></i>{{t:set.copiesTurnOn}}
+                                    </button>
+                                </div>
+                                <div id="vaultCopiesResult" class="mt-2"></div>
                             </div>
-                            <p class="small text-muted">{{t:set.vaultReauth}}</p>
+                            <p class="small text-muted">{{t:set.copiesFile.html}}</p>
+                            <p class="small text-muted mb-0">{{t:set.vaultReauth}}</p>
 
-                            <h3 class="h6 mt-3"><i class="fas fa-download me-1" aria-hidden="true"></i>{{t:set.vaultBackup}}</h3>
-                            <p class="small text-muted mb-2">{{t:set.vaultBackupIntro}}</p>
-                            <button class="btn btn-outline-primary btn-sm mb-2" data-on-click="vaultBackupKey()">
-                                <i class="fas fa-download me-1" aria-hidden="true"></i>{{t:set.vaultExport}}
-                            </button>
-                            <div id="vaultBackupResult" class="mt-2"></div>
+                            <div class="pw-kept">
+                                <hr class="my-4">
+                                <div class="alert alert-info py-2 mb-3 small">
+                                    <i class="fas fa-info-circle me-1" aria-hidden="true"></i>
+                                    {{t:set.vaultInfo.html}}
+                                </div>
 
-                            <hr class="my-4">
+                                <h3 class="h6 mt-3"><i class="fas fa-download me-1" aria-hidden="true"></i>{{t:set.vaultBackup}}</h3>
+                                <p class="small text-muted mb-2">{{t:set.vaultBackupIntro}}</p>
+                                <button class="btn btn-outline-primary btn-sm mb-2" data-on-click="vaultBackupKey()">
+                                    <i class="fas fa-download me-1" aria-hidden="true"></i>{{t:set.vaultExport}}
+                                </button>
+                                <div id="vaultBackupResult" class="mt-2"></div>
 
-                            <h3 class="h6 mt-3 text-warning"><i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:set.vaultRotation}}</h3>
-                            <div class="alert alert-warning py-2 small mb-2">
-                                <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
-                                {{t:set.vaultRotationInfo.html}}
+                                <hr class="my-4">
+
+                                <h3 class="h6 mt-3 text-warning"><i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:set.vaultRotation}}</h3>
+                                <div class="alert alert-warning py-2 small mb-2">
+                                    <i class="fas fa-exclamation-triangle me-1" aria-hidden="true"></i>
+                                    {{t:set.vaultRotationInfo.html}}
+                                </div>
+                                <button class="btn btn-warning btn-sm mb-2" data-on-click="vaultRotateKey()">
+                                    <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:set.vaultRotate}}
+                                </button>
+                                <div id="vaultRotateResult" class="mt-2"></div>
                             </div>
-                            <button class="btn btn-warning btn-sm mb-2" data-on-click="vaultRotateKey()">
-                                <i class="fas fa-sync-alt me-1" aria-hidden="true"></i>{{t:set.vaultRotate}}
-                            </button>
-                            <div id="vaultRotateResult" class="mt-2"></div>
                         </div>
                     </div>
-

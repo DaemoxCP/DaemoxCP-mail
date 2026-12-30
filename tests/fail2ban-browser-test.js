@@ -44,6 +44,8 @@ const PORT = 25000 + Math.floor(Math.random() * 1000);
 const BASE = 'https://' + HOST + ':' + PORT;
 const F2B = '/usr/local/bin/fail2ban-client';
 const FILES = '/usr/local/etc/fail2ban/jail.local /usr/local/etc/fail2ban/jail.d/*';
+// Without the comments: installed again, the jails of an earlier version get today's words
+const SETTINGS = 'for f in ' + FILES + '; do echo "$(grep -v "^#" "$f" | sha256 -q) $f"; done';
 // Documentation addresses (RFC 5737): nobody's, never routed. The two banned are ones fail2ban's own log does not
 // hold: the recidive jail reads that log and bans an address banned three times in a day. Three runs of this test
 // did that (14/12/2026); so did two runs whose random pick among fifty addresses was the same (14/12/2026, later).
@@ -91,7 +93,7 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
     const errors = [];
     // The address this test comes from, as the machine sees it (the tunnel's own end is 127.0.0.1): never banned.
     const me = (process.env.SSH_FROM || remote('echo $SSH_CLIENT').split(' ')[0]).trim();
-    const filesBefore = remote('sha256 -r ' + FILES);
+    const filesBefore = remote(SETTINGS);
     // What the repairs could change: pf.conf, loader.conf, fail2ban's and pf's start at boot.
     const SYSTEM = 'sha256 -q /etc/pf.conf /boot/loader.conf; sysrc -n fail2ban_enable pf_enable';
     const systemBefore = remote(SYSTEM);
@@ -398,8 +400,8 @@ function same(a, b) { return JSON.stringify([...a].sort()) === JSON.stringify([.
         check('this machine (' + me + ') banned in no jail', jails.every(j => !bannedIn(j).includes(me)));
         check('the list of the bans by hand the same as at the start', remote(LIST) === listBefore);
         check('the test\'s addresses banned in no jail', jails.every(j => [BANNED, BANNED_IT, NEVER_BANNED].every(a => !bannedIn(j).includes(a))));
-        const filesAfter = remote('sha256 -r ' + FILES);
-        check('jail.local and jail.d the same as at the start', filesAfter === filesBefore);
+        const filesAfter = remote(SETTINGS);
+        check('the settings of jail.local and jail.d the same as at the start', filesAfter === filesBefore);
         if (filesAfter !== filesBefore) {
             const was = new Set(filesBefore.split('\n'));
             console.log('         changed: ' + filesAfter.split('\n').filter(l => l && !was.has(l)).map(l => l.split(' ')[1]).join(', '));

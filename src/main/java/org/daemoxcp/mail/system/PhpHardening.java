@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -238,14 +238,14 @@ public final class PhpHardening {
     static Services real() {
         return new Services() {
             @Override public String read(Path file) throws IOException {
-                return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+                return Files.isRegularFile(file) ? FileText.read(file) : null;
             }
             @Override public void create(Path file, String text) throws IOException {
                 RoundcubeDbUser.write(file, text, new RoundcubeDbUser.FileState(file, text, "root", "wheel",
                         PosixFilePermissions.fromString("rw-r--r--")));
             }
             @Override public void write(Path file, String text) throws IOException {
-                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, Files.readString(file, StandardCharsets.UTF_8)));
+                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, FileText.read(file)));
             }
             @Override public void delete(Path file) throws IOException {
                 Files.deleteIfExists(file);
@@ -301,7 +301,9 @@ public final class PhpHardening {
     public static void ensureAtBoot() {
         try {
             if (!Files.isDirectory(Path.of(RoundcubeUser.ROUNDCUBE_DIR))) return;
-            Result r = run(real(), PHP_INI, POOL, ROTATION, 30);
+            // A pool changed by hand stays as it is: only php.ini is looked at.
+            Path pool = HandEdits.theirs(HandPlaces.phpPool()) ? POOL.resolveSibling(".none") : POOL;
+            Result r = run(real(), PHP_INI, pool, ROTATION, 30);
             switch (r.outcome()) {
                 case NOTHING -> { }
                 case DONE -> LOGGER.info("[PhpHardening] DONE: " + r.detail());

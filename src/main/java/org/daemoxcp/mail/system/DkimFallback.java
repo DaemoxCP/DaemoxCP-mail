@@ -2,9 +2,9 @@ package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.Main;
 import org.daemoxcp.mail.security.DkimManager;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -75,12 +75,22 @@ public final class DkimFallback {
         return dump != null && FALLBACK_FALSE.matcher(dump).find();
     }
 
+    /** Rspamd is Postfix's milter here: it signs, so its signing configuration is wanted. */
+    public static boolean signs() {
+        try {
+            String proxy = HandEdits.text(HeaderFromCheck.PROXY);
+            return Files.isExecutable(Path.of(RspamdController.RSPAMADM)) && proxy != null && HeaderFromCheck.MILTER.matcher(proxy).find();
+        } catch (java.io.IOException e) {
+            return false;
+        }
+    }
+
     public static void ensureAtBoot() {
         try {
             boolean installed = Files.isExecutable(Path.of(RspamdController.RSPAMADM));
-            String proxy = Files.isRegularFile(HeaderFromCheck.PROXY, LinkOption.NOFOLLOW_LINKS)
-                    ? Files.readString(HeaderFromCheck.PROXY, StandardCharsets.UTF_8) : null;
-            String current = Files.isRegularFile(FILE, LinkOption.NOFOLLOW_LINKS) ? Files.readString(FILE, StandardCharsets.UTF_8)
+            String proxy = Files.isRegularFile(HeaderFromCheck.PROXY)
+                    ? FileText.read(HeaderFromCheck.PROXY) : null;
+            String current = Files.isRegularFile(FILE) ? FileText.read(FILE)
                     : Files.exists(FILE, LinkOption.NOFOLLOW_LINKS) ? "" : null;
             switch (decide(installed, proxy, current)) {
                 case NOTHING -> { }
@@ -137,10 +147,10 @@ public final class DkimFallback {
 
     private static void write(String content) throws Exception {
         Files.createDirectories(FILE.getParent());
-        Path tmp = FILE.resolveSibling("." + FILE.getFileName() + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Path at = org.daemoxcp.mail.util.LinkTarget.of(FILE), tmp = at.resolveSibling("." + at.getFileName() + ".tmp");
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
-        Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Files.move(tmp, at, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
     private static void putBack(String previous, boolean reload) throws Exception {

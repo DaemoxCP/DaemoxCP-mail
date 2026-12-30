@@ -23,9 +23,9 @@ import java.util.logging.Logger;
  * panel's page showed no rule at all, until the first rule saved there or a restart of the panel.
  *
  * <p>The database decides: for every rule file of the panel under /var/mail/sieve whose address is not a mailbox, the
- * script and its compiled form go, and the folder with them if nothing else is in it. After each change of domains or
- * mailboxes (ServiceControl.regenerateMailConfigs) and at the start of the root part, which also finds what earlier
- * versions left. A script written by hand, a link and the archive of AddressTransform are not touched; nor is anything
+ * script and its compiled form go, and the folder with them if nothing else is in it, the domain's too. After each
+ * change of domains or mailboxes (ServiceControl.regenerateMailConfigs) and at the start of the root part, which also
+ * finds what earlier versions left. A script written by hand, a link and the archive of AddressTransform are not touched; nor is anything
  * in a folder that others can change (RootOnlyPath). If the database cannot say, nothing is removed. In the log how
  * many, never the address.
  */
@@ -58,13 +58,14 @@ public final class SieveRulesLeftBehind {
             if (mailboxes.has(folder.getFileName() + "@" + domain)) continue;
             try {
                 String text = new String(RootOnlyPath.read(script, SieveForcedKeep.MAX_SCRIPT), StandardCharsets.UTF_8);
-                if (!SieveRulesRefresh.panelScript(text)) continue;
+                if (!SieveForcedKeep.panelScript(text)) continue;
                 Files.deleteIfExists(folder.resolve(COMPILED));
                 Files.delete(script);
                 removed++;
                 Files.delete(folder);
+                Files.delete(folder.getParent());
             } catch (DirectoryNotEmptyException e) {
-                // Something else is in it: the rules are gone, the folder stays
+                // Something else is in it, or another mailbox of the domain has rules: the folder stays
             } catch (IOException e) {
                 left.add(String.valueOf(e.getMessage()));
             }

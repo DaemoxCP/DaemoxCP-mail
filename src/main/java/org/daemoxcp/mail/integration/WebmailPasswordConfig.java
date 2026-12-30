@@ -1,7 +1,8 @@
 package org.daemoxcp.mail.integration;
 
+import org.daemoxcp.mail.util.FileText;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,7 +34,9 @@ public final class WebmailPasswordConfig {
 
     private WebmailPasswordConfig() {}
 
-    static final String BEGIN = "// BEGIN daemoxcp-mail: webmail password changes (rewritten by the panel at startup)";
+    static final String BEGIN = "// BEGIN daemoxcp-mail: webmail password changes";
+    /** After it, on the same line; up to 1.0.9 the line said that the panel wrote it again at each start. */
+    private static final String BEGIN_SAYS = " (what you change here stays, and the panel's page shows it)";
     static final String END = "// END daemoxcp-mail: webmail password changes";
     /** The path of the route on the panel. */
     public static final String PATH = "/api/internal/mailbox-password";
@@ -46,7 +49,7 @@ public final class WebmailPasswordConfig {
     public static final String CLEANUP_PATH = "/api/internal/mailbox-cleanup";
 
     /** The lines of the password plugin that the block replaces, written by us or by hand. */
-    private static final Pattern OLD_LINE = Pattern.compile(
+    static final Pattern OLD_LINE = Pattern.compile(
             "(?m)^[ \\t]*\\$config\\[['\"]password_(driver|db_dsn|query|crypt_hash|algorithm|algorithm_prefix|"
             + "httpapi_[a-z_]+|http_client|minimum_length)['\"]\\][ \\t]*=[^\\n]*;[ \\t]*\\r?\\n?");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_-]{20,128}");
@@ -83,7 +86,8 @@ public final class WebmailPasswordConfig {
         // The block written by a previous version has the markers with the product's previous name: they are read
         // like the current ones (legacy-names.json, section "productComments"), so it is removed too.
         String s = org.daemoxcp.mail.system.PanelMarker.current(config == null ? "" : config, "productComments");
-        int b = s.indexOf(BEGIN);
+        // The block is written where it is: lines added after it by hand still come after it, and win.
+        int b = s.indexOf(BEGIN), at = b;
         while (b >= 0) {
             int e = s.indexOf(END, b);
             if (e < 0) { s = s.substring(0, b); break; }
@@ -92,6 +96,8 @@ public final class WebmailPasswordConfig {
             s = s.substring(0, b) + s.substring(after);
             b = s.indexOf(BEGIN);
         }
+        if (at >= 0 && !s.substring(at).isBlank() && !OLD_LINE.matcher(s).find())
+            return s.substring(0, at) + block(port, key) + s.substring(at);
         s = OLD_LINE.matcher(s).replaceAll("");
         // A "?>" at the end would close the PHP before the block
         String trimmed = s.stripTrailing();
@@ -100,8 +106,37 @@ public final class WebmailPasswordConfig {
         return s;
     }
 
+    /**
+     * Without what a panel of before 1.1.0 leaves of this block when somebody goes back to it: its first line said something else, so it
+     * takes only the password's settings out of it and writes its own after. Only when every line left is one of the panel's.
+     */
+    static String oneBlock(String config) {
+        java.util.Set<String> known = new java.util.HashSet<>();
+        block(1, "-".repeat(20)).lines().forEach(l -> known.add(name(l)));
+        String s = config;
+        for (int b = s.indexOf(BEGIN + BEGIN_SAYS); b >= 0; b = s.indexOf(BEGIN + BEGIN_SAYS)) {
+            int e = s.indexOf(END, b);
+            if (e < 0 || s.indexOf(BEGIN, e) < 0) return s;
+            String left = s.substring(b, e + END.length());
+            if (OLD_LINE.matcher(left).find() || !left.lines().allMatch(l -> known.contains(name(l)))) return s;
+            s = s.substring(0, b) + s.substring(e + END.length()).stripLeading();
+        }
+        return s;
+    }
+
+    /** A setting by its name, any other line whole. */
+    private static String name(String line) { return line.startsWith("$config[") ? line.substring(0, line.indexOf(']') + 1) : line; }
+
+    /** {@link #oneBlock(String)} in the file itself. */
+    public static void withoutLeftover(Path written) throws IOException {
+        Path file = org.daemoxcp.mail.util.LinkTarget.of(written);
+        if (!Files.isRegularFile(file)) return;
+        String before = FileText.read(file), after = oneBlock(before);
+        if (!after.equals(before)) write(file, after);
+    }
+
     static String block(int port, String key) {
-        return BEGIN + "\n"
+        return BEGIN + BEGIN_SAYS + "\n"
                 + "$config['password_driver'] = 'httpapi';\n"
                 + "$config['password_httpapi_url'] = 'https://127.0.0.1:" + port + PATH + "';\n"
                 + "$config['password_httpapi_method'] = 'POST';\n"
@@ -133,13 +168,20 @@ public final class WebmailPasswordConfig {
      * Rewrites config.inc.php if needed (atomic write, same permissions and owner as
      * before, never world-readable). Returns true if the file changed.
      */
-    public static boolean ensure(Path configFile, int port, String key) throws IOException {
-        String before = Files.readString(configFile, StandardCharsets.UTF_8);
+    public static boolean ensure(Path written, int port, String key) throws IOException {
+        Path configFile = org.daemoxcp.mail.util.LinkTarget.of(written);
+        String before = FileText.read(configFile);
         String after = apply(before, port, key);
         if (after.equals(before)) {
             restrict(configFile);
             return false;
         }
+        write(configFile, after);
+        return true;
+    }
+
+    /** In one step, with its owner and never readable by the others. */
+    private static void write(Path configFile, String after) throws IOException {
         Path tmp = configFile.resolveSibling(configFile.getFileName() + ".daemoxcp-mail.tmp");
         Files.deleteIfExists(tmp);
         Files.createFile(tmp);
@@ -155,13 +197,12 @@ public final class WebmailPasswordConfig {
         } catch (UnsupportedOperationException ignored) {
             // File system without POSIX permissions
         }
-        Files.writeString(tmp, after, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(after));
         try {
             Files.move(tmp, configFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(tmp, configFile, StandardCopyOption.REPLACE_EXISTING);
         }
-        return true;
     }
 
     /** The key is inside (and the webmail's MySQL password): no reading for other users. */

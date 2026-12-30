@@ -18,6 +18,7 @@ import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import org.daemoxcp.mail.system.InTheWay;
 import org.daemoxcp.mail.system.Product;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -30,8 +31,8 @@ import org.json.JSONObject;
  *
  * <p>The file and the table are the ones of the permanent bans of before, with their names, and those bans go on: a line
  * with the address alone is a ban for ever. pf.conf loads the file into its table by itself, when the machine starts and
- * at every load of the rules, and its rule stands before every other one: a banned address reaches nothing, SSH
- * included. They work with fail2ban off, and without it.
+ * at every load of the rules, and its rule stands before every other one: a banned address reaches nothing, SSH in or out
+ * as chosen on the page ({@link SshAndBans}). They work with fail2ban off, and without it.
  *
  * <p>A line that is no ban would make pf refuse the whole pf.conf, and a word it would look up in DNS (measured on
  * 16/12/2026): it becomes a comment before anything loads the file ({@link BanList#tidy}).
@@ -76,7 +77,7 @@ public final class AddressBans {
             + ": the addresses banned by hand from the Fail2ban page, one on each line.\n"
             + "# After the address: until when (UTC) or \"for ever\", since when, and the note.\n"
             + "# To change it by hand: add a line, or take one away, and within half a minute it counts.\n"
-            + "# pf.conf loads this file into its table <" + TABLE + ">: block in quick from <" + TABLE + ">\n";
+            + "# pf.conf loads this file into its table <" + TABLE + ">, which its rules block.\n";
 
     // Byte for byte, whatever a hand wrote in it: ISO 8859-1 has a character for each, and gives the same bytes back.
     // A link is followed, as pf does.
@@ -96,8 +97,15 @@ public final class AddressBans {
         WholeFile.write(file, text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
-    /** The file, when it is missing: pf.conf names it, and pf refuses a pf.conf whose file is not there. */
+    /**
+     * The file, when it is missing: pf.conf names it, and pf refuses a pf.conf whose file is not there. The installation
+     * makes it empty: whoever opens it finds what it is for.
+     */
     private static void make() throws IOException {
+        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) && Files.size(file) == 0) {
+            Files.writeString(file, HEAD, StandardCharsets.ISO_8859_1);
+            return;
+        }
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return;
         Files.createDirectories(file.getParent());
         Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-r-----")));
@@ -122,8 +130,15 @@ public final class AddressBans {
         write(BanList.with(before, HEAD, BanList.ban(address, seconds, note, clock.get())));
         refresh(true);
         // The connections it had open, which pf would let go on: ended.
-        if (held.get() != null) pfctl.accept(new String[]{"-k", address});
+        if (held.get() != null) closeConnections(address, PfPolicy.bansLeaveOpen.get());
         return null;
+    }
+
+    /** With SSH left out, sshd's stay: pfctl ends a state by its number, and only the others' are given to it. */
+    private static void closeConnections(String address, java.util.SortedSet<Integer> open) {
+        if (open.isEmpty()) pfctl.apply(new String[]{"-k", address});
+        else for (String id : BanPorts.states(pfctl.apply(new String[]{"-ss", "-vv"}), BanList.covered(address), open))
+            pfctl.apply(new String[]{"-k", "id", "-k", id});
     }
 
     /** The ban by hand of this address, or of this network, taken away. False when it had none. */
@@ -163,7 +178,7 @@ public final class AddressBans {
             String wrong = visitors.apply(addresses);
             // Tried again at the next look; said once for each list.
             if (wrong != null && !addresses.equals(notRefused))
-                LOGGER.warning("[AddressBans] the panel and the webmail did not get the bans by hand, pf has them: " + wrong);
+                LOGGER.info("[AddressBans] the panel and the webmail did not get the bans by hand, pf has them: " + wrong);
             refused = wrong == null ? addresses : null;
             notRefused = wrong == null ? null : addresses;
         }
@@ -195,11 +210,11 @@ public final class AddressBans {
     }
 
     /** pfctl with these arguments; a variable only for the tests. */
-    static java.util.function.Consumer<String[]> pfctl = arguments -> {
+    static java.util.function.Function<String[], String> pfctl = arguments -> {
         String[] command = new String[arguments.length + 1];
         command[0] = "/sbin/pfctl";
         System.arraycopy(arguments, 0, command, 1, arguments.length);
-        Shell.run(Duration.ofSeconds(20), command);
+        return Shell.run(Duration.ofSeconds(20), command).output();
     };
 
     // ---------- the page ----------
@@ -217,11 +232,14 @@ public final class AddressBans {
             bans.put(new JSONObject().put("address", b.address()).put("jail", b.jail()).put("note", b.note())
                     .put("since", b.since() == null ? JSONObject.NULL : b.since().toString())
                     .put("until", b.until() == null ? JSONObject.NULL : b.until().toString()));
-        boolean pfOn = PfConfFile.enabled(), installed = manager.isInstalled();
+        String theirs = PfPolicy.theirFile();
+        boolean pfOn = PfConfFile.enabled(), installed = manager.isInstalled(), running = installed && manager.isRunning();
         return new JSONObject().put("success", true).put("bans", bans).put("notRead", new JSONArray(all.notRead()))
-                .put("now", Instant.now().toString()).put("installed", installed).put("running", installed && manager.isRunning())
+                .put("now", Instant.now().toString()).put("installed", installed).put("running", running)
+                .put("refused", installed && !running ? Fail2banRefusal.now() : "")
                 .put("strange", new JSONArray(strange())).put("file", file.toString()).put("table", table)
-                .put("pf", pfOn).put("rule", pfOn && ruleLoaded());
+                .put("pf", pfOn).put("ipfw", !pfOn && InTheWay.ipfw()).put("rule", pfOn && ruleLoaded()).put("theirFile", theirs == null ? "" : theirs)
+                .put("guard", SshAndBans.status());
     }
 
     private static ScheduledExecutorService scheduler;

@@ -121,6 +121,20 @@ public class MtaSts {
         }
     }
 
+    private static final java.util.regex.Pattern MODE = java.util.regex.Pattern.compile("(?m)^mode:[ \\t]*([A-Za-z]+)[ \\t]*$");
+
+    /** The mode written in the policy file becomes the panel's choice: somebody wrote it there by hand. */
+    static void fromFile() {
+        try {
+            String text = HandEdits.text(java.nio.file.Path.of(WebProtection.POLICY_FILE));
+            java.util.regex.Matcher m = MODE.matcher(text == null ? "" : text);
+            if (m.find() && validMode(m.group(1)) && !m.group(1).equalsIgnoreCase(currentMode()))
+                Main.mailDatabase.setSetting("mta_sts_mode", m.group(1).toLowerCase(Locale.ROOT));
+        } catch (Exception e) {
+            java.util.logging.Logger.getLogger(MtaSts.class.getName()).info("[MtaSts] " + WebProtection.POLICY_FILE + " not read: " + e.getMessage());
+        }
+    }
+
     /** The chosen mode, kept among the settings. It starts from "testing". */
     public static String currentMode() {
         try {
@@ -136,7 +150,16 @@ public class MtaSts {
             return new JSONObject().put("success", false)
                     .put("error", I18n.tr("server.mtasts.badMode"));
         try {
+            boolean byHand = HandEdits.theirs(HandPlaces.policy());
             Main.mailDatabase.setSetting("mta_sts_mode", mode.toLowerCase(Locale.ROOT));
+            // A policy changed by hand takes the mode, and keeps the rest.
+            java.nio.file.Path file = java.nio.file.Path.of(WebProtection.POLICY_FILE);
+            if (byHand) PublicPolicyAccess.write(file.getParent(), file, HandEdits.text(file).replaceFirst(MODE.pattern(), "mode: " + mode.toLowerCase(Locale.ROOT)));
+            // The file senders read, too. Until 1.0.9 only the setting changed: the page said "enforce" and showed that
+            // policy, and nginx went on serving the one of before (found on 29/12/2026).
+            JSONObject served = byHand ? null : WebProtection.policyFollows();
+            if (served != null && !served.optBoolean("success", false))
+                return new JSONObject().put("success", false).put("error", served.optString("error", ""));
             return new JSONObject().put("success", true).put("mode", mode.toLowerCase(Locale.ROOT))
                     .put("note", "enforce".equalsIgnoreCase(mode)
                         ? I18n.tr("server.mtasts.modeEnforce")
@@ -229,6 +252,15 @@ public class MtaSts {
         return " " + I18n.tr("server.mtasts.cfCode", java.util.Map.of("c", String.valueOf(code), "what", String.valueOf(what)));
     }
 
+    /** What is wrong with a policy that answers, for this mail server and this mode; "" when nothing is. Line by line: a name inside another does not count. */
+    static String fault(String body, String mailHost, String mode) {
+        List<String> lines = body.lines().map(String::strip).toList();
+        if (!lines.contains("version: STSv1")) return I18n.tr("server.mtasts.notPolicy");
+        if (!lines.contains("mx: " + mailHost)) return I18n.tr("server.mtasts.noMx", java.util.Map.of("host", String.valueOf(mailHost)));
+        if (!lines.contains("mode: " + mode)) return I18n.tr("server.mtasts.otherMode", java.util.Map.of("mode", mode));
+        return "";
+    }
+
     /**
      * Asks for the policy as a sending server would, and looks at what comes back.
      *
@@ -250,18 +282,11 @@ public class MtaSts {
             var resp = http.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
             r.put("code", resp.statusCode());
             String body = resp.body() == null ? "" : resp.body();
-            boolean ok = resp.statusCode() == 200
-                    && body.contains("version: STSv1")
-                    && body.contains("mx: " + mailHost);
-            r.put("ok", ok);
-            if (!ok) {
-                if (resp.statusCode() != 200)
-                    r.put("error", I18n.tr("server.mtasts.status", java.util.Map.of("c", String.valueOf(resp.statusCode()))) + explainCode(resp.statusCode()));
-                else if (!body.contains("version: STSv1"))
-                    r.put("error", I18n.tr("server.mtasts.notPolicy"));
-                else
-                    r.put("error", I18n.tr("server.mtasts.noMx", java.util.Map.of("host", String.valueOf(mailHost))));
-            }
+            String wrong = resp.statusCode() != 200
+                    ? I18n.tr("server.mtasts.status", java.util.Map.of("c", String.valueOf(resp.statusCode()))) + explainCode(resp.statusCode())
+                    : fault(body, mailHost, mode);
+            r.put("ok", wrong.isEmpty());
+            if (!wrong.isEmpty()) r.put("error", wrong);
             return r;
         } catch (javax.net.ssl.SSLException e) {
             return r.put("ok", false).put("tls", true)

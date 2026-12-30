@@ -101,13 +101,15 @@ public class PfPolicyTest {
     public static void main(String[] args) throws Exception {
         PfPolicy.Ports today = ports(Set.of(22), 2096, 8443);
 
+        PfPolicy.bansLeaveOpen = TreeSet::new;
+
         System.out.println("== 1. The panel's pf.conf files become the new one ==");
         String fromServer = PfPolicy.transform(SERVER, today);
 
         // IPv4, IPv6 or both (IpFamily): only the services rule takes the family; SSH never does.
         String v6only = PfPolicy.transform(SERVER, today, "inet6 ");
         check("IPv6 only: the services rule is \"pass in inet6 proto tcp\", SSH's has no family",
-                v6only != null && v6only.contains("\npass in inet6 proto tcp to port { 25,") && v6only.contains("\npass in proto tcp to port { 22 } keep state\n"));
+                v6only != null && v6only.contains("\npass in inet6 proto tcp to port { 25,") && v6only.contains("\npass in proto tcp to port { 22 } flags any keep state (max 1000, sloppy, tcp.opening 86400)\n"));
         String back = PfPolicy.transform(v6only, today, "inet ");
         check("  and a pf.conf with the family is still the panel's: it becomes IPv4 only, then both again",
                 back != null && back.contains("\npass in inet proto tcp to port { 25,") && fromServer != null
@@ -170,11 +172,17 @@ public class PfPolicyTest {
         check("  the fail2ban anchor, the permaban table and the panel's anchor stay", r.contains("anchor \"f2b/*\"")
                 && r.contains("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"") && r.contains("block in quick from <permaban>")
                 && r.contains("anchor \"panel-fw\""));
+        PfPolicy.bansLeaveOpen = () -> new TreeSet<>(List.of(22));
+        String spares = PfPolicy.transform(fromServer, today);
+        PfPolicy.bansLeaveOpen = TreeSet::new;
+        check("  SSH left out of the bans: two rules for one, nothing else but their comment, and it is still the panel's file: closed again, it is the one of before",
+                spares != null && rules(spares).equals(String.join("\n", r).replace("block in quick from <permaban>", "block in quick proto tcp from <permaban> to any port { 1:21, 23:65535 }\nblock in quick proto { udp, icmp, icmp6 } from <permaban>").lines().toList())
+                        && fromServer.equals(PfPolicy.transform(spares, today)));
         check("  the blocks come before the default, which is: nothing comes in", r.indexOf("anchor \"panel-fw\"") < r.indexOf("block in all")
                 && r.indexOf("anchor \"f2b/*\"") < r.indexOf("block in all"));
         check("  the 'pass everything' is gone", !r.contains("pass"));
         check("  everything goes out", r.contains("pass out all keep state"));
-        check("  SSH comes in, as before: port 22, from anywhere", r.contains("pass in proto tcp to port { 22 } keep state"));
+        check("  SSH comes in, as before: port 22, from anywhere", r.contains("pass in proto tcp to port { 22 } flags any keep state (max 1000, sloppy, tcp.opening 86400)"));
         check("  mail, web, webmail and panel come in", r.contains("pass in proto tcp to port { 25, 80, 143, 443, 465, 587, 993, 2096, 8443 } keep state"));
         check("  POP3, ManageSieve and the rest do not", r.stream().noneMatch(l -> l.matches(".*\\b(110|995|4190|3306)\\b.*")));
         check("  ICMP, ICMPv6 and DHCP replies come in (without them the machine loses the network)",
@@ -200,7 +208,7 @@ public class PfPolicyTest {
         check("a new webmail port is followed (9443 in, 8443 out)", moved != null && moved.contains("9443") && !moved.contains("8443"));
         String twoSsh = PfPolicy.transform(fromServer, ports(Set.of(2222), 2096, 8443));
         check("sshd on 2222 too: SSH lets in 22 and 2222, and the services line does not repeat them", twoSsh != null
-                && twoSsh.contains("pass in proto tcp to port { 22, 2222 } keep state")
+                && twoSsh.contains("pass in proto tcp to port { 22, 2222 } flags any keep state (max 1000, sloppy, tcp.opening 86400)")
                 && twoSsh.contains("pass in proto tcp to port { 25, 80, 143, 443, 465, 587, 993, 2096, 8443 } keep state"));
 
         System.out.println("\n== 4. What it reads ==");
@@ -239,6 +247,12 @@ public class PfPolicyTest {
         String withoutRule = fromServer == null ? "" : java.util.Arrays.stream(fromServer.split("\n", -1))
                 .filter(l -> !l.contains("169.254.169.254") && !l.contains("metadati") && !l.contains("e' nato"))
                 .collect(java.util.stream.Collectors.joining("\n"));
+        String keptState = fromServer.replace("pass in proto tcp to port { 22 } flags any keep state (max 1000, sloppy, tcp.opening 86400)\n", "").replace("port { 22 } flags S/SA keep state", "port { 22 } keep state");
+        check("SSH's rule until 1.0.9, which froze the open sessions when pf was turned on, is rewritten at the next start",
+                !keptState.equals(fromServer) && fromServer.equals(PfPolicy.transform(keptState, today)));
+        String older = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/security/PfPolicy.java"));
+        check("  the rule keeps both promises: a session pf did not see begin (flags any), and one whose address is banned (keep state)",
+                fromServer.contains("port { 22 } flags any keep state (max 1000, sloppy, tcp.opening 86400)\npass in proto tcp to port { 22 } flags S/SA keep state\n") && !older.contains("flags any no state"));
         check("a panel pf.conf from before the rule is still the panel's, and at the next start it gets the rule",
                 !withoutRule.contains("169.254.169.254") && fromServer != null && fromServer.equals(PfPolicy.transform(withoutRule, today)));
 

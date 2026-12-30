@@ -1,8 +1,8 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -58,7 +58,7 @@ public final class HeaderFromCheck {
 
     /** The content of the file: the same for the installer (FullMailServerScript) and for the repair. */
     public static String content() {
-        return "-- " + PanelMarker.WRITTEN + ", which rewrites it: do not edit (HeaderFromCheck).\n"
+        return "-- " + PanelMarker.WRITTEN + " (HeaderFromCheck). What you change here stays, and the panel's page shows it.\n"
              + "-- A client that signs in writes in the From header only the envelope sender, which Postfix already\n"
              + "-- checked as its own (smtpd_sender_login_maps), or its own mailbox. Mail that does not sign in is not\n"
              + "-- looked at.\n"
@@ -143,8 +143,8 @@ public final class HeaderFromCheck {
         try {
             Path file = DIR.resolve(FILE_NAME);
             boolean installed = Files.isExecutable(Path.of(RspamdController.RSPAMADM)) && Files.isExecutable(Path.of(RspamdUser.RSPAMC));
-            String proxy = Files.isRegularFile(PROXY, LinkOption.NOFOLLOW_LINKS) ? Files.readString(PROXY, StandardCharsets.UTF_8) : null;
-            String current = Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8)
+            String proxy = Files.isRegularFile(PROXY) ? FileText.read(PROXY) : null;
+            String current = Files.isRegularFile(file) ? FileText.read(file)
                     : Files.exists(file, LinkOption.NOFOLLOW_LINKS) ? "" : null;
             switch (decide(installed, proxy, current)) {
                 case NOTHING -> { }
@@ -190,13 +190,14 @@ public final class HeaderFromCheck {
     }
 
     static void reload() throws InterruptedException {
-        Shell.run(Duration.ofSeconds(120), "service", "rspamd", "reload");
+        RspamdReload.run();
         Thread.sleep(1000);
     }
 
     private static void write(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

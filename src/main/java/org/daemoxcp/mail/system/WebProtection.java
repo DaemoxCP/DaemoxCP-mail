@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import org.daemoxcp.mail.security.Fail2banClient;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -147,7 +148,7 @@ public class WebProtection {
     static String configuration(String cert, String key, int panelPort, boolean besideWebmail) {
         String text = """
             # DaemoxCP Mail's public surface on port 443.
-            # Written by DaemoxCP Mail: do not edit by hand, it would be overwritten.
+            # Written by DaemoxCP Mail. What you change here stays, and the panel's page shows it.
             #
             # TWO files are served here and nothing else:
             #   /.well-known/mta-sts.txt   the MTA-STS policy, a static file
@@ -220,10 +221,33 @@ public class WebProtection {
                 "$0$1# Said as 429, which the jail of this port counts: nginx's own answer is 503.\n$1limit_req_status  429;\n$1limit_conn_status 429;\n");
     }
 
-    /** At the panel's start, on servers whose site was written before: those lines only, with nginx -t and a reload. */
+    /** At the panel's start, on servers whose site was written before: those lines only, with nginx -t and a reload; and the policy. */
     public static void ensureAtBoot() {
+        overLimitAtBoot();
+        policyAtBoot();
+    }
+
+    /** The panel's site of port 443 among the files nginx reads; null when it is not there. */
+    static Path site() {
+        try {
+            return NginxFiles.now().keySet().stream().filter(f -> f.getFileName().toString().equals(FILE_NAME)).findFirst().orElse(null);
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    static void overLimitAtBoot() {
         NginxFiles.putRight("WebProtection", (file, text) -> file.getFileName().toString().equals(FILE_NAME) ? overLimitSaid(text) : text,
                 "whoever goes over the limits of port 443 gets 429, which its jail counts");
+    }
+
+    static void policyAtBoot() {
+        // The mode or the name changed with an older version, which left the file as it was.
+        JSONObject policy = policyFollows();
+        if (policy == null) return;
+        var log = java.util.logging.Logger.getLogger(WebProtection.class.getName());
+        if (policy.optBoolean("success", false)) log.info("[WebProtection] the MTA-STS policy served is the one chosen in the panel again: mode " + policy.optString("mode"));
+        else log.warning("[WebProtection] the MTA-STS policy served is not the one chosen in the panel: " + policy.optString("error"));
     }
 
     /*
@@ -242,7 +266,7 @@ public class WebProtection {
             r.put("installed", !file.isEmpty() && Files.exists(Path.of(file)));
             r.put("policyWritten", Files.exists(Path.of(POLICY_FILE)));
             if (Files.exists(Path.of(POLICY_FILE)))
-                r.put("policy", Files.readString(Path.of(POLICY_FILE)));
+                r.put("policy", FileText.read(Path.of(POLICY_FILE)));
         } catch (Exception e) {
             r.put("installed", false);
         }
@@ -308,10 +332,13 @@ public class WebProtection {
 
             // 2. Backup copy of any previous version.
             Path f = Path.of(FILE);
-            String before = Files.exists(f) ? Files.readString(f) : null;
+            String before = Files.exists(f) ? FileText.read(f) : null;
+            // It is there and it works: somebody may have added lines of their own.
+            if (before != null && localTest().optBoolean("ok", false))
+                return r.put("success", true).put("note", I18n.tr("server.pubweb.installed"));
             if (before != null) {
                 Files.createDirectories(Path.of(COPY).getParent());
-                Files.writeString(Path.of(COPY), before);
+                Files.write(Path.of(COPY), FileText.bytes(before));
                 r.put("copy", COPY);
             }
 
@@ -356,16 +383,69 @@ public class WebProtection {
         if (host == null || host.isBlank())
             return r.put("success", false)
                     .put("error", I18n.tr("server.pubweb.noHostname"));
-        String mode = MtaSts.currentMode();
+        return writePolicy(Path.of(PUBLIC_DIR), Path.of(POLICY_FILE), host, MtaSts.currentMode());
+    }
+
+    private static JSONObject writePolicy(Path folder, Path file, String host, String mode) {
+        JSONObject r = new JSONObject();
         String text = MtaSts.policy(host, mode, MtaSts.recommendedMaxAge(mode));
         try {
             // With explicit permissions, not the service's umask: nginx (www) must be able to read it (finding 250)
-            PublicPolicyAccess.write(Path.of(PUBLIC_DIR), Path.of(POLICY_FILE), text);
+            PublicPolicyAccess.write(folder, file, text);
             return r.put("success", true).put("mode", mode).put("text", text)
                     .put("id", MtaSts.id(text));
         } catch (Exception e) {
-            return r.put("success", false).put("error", I18n.tr("server.pubweb.cannotWrite", java.util.Map.of("file", String.valueOf(POLICY_FILE), "err", org.daemoxcp.mail.util.ErrorText.detail("WebProtection", e))));
+            return r.put("success", false).put("error", I18n.tr("server.pubweb.cannotWrite", java.util.Map.of("file", String.valueOf(file), "err", org.daemoxcp.mail.util.ErrorText.detail("WebProtection", e))));
         }
+    }
+
+    /**
+     * The policy on the disk follows the mode and the mail server's name chosen in the panel; null when there is nothing to
+     * do: no policy there yet (MTA-STS was never turned on), no name, or the same text already.
+     */
+    public static JSONObject policyFollows() {
+        return policyFollows(Path.of(PUBLIC_DIR), Path.of(POLICY_FILE), MtaSts.mailHost(), MtaSts.currentMode());
+    }
+
+    /**
+     * After the mail server took another name. In a policy somebody changed by hand only the line with the name of before is changed,
+     * because senders that keep to it would not deliver; without that line it stays as it is, and the answer says so.
+     */
+    public static JSONObject policyRenamed(String before) {
+        if (!HandPlaces.theirs("mta-sts")) return policyFollows();
+        return Files.isRegularFile(Path.of(POLICY_FILE)) ? policyRenamed(Path.of(POLICY_FILE), before, MtaSts.mailHost()) : null;
+    }
+
+    static JSONObject policyRenamed(Path file, String before, String host) {
+        JSONObject r = new JSONObject();
+        try {
+            String text = FileText.read(file), next = withName(text, before, host);
+            if (next == null) return r.put("success", false).put("error", I18n.tr("server.pubweb.policyTheirs", java.util.Map.of("file", String.valueOf(file), "name", String.valueOf(host))));
+            if (!next.equals(text)) org.daemoxcp.mail.util.WholeFile.write(file, next);
+            return r.put("success", true).put("text", next).put("id", MtaSts.id(next));
+        } catch (java.io.IOException e) {
+            return r.put("success", false).put("error", I18n.tr("server.pubweb.cannotWrite", java.util.Map.of("file", String.valueOf(file), "err", org.daemoxcp.mail.util.ErrorText.detail("WebProtection", e))));
+        }
+    }
+
+    /** The policy with the server's name in the place of the one of before; the same when it already names it, null when it names neither. Pure. */
+    static String withName(String policy, String before, String host) {
+        if (host == null || host.isBlank()) return null;
+        java.util.regex.Matcher now = java.util.regex.Pattern.compile("(?mi)^mx:[ \\t]*" + java.util.regex.Pattern.quote(host) + "[ \\t]*\\r?$").matcher(policy);
+        if (now.find()) return policy;
+        if (before == null || before.isBlank()) return null;
+        java.util.regex.Matcher old = java.util.regex.Pattern.compile("(?mi)^(mx:[ \\t]*)" + java.util.regex.Pattern.quote(before) + "(?=[ \\t]*\\r?$)").matcher(policy);
+        return old.find() ? old.replaceFirst("$1" + java.util.regex.Matcher.quoteReplacement(host)) : null;
+    }
+
+    static JSONObject policyFollows(Path folder, Path file, String host, String mode) {
+        if (host == null || host.isBlank() || !Files.isRegularFile(file)) return null;
+        try {
+            if (FileText.read(file).equals(MtaSts.policy(host, mode, MtaSts.recommendedMaxAge(mode)))) return null;
+        } catch (java.io.IOException e) {
+            java.util.logging.Logger.getLogger(WebProtection.class.getName()).warning("[WebProtection] " + file + " not read, written again: " + e);
+        }
+        return writePolicy(folder, file, host, mode);
     }
 
     /*
@@ -443,7 +523,7 @@ public class WebProtection {
                         .put("error", I18n.tr("server.pubweb.noMainFile"));
             r.put("file", main).put("folder", PROPOSED_FOLDER);
 
-            String before = Files.readString(Path.of(main));
+            String before = FileText.read(Path.of(main));
             String after = withInclude(before, PROPOSED_FOLDER);
             if (after == null)
                 return r.put("success", false)
@@ -451,7 +531,7 @@ public class WebProtection {
 
             Files.createDirectories(Path.of(PROPOSED_FOLDER));
             Files.createDirectories(Path.of(MAIN_COPY).getParent());
-            Files.writeString(Path.of(MAIN_COPY), before);
+            Files.write(Path.of(MAIN_COPY), FileText.bytes(before));
             r.put("copy", MAIN_COPY);
 
             WholeFile.write(Path.of(main), after);
@@ -566,12 +646,14 @@ public class WebProtection {
 
             Files.createDirectories(Path.of(FILTER).getParent());
             Files.createDirectories(Path.of(JAIL).getParent());
-            WholeFile.write(Path.of(FILTER), filter());
-            WholeFile.write(Path.of(JAIL), jail());
+            // What is there stays as it is: a jail turned off by hand is not turned on by somebody else's button.
+            boolean made = !Files.exists(Path.of(JAIL));
+            if (!Files.exists(Path.of(FILTER))) WholeFile.write(Path.of(FILTER), filter());
+            if (made) WholeFile.write(Path.of(JAIL), jail());
 
             RunResult rel = client("reload");
             if (rel.code != 0) {
-                Files.deleteIfExists(Path.of(JAIL));
+                if (made) Files.deleteIfExists(Path.of(JAIL));
                 client("reload");
                 return r.put("success", false).put("restored", true)
                         .put("error", I18n.tr("server.pubweb.f2bRejected", java.util.Map.of("out", String.valueOf(rel.output.trim()))));

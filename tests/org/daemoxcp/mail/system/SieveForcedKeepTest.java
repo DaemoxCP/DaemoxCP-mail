@@ -35,7 +35,7 @@ public class SieveForcedKeepTest {
     public static void main(String[] args) throws Exception {
         SieveGenerator generator = new SieveGenerator();
         // The scripts this repair meets were written before finding 229 (no "mailbox", no :create): "now" here is what
-        // the generator wrote then, without the forced keep. SieveRulesRefresh brings them to today's text afterwards.
+        // the generator wrote then, without the forced keep. The place of each mailbox's filters (HandPlaces) brings them to today's text.
         String moveNow = before229(generator.generateSieveScript(1, new SieveGeneratorTest.Rules().filter("spam", "move", "Junk")));
         String forwardNow = before229(generator.generateSieveScript(1, new SieveGeneratorTest.Rules().forward("bob@example.test", false)
                 .away("Away", "Back on Monday")));
@@ -129,6 +129,10 @@ public class SieveForcedKeepTest {
         } finally {
             new ProcessBuilder("rm", "-rf", root.toString()).start().waitFor();
         }
+        System.out.println("\n== Whose script it is");
+        check("today's require line, the one before mailbox, the one before date: the panel's", SieveForcedKeep.panelScript(SieveGenerator.REQUIRE)
+                && SieveForcedKeep.panelScript(SieveGenerator.REQUIRE_BEFORE_MAILBOX + "keep;\n") && SieveForcedKeep.panelScript(SieveForcedKeep.REQUIRE_WITHOUT_DATE + "keep;\n"));
+        check("anything else, or nothing: not the panel's", !SieveForcedKeep.panelScript("require \"fileinto\";\n") && !SieveForcedKeep.panelScript(null) && !SieveForcedKeep.panelScript(""));
         System.out.println(failures == 0 ? "\nALL OK" : "\n" + failures + " CHECKS FAILED");
         System.exit(failures == 0 ? 0 : 1);
     }

@@ -122,7 +122,8 @@
                 panelSay('warning', t('bulk.pickCategory'));
                 return;
             }
-            if (!await panelConfirm(t('bulk.confirm', { n: ids.length, type: opts.type, length: opts.length }))) return;
+            const said = { n: ids.length, type: opts.type, length: opts.length };
+            if (!await panelConfirm(pwKept() ? t('bulk.confirm', said) : t('bulk.confirmOnce', said))) return;
 
             const btn = document.getElementById('bulkRotateRunBtn');
             const origBtn = btn.innerHTML;
@@ -198,7 +199,7 @@
         }
 
         function bulkRotateCopyOne(pw) {
-            navigator.clipboard.writeText(pw).catch(() => {});
+            panelCopy(pw);
         }
 
         function bulkRotateCopyAll() {

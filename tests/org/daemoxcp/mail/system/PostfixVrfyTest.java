@@ -37,7 +37,7 @@ public class PostfixVrfyTest {
         String installer = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
         check("the installer's main.cf has disable_vrfy_command = yes", installer.contains("\ndisable_vrfy_command = yes\n"));
         check("the panel's start runs the repair", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"))
-                .contains("org.daemoxcp.mail.system.PostfixVrfy.ensureAtBoot();"));
+                .contains("HandPlaces.tend(\"vrfy\");"));
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {
             System.out.println("\n  (part 4 skipped: it talks to port 25 of the TEST VM, turned on with -De2e.vm=yes)");

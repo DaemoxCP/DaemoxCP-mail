@@ -31,6 +31,9 @@ public class PostfixDaneTest {
     public static void main(String[] a) throws Exception {
         System.out.println("== 1. The decision");
         check("may and the default, local validating resolver: apply", PostfixDane.decide("may", "enabled", true, true) == PostfixDane.Action.APPLY);
+        Shell.Result unset = Shell.run(Duration.ofSeconds(15), PostfixDane.POSTCONF, "-d", "-x", "-h", PostfixDane.LEVEL);
+        if (unset.success()) check("the level nobody set, as Postfix computes it (since 3.11 it is an expression): apply (\"" + unset.outputTrim() + "\")",
+                PostfixDane.decide(unset.outputTrim(), "", true, true) == PostfixDane.Action.APPLY);
         check("already dane and dnssec: nothing", PostfixDane.decide("dane", "dnssec", true, true) == PostfixDane.Action.NOTHING);
         check("no validating resolver: left as it is, and said", PostfixDane.decide("may", "enabled", true, false) == PostfixDane.Action.NO_RESOLVER);
         check("the resolver is not this machine: left as it is", PostfixDane.decide("may", "enabled", false, false) == PostfixDane.Action.NO_RESOLVER);
@@ -53,7 +56,7 @@ public class PostfixDaneTest {
                 && !installer.contains("\nsmtp_tls_security_level = may\n"));
         // The boot sequence, in BootSequence since SSLMailServer's split (CLASS-SPLIT.md stage 4i)
         String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
-        int auth = boot.indexOf("PostfixSubmissionAuth.ensureAtBoot();"), dane = boot.indexOf("PostfixDane.ensureAtBoot();");
+        int auth = boot.indexOf("tend(\"port25\");"), dane = boot.indexOf("tend(\"dane\");");
         check("the panel's start runs the repair", auth > 0 && dane > auth);
 
         if (!"yes".equals(System.getProperty("e2e.vm"))) {

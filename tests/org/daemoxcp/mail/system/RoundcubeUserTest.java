@@ -309,7 +309,7 @@ public class RoundcubeUserTest {
                 .contains("fastcgi_pass unix:" + RoundcubeUser.SOCKET + ";"));
         String pool = RoundcubeUser.poolConf("pm = static\npm.max_children = 4\n");
         List<RoundcubeUser.Pool> pp = RoundcubeUser.pools(pool);
-        // Since 23/11/2026 the socket's group is roundcube_fpm (roundcube and nginx's www, nobody else): a php-fpm master
+        // Since 23/11/2026 the socket's group is roundcube_fpm (roundcube and nginx's www): a php-fpm master
         // that is not root may give the socket only one of roundcube's own groups (PhpFpmMaster).
         check("the new pool: roundcube, its own socket, the socket's group shared with nginx only, pm carried over",
                 pp.size() == 1 && "roundcube".equals(pp.get(0).get("user")) && RoundcubeUser.SOCKET.equals(pp.get(0).get("listen"))
@@ -390,6 +390,18 @@ public class RoundcubeUserTest {
             check("REPAIRED, with the placeholder again", r.outcome() == RoundcubeUser.Outcome.REPAIRED
                     && Files.readString(b.fpm.resolve("www.conf")).equals(RoundcubeUser.wwwPlaceholder()));
             check("php-fpm reloaded: no www pool any more", !f.running.containsKey("www"));
+
+            OUT.println("\n-- www.conf a link to somebody's own copy of the package's file");
+            Path theirs = b.fpm.resolveSibling("their-www.conf");
+            Files.writeString(theirs, WWW_DEFAULT);
+            Files.delete(b.fpm.resolve("www.conf"));
+            Files.createSymbolicLink(b.fpm.resolve("www.conf"), theirs);
+            r = RoundcubeUser.migrate(b.at, f);
+            OUT.println("     " + r.outcome() + ": " + r.detail());
+            check("the link and their file stay", Files.isSymbolicLink(b.fpm.resolve("www.conf")) && Files.readString(theirs).equals(WWW_DEFAULT)
+                    && r.outcome() == RoundcubeUser.Outcome.NOT_OURS);
+            Files.delete(b.fpm.resolve("www.conf"));
+            Files.delete(theirs);
 
             OUT.println("\n-- a www.conf with a pool written by somebody");
             Files.writeString(b.fpm.resolve("www.conf"), "[www]\nuser = www\nlisten = 127.0.0.1:9100\n");

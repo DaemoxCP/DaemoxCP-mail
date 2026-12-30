@@ -49,10 +49,10 @@ public class CommandTimeLimitTest {
      * test until it gets a limit or a line here.
      */
     static final String[][] ALLOWED = {
-        {"Main.java", "int exitCode = process.waitFor()", "an installation script: pkg can take long, a limit would cut it"},
+        {"Main.java", "exitCode = process.waitFor()", "an installation script: pkg can take long, a limit would cut it"},
         {"UpdateManager.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
         {"PkgBranch.java", "int code = p.waitFor()", "a guard thread stops the process at its limit"},
-        {"ServiceControl.java", "int exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
+        {"ServiceControl.java", "exitCode = process.waitFor()", "the mail configuration script: a limit would leave"
                 + " the files half written"},
         {"ReinstallJob.java", "pb.start().waitFor()", "daemon(8), which ends as soon as the child is detached"},
     };
@@ -93,7 +93,6 @@ public class CommandTimeLimitTest {
         {"PostfixMaps.java", "tool, \"-s\", table", "postmap -s of a whole map, read as a stream and hashed"},
         {"PostfixMaps.java", "tool, \"-i\", table", "postmap -i with the map's content on standard input"},
         {"SieveCompiler.java", "new ProcessBuilder(cmd)", "sievec with an emptied environment and its output capped"},
-        {"LogManager.java", "\"tail\", \"-f\"", "tail -f: a stream that runs until stopLogStream"},
     };
 
     /**

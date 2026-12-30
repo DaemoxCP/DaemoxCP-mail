@@ -4,10 +4,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.AcmeUser;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -451,7 +451,7 @@ public final class ServiceUsers {
         if (!Files.isDirectory(dir)) return out;
         try (Stream<Path> s = Files.list(dir)) {
             for (Path p : s.filter(x -> x.getFileName().toString().endsWith(suffix) && Files.isRegularFile(x)).sorted().toList())
-                out.put(p, Files.readString(p, StandardCharsets.UTF_8));
+                out.put(p, FileText.read(p));
         } catch (IOException e) {
             LOGGER.warning("[ServiceUsers] cannot read " + dir + ": " + e.getMessage());
         }
@@ -461,7 +461,8 @@ public final class ServiceUsers {
     /** At startup, after the migrations: the warnings in the log, one per line. */
     public static void logAtBoot() {
         try {
-            for (Problem p : now().problems()) LOGGER.warning("[ServiceUsers] " + p.logText());
+            // How the server is made, also by hand, and no fault of the panel's: the Status page shows it with its reason.
+            for (Problem p : now().problems()) LOGGER.info("[ServiceUsers] " + p.logText());
         } catch (Throwable t) {
             LOGGER.warning("[ServiceUsers] check failed: " + t);
         }

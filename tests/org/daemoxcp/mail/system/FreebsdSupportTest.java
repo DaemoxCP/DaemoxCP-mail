@@ -64,7 +64,10 @@ public final class FreebsdSupportTest {
         check("the releases, and not the stable branches: " + series(got), series(got).equals("15.2 15.3"));
         check("the two dates of a release", !got.isEmpty() && got.get(0).released().equals(LocalDate.of(2026, 12, 15))
                 && got.get(0).end().equals(LocalDate.of(2027, 9, 30)));
-        check("as the pages show them", !got.isEmpty() && got.get(0).endShown().equals("30/09/2027") && got.get(0).releasedShown().equals("15/12/2026"));
+        String of = org.daemoxcp.mail.i18n.I18n.current();
+        org.daemoxcp.mail.i18n.I18n.setCurrent("en");
+        check("as the pages show them, never 15/12/2026 to an English reader", !got.isEmpty() && got.get(0).end().toString().equals("2027-09-30") && got.get(0).releasedShown().equals("Dec 15, 2026"));
+        org.daemoxcp.mail.i18n.I18n.setCurrent(of);
         String[][] bad = {
             {"releng/15.2", "15.3-RELEASE", "December 15, 2026", "September 30, 2027", "two different releases in one row"},
             {"releng/15.2", "15.2-RELEASE", "n/a", "September 30, 2027", "no release date"},

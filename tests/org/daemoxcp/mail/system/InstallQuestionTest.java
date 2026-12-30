@@ -70,6 +70,26 @@ public class InstallQuestionTest {
                 Files.writeString(base.resolve("vmail/box"), "");
                 q = InstallQuestion.text();
                 check("  nginx's configuration changed by hand and files in the mail folder: named too", q.contains(etc.resolve("nginx/nginx.conf") + "\n") && q.contains(base.resolve("vmail") + "/\n"));
+                Files.writeString(etc.resolve("postfix/transport.cf"), "");
+                java.util.List<Path> files = InstallQuestion.files().stream().filter(f -> f.toString().matches(".*\\.(conf|cnf|ini|cf|php)")).toList();
+                for (Path f : files) {
+                    Files.createDirectories(f.getParent());
+                    Files.writeString(f, "somebody's\n");
+                }
+                String all = InstallQuestion.text();
+                check("  every file the installation writes in its place: named, " + files.size(), files.size() == 13 && files.stream().allMatch(f -> all.contains(f + "\n")));
+                check("  the webmail's, and every one of Postfix's, too", all.contains("/www/roundcube/config/config.inc.php\n") && all.contains("/postfix/transport.cf\n"));
+                String script = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
+                int from = script.indexOf("for f in ", script.indexOf("[KEEP]")) + 9;
+                java.util.List<String> archived = java.util.List.of(script.substring(from, script.indexOf(';', from)).split(" "));
+                java.util.List<String> inPlace = files.stream().map(f -> "usr/local/" + etc.getParent().relativize(f)).toList();
+                check("  and each of them is in the archive made before", inPlace.stream().allMatch(f -> archived.stream().anyMatch(p -> f.equals(p) || f.startsWith(p + "/"))));
+                // Whatever the script writes: named by itself, or with the folder it is in.
+                java.util.TreeSet<String> written = new java.util.TreeSet<>();
+                java.util.regex.Matcher w = java.util.regex.Pattern.compile("(?:>|\\btee(?: -a)?) ?\"?/(usr/local/[A-Za-z0-9_./-]+)").matcher(script);
+                while (w.find()) if (!w.group(1).contains("/daemoxcp-")) written.add(w.group(1));
+                written.removeIf(p -> inPlace.contains(p) || p.matches("usr/local/etc/(postfix/[^/]+\\.cf|dovecot/.+|rspamd/local\\.d/.+|ssl/mail/.+)"));
+                check("  and nothing else is written over: " + written, written.isEmpty());
                 for (String d : new String[]{"shop.example.net", "b.example", "c.example", "d.example", "e.example"}) mailbox(d, "anna");
                 q = InstallQuestion.text();
                 check("  with its mail in folders like the panel's: still somebody's, its domains named", InstallQuestion.othersHere() && q.contains("main.cf\n")
@@ -78,6 +98,7 @@ public class InstallQuestionTest {
                 check("  left by an installation of the panel's that stopped halfway: not said to be somebody's", !InstallQuestion.othersHere() && !InstallQuestion.text().contains("main.cf"));
                 halfway[0] = false;
                 clean(etc);
+                clean(base.resolve("www"));
                 clean(base.resolve("vmail"));
 
                 Files.writeString(InstallQuestion.installed, "");

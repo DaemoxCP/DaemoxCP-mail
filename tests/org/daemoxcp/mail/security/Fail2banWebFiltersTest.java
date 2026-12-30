@@ -288,8 +288,9 @@ public class Fail2banWebFiltersTest {
         for (Path p : made) Files.delete(p);
         check("  the second time nothing", !Fail2banJailSetup.refreshPostfixLevel(List.of(jail), new Fail2banManager()));
         String fresh = "[postfix-auth]\nenabled = true\nfilter = postfix-sasl\n";
-        check("the installation again: mode=more comes back as mode=extra, the attempts as chosen", Fail2banJailSetup.keepChosen(jails, fresh, n -> n.equals("postfix"))
-                .equals("[postfix-auth]\nenabled = true\nmaxretry = 5\nfilter = postfix[mode=extra]\n"));
+        check("the installation again: mode=more comes back as mode=extra, the attempts as chosen; the sections of somebody's go on", Fail2banJailSetup
+                .keepChosen(jails, fresh, n -> n.equals("postfix")).equals("[postfix-auth]\nenabled = true\nmaxretry = 5\nfilter = postfix[mode=extra]\n"
+                        + "\n[DEFAULT]\nfilter = postfix[mode=more]\n\n[another]\nfilter = postfix[mode=more]\n"));
     }
 
     static List<Path> list(Path folder) throws Exception {

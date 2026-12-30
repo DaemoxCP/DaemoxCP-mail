@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.webserver.RootChannel;
 
@@ -87,6 +88,14 @@ public final class PanelSeparation {
      * and reads no copy. The earlier symmetric key stays root-only.
      */
     static final Set<String> SECRETS_FOR_WEB = Set.of("panel-secrets.properties");
+    /** With them the word that says whether copies of the passwords are kept, where somebody has chosen: the web part makes them. */
+    static Set<String> secretsForWeb() {
+        Set<String> names = new java.util.TreeSet<>(SECRETS_FOR_WEB);
+        Path choice = org.daemoxcp.mail.security.PasswordCopies.file();
+        if (Files.exists(choice, LinkOption.NOFOLLOW_LINKS)) names.add(choice.getFileName().toString());
+        return names;
+    }
+
     static final Set<String> SQLITE_FOR_WEB = Set.of("daemoxcp-mail.db");
 
     private static volatile boolean active;
@@ -293,7 +302,7 @@ public final class PanelSeparation {
         set(web, USER, GROUP, "rwxr-x---");
 
         Path secrets = Path.of(org.daemoxcp.mail.security.PanelSecrets.location()).getParent();
-        String s = openToWeb(secrets, SECRETS_FOR_WEB);
+        String s = openToWeb(secrets, secretsForWeb());
         if (s != null) return s;
         String d = openToWeb(Path.of("database").toAbsolutePath(), SQLITE_FOR_WEB);
         if (d != null) return d;
@@ -573,7 +582,7 @@ public final class PanelSeparation {
 
     static int readPid(Path f) {
         try {
-            return Integer.parseInt(Files.readString(f).trim());
+            return Integer.parseInt(FileText.read(f).trim());
         } catch (Exception e) {
             return -1;
         }

@@ -124,10 +124,14 @@
         // mail to an address that is already read, or keep the reports in a mailbox of their own.
         function adReports(reportList) {
             if (!reportList) return '';
+            if (reportList.off) {
+                return '<div class="alert alert-warning py-2 small mb-0 mt-2">'
+                     + '<i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i>' + escHtml(reportList.off) + '</div>';
+            }
             if (reportList.exists) {
                 return '<div class="alert alert-success py-2 small mb-0 mt-2">'
                      + '<i class="fas fa-inbox me-1" aria-hidden="true"></i>'
-                     + escHtml(reportList.destination ? t('ad.reportsToFwd', { address: reportList.address, kind: reportList.type, to: reportList.destination }) : t('ad.reportsTo', { address: reportList.address, kind: reportList.type })) + '</div>';
+                     + escHtml(reportList.destination ? t('ad.reportsToFwd', { address: reportList.address, kind: reportList.kind, to: reportList.destination }) : t('ad.reportsTo', { address: reportList.address, kind: reportList.kind })) + '</div>';
             }
             return '<div class="card mt-2"><div class="card-body py-3">'
                  + '<div class="small mb-3"><i class="fas fa-inbox me-1" aria-hidden="true"></i>'
@@ -153,7 +157,7 @@
                  // --- B: real mailbox ---
                  + '<div class="col-lg-6"><div class="border rounded p-3 h-100">'
                  + '<div class="fw-bold mb-1"><i class="fas fa-inbox me-1" aria-hidden="true"></i>' + escHtml(t('ad.boxTitle', { address: reportList.address })) + '</div>'
-                 + '<div class="small text-muted mb-3">' + escHtml(t('ad.boxHint')) + '</div>'
+                 + '<div class="small text-muted mb-3">' + escHtml(pwKept() ? t('ad.boxHint') : t('ad.boxHintOnce')) + '</div>'
                  + '<button class="btn btn-sm btn-outline-secondary" data-on-click="autoDnsCreateMailbox()">'
                  + '<i class="fas fa-inbox me-1" aria-hidden="true"></i>' + escHtml(t('ad.createBox')) + '</button>'
                  + '</div></div>'
@@ -224,7 +228,7 @@
                 h += '<div class="alert alert-warning py-2 small mb-0 mt-2">'
                    + '<i class="fas fa-key me-1" aria-hidden="true"></i><strong>' + escHtml(t('ad.passwordOf', { address: r.address })) + '</strong> '
                    + '<code data-style="font-size:1.05em">' + escHtml(r.password) + '</code><br>'
-                   + escHtml(t('ad.passwordKept')) + '</div>';
+                   + escHtml(pwKept() ? t('ad.passwordKept') : t('ad.passwordOnce')) + '</div>';
             el.innerHTML = h;
             // It does not reload by itself: the reload would erase the password from the screen.
             if (r.success) {

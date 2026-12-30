@@ -103,7 +103,7 @@
         function pwgenCopy() {
             const v = document.getElementById('pwgenPreview').value;
             if (!v) return;
-            navigator.clipboard.writeText(v).catch(() => {});
+            panelCopy(v);
         }
 
         function pwgenUse() {

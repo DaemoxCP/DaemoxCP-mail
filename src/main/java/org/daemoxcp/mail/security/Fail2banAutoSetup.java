@@ -1,9 +1,10 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.system.HandEdits;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -36,10 +37,10 @@ public final class Fail2banAutoSetup {
     /** The jail for logins to the panel, with the product name (formerly mail-panel-auth: AuthJailRename). */
     public static final String AUTH_JAIL         = org.daemoxcp.mail.system.Product.SLUG + "-auth";
     public static final String LOG_FILE          = "/var/log/" + AUTH_JAIL + ".log";
-    private static final String FILTER_DIR        = "/usr/local/etc/fail2ban/filter.d";
+    static final String FILTER_DIR        = "/usr/local/etc/fail2ban/filter.d";
     private static final String JAIL_D            = "/usr/local/etc/fail2ban/jail.d";
     public static final String FILTER_FILE       = FILTER_DIR + "/" + AUTH_JAIL + ".conf";
-    private static final String JAIL_LOCAL        = "/usr/local/etc/fail2ban/jail.local";
+    static final String JAIL_LOCAL        = "/usr/local/etc/fail2ban/jail.local";
     private static final String NEWSYSLOG_DIR     = "/usr/local/etc/newsyslog.conf.d";
     public static final String NEWSYSLOG_CONF    = NEWSYSLOG_DIR + "/" + AUTH_JAIL + ".conf";
     /** fail2ban's backend for every jail, in a file of the panel's own: {@link #backendText()}. */
@@ -48,37 +49,46 @@ public final class Fail2banAutoSetup {
     public static final String BACKEND_MARKER    = "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN
             + ": fail2ban's backend for every jail.";
 
-    private static final String JAIL_MARKER = "[" + AUTH_JAIL + "]";
+    static final String JAIL_MARKER = "[" + AUTH_JAIL + "]";
+
+    /** For a test that goes through a whole installation: the server's own fail2ban is left alone. */
+    static boolean notHere = false;
+
+    /** fail2ban itself, not its folder: a package taken away leaves the folder, with the files of others in it. */
+    static boolean installed() { return Files.isDirectory(Paths.get(FILTER_DIR)) && Files.exists(Paths.get(Fail2banClient.PATH)); }
 
     /** Starts the setup. Idempotent: can be called several times without harm. */
     public static void run() {
+        if (notHere) return;
         try {
             // 1. Log file
             ensureLogFile();
             // 2. Filter
-            boolean filterChanged = writeFilterIfMissing();
+            boolean filterChanged = HandEdits.tend(BanPlaces.loginFilter());
             // 3. Jail
-            boolean jailChanged = appendJailIfMissing();
+            boolean jailChanged = HandEdits.tend(BanPlaces.loginJail());
             // 4. Log rotation: the panel's sign-in log, and fail2ban's own (nothing else rotates it on FreeBSD)
-            writeNewsyslogIfMissing();
-            Fail2banLog.ensureQuietly();
+            HandEdits.tend(BanPlaces.loginLog());
+            HandEdits.tend(BanPlaces.banLog());
             // 4b. Every jail on polling, the panel's own too (backendText says why)
-            boolean installed = Files.isDirectory(Paths.get(FILTER_DIR)); // without fail2ban nothing to set
-            boolean backendChanged = installed && writeBackendFile(Paths.get(BACKEND_FILE));
-            boolean authJailChanged = installed && dropOldAutoBackend(Paths.get(JAIL_LOCAL));
+            boolean installed = installed(); // without fail2ban nothing to set
+            boolean backendChanged = installed && HandEdits.tend(BanPlaces.backend());
+            boolean authJailChanged = installed && HandEdits.tend(BanPlaces.loginBackend());
             // 4b'. The Postfix filter of an older set-up: port 465 and every mechanism counted (Fail2banJailSetup)
             boolean postfixChanged = installed && Fail2banJailSetup.refreshPostfixFilter(
                     Paths.get(FILTER_DIR, Fail2banJailSetup.POSTFIX_FILTER_NAME));
             // 4b''. The webmail's jail closes the webmail's port (Fail2banJailSetup)
-            boolean webmailChanged = installed && Fail2banJailSetup.refreshWebmailPorts(Paths.get(MAIL_JAILS), Fail2banJailSetup.webmailPort());
+            boolean webmailChanged = installed && HandEdits.tend(BanPlaces.webmailPorts());
             // 4b'''. The webmail's and Rspamd's filters read the lines those programs write, and a Postfix filter that did
             //        not count the passwords is the one that does (Fail2banWebFilters, Fail2banJailSetup)
-            boolean filtersChanged = installed && Fail2banWebFilters.refresh(Paths.get(FILTER_DIR));
-            boolean levelChanged = installed && Fail2banJailSetup.refreshPostfixLevel();
+            boolean filtersChanged = installed && HandEdits.tend(BanPlaces.webmailFilter());
+            boolean levelChanged = false;
+            if (installed) for (HandEdits.Place p : BanPlaces.postfixLevels()) levelChanged |= HandEdits.tend(p);
             // 4c. A banned address refused by the panel and the webmail too (BannedVisitors), and its open connections
             //     closed, to its jail's ports (Fail2banOpenConnections, whose action runs both programs)
-            BannedVisitors.ensureQuietly();
-            boolean banChanged = Fail2banOpenConnections.ensureQuietly();
+            HandEdits.tend(BanPlaces.visitors());
+            HandEdits.tend(BanPlaces.connections());
+            boolean banChanged = HandEdits.tend(BanPlaces.action());
             // 5. The bans by hand: their file, their table and rule in pf.conf
             ensurePermanentBanSetup();
             // 6. Reload Fail2ban if we changed something. A reload is enough for a new backend: fail2ban stops
@@ -91,7 +101,7 @@ public final class Fail2banAutoSetup {
             // and its bans stay (measured on 25/12/2026).
             if (webmailChanged) restartJail("roundcube-auth");
             // 7. The jails of the mail services, if missing
-            ensureMailJailsIfMissing();
+            HandEdits.tend(BanPlaces.mailJails());
             // 7b. The addresses banned before now, for the panel and the webmail
             BannedVisitors.sync();
             // 7c. The bans by hand, in pf too, and from now on each one ends at its time
@@ -114,7 +124,7 @@ public final class Fail2banAutoSetup {
         for (String f : new String[]{LOG_FILE, FILTER_FILE, NEWSYSLOG_CONF})
             if (!Files.isRegularFile(Paths.get(f))) out.add(f);
         try {
-            if (!Files.readString(Paths.get(JAIL_LOCAL), StandardCharsets.UTF_8).contains(JAIL_MARKER)) out.add(JAIL_LOCAL + " " + JAIL_MARKER);
+            if (!FileText.read(Paths.get(JAIL_LOCAL)).contains(JAIL_MARKER)) out.add(JAIL_LOCAL + " " + JAIL_MARKER);
         } catch (IOException e) {
             out.add(JAIL_LOCAL);
         }
@@ -142,8 +152,8 @@ public final class Fail2banAutoSetup {
     /** The lines of the bans in the panel's own pf.conf; in somebody else's they are only said. */
     static void banLinesInPfConf() throws IOException {
         Path pfConf = PfConfFile.path();
-        if (Files.exists(pfConf)) {
-            String content = Files.readString(pfConf, java.nio.charset.StandardCharsets.UTF_8);
+        if (Files.exists(pfConf) && PfPolicy.theirFile() == null) {
+            String content = FileText.read(pfConf);
             java.util.List<String> missing = missingBanLines(content);
             if (!missing.isEmpty() && !PfPolicy.panels(content)) {
                 // Somebody's own rules, which the panel promises to leave as they are: only the Fail2ban page adds
@@ -196,21 +206,19 @@ public final class Fail2banAutoSetup {
      * <p>Only if missing. The real work is done by {@code Fail2banManager.installMailJails()} --
      * which writes the file, creates its own filters, turns on Roundcube's login log
      * (otherwise fail2ban rejects the roundcube-auth jail) and reloads -- but that method
-     * overwrites {@code mail.local} without looking, and at boot that would mean erasing at
-     * every restart the parameters an administrator has changed. If the file is already there
-     * it is not touched, as for the panel's filter.
+     * overwrites {@code mail.local}, and at boot that would mean erasing at every restart the
+     * parameters an administrator has changed. {@link HandEdits} asks for it only when they are missing
+     * and nobody took them away by hand.
      */
-    private static void ensureMailJailsIfMissing() {
+    static void writeMailJails() {
         try {
-            if (!Files.isDirectory(Paths.get(JAIL_D))
-                    && !Files.isDirectory(Paths.get(FILTER_DIR))) {
-                return;                                   // fail2ban not installed
-            }
-            if (Files.exists(Paths.get(MAIL_JAILS))) return;      // already there, even if tweaked
+            if (!installed()) return;
             if (!mailStackPresent()) {
                 LOGGER.info("[Fail2banAutoSetup] no mail server here yet: mail jails skipped");
                 return;
             }
+            // All there: the file is not written again, and fail2ban not reloaded, at every start.
+            if (BanPlaces.allJails().equals(BanPlaces.jails(HandEdits.text(Path.of(MAIL_JAILS))))) return;
             Fail2banManager.InstallResult r = new Fail2banManager().setup.installMailJails();
             if (r != null && r.success) LOGGER.info("[Fail2banAutoSetup] mail jails written to " + MAIL_JAILS);
             else LOGGER.warning("[Fail2banAutoSetup] mail jails not written: "
@@ -228,7 +236,7 @@ public final class Fail2banAutoSetup {
      * <p>Four pieces must be there <strong>together</strong>, and the order matters because the
      * first one missing makes it pointless to look at the following ones: the pf module in the
      * kernel (without it, {@code pfctl} cannot even talk to the kernel and answers
-     * {@code /dev/pf: No such file or directory}), the file {@code /etc/pf.conf}, the line
+     * {@code /dev/pf: No such file or directory}), the file pf reads ({@code /etc/pf.conf}, or somebody's own), the line
      * {@code anchor "f2b/*"} inside that file, and pf turned on.
      *
      * <p>Measured on a freshly installed FreeBSD 15.1, with the mail panel installed and
@@ -239,14 +247,14 @@ public final class Fail2banAutoSetup {
      * <p>Pure function, because this is the thing to test: the four readings from the system
      * are in the methods below.
      */
-    public static String whyBansWouldNotBite(boolean moduleLoaded, boolean confExists,
+    public static String whyBansWouldNotBite(boolean moduleLoaded, String file, boolean confExists,
                                              boolean anchorPresent, boolean pfEnabled) {
         if (!moduleLoaded)
             return "the pf kernel module is not loaded, so pfctl cannot talk to the kernel at all";
         if (!confExists)
-            return "/etc/pf.conf does not exist, so pf has no ruleset to put the bans in";
+            return file + " does not exist, so pf has no ruleset to put the bans in";
         if (!anchorPresent)
-            return "/etc/pf.conf does not name anchor \"f2b/*\", and an anchor pf never looks at"
+            return file + " does not name anchor \"f2b/*\", and an anchor pf never looks at"
                     + " is where fail2ban writes its block rules";
         if (!pfEnabled)
             return "pf is not running (pfctl says Status: Disabled)";
@@ -296,20 +304,27 @@ public final class Fail2banAutoSetup {
      */
     private static void warnIfBansWouldNotBite() {
         try {
+            if (!installed()) {
+                LOGGER.info("[Fail2banAutoSetup] nothing guards the sign-in: fail2ban is not installed (the Fail2ban page installs it)");
+                return;
+            }
             if (insideFreebsdJail()) return;          // in a jail pf is not a choice made here
             boolean anchor = false;
-            boolean conf = Files.exists(Paths.get("/etc/pf.conf"));
+            Path inUse = Paths.get(org.daemoxcp.mail.system.InTheWay.rulesFile());
+            boolean conf = Files.exists(inUse);
             if (conf) {
                 try {
-                    anchor = hasF2bAnchor(Files.readString(Paths.get("/etc/pf.conf"), StandardCharsets.UTF_8));
+                    anchor = hasF2bAnchor(FileText.read(inUse));
                 } catch (IOException ignored) { }
             }
-            String why = whyBansWouldNotBite(pfModuleLoaded(), conf, anchor, pfEnabled());
+            String why = whyBansWouldNotBite(pfModuleLoaded(), inUse.toString(), conf, anchor, pfEnabled());
             if (why.isEmpty()) return;
             // What does not work and how to fix it, in one warning: the log of the service and, at a start from the
             // menu, the terminal (until 16/12/2026 also two yellow lines on standard output, with escape codes in the log)
-            LOGGER.warning("[Fail2banAutoSetup] Fail2ban can record bans but NOTHING WILL BE BLOCKED: " + why
-                    + ". The Fail2ban page says what is missing and puts it in place.");
+            // A state of the server, also when somebody took pf away by hand: INFO, or no update of the panel would pass.
+            LOGGER.info("[Fail2banAutoSetup] Fail2ban can record bans but NOTHING WILL BE BLOCKED: " + why
+                    + (PfPolicy.theirFile() == null ? ". The Fail2ban page says what is missing and puts it in place."
+                    : ". That file is not the panel's, and stays as it is: the Fail2ban page says which lines the bans need in it."));
         } catch (Throwable t) {
             LOGGER.warning("[Fail2banAutoSetup] pf check failed: " + t.getMessage());
         }
@@ -365,7 +380,7 @@ public final class Fail2banAutoSetup {
         java.util.List<String> rules = pfConf.lines().map(l -> l.strip().replaceAll("\\s+", " ")).filter(l -> !l.startsWith("#")).toList();
         java.util.List<String> out = new java.util.ArrayList<>();
         if (rules.stream().noneMatch(l -> l.startsWith("table <permaban>"))) out.add("table <permaban> persist file \"" + AddressBans.FILE + "\"");
-        if (rules.stream().noneMatch(l -> l.startsWith("block in quick from <permaban>"))) out.add("block in quick from <permaban>");
+        if (rules.stream().noneMatch(l -> l.startsWith("block in quick from <permaban>") || SshAndBans.rule(l))) out.addAll(SshAndBans.rules(PfPolicy.bansLeaveOpen.get()));
         if (!hasF2bAnchor(pfConf)) out.add("anchor \"f2b/*\"");
         return out;
     }
@@ -373,16 +388,19 @@ public final class Fail2banAutoSetup {
     /** Those of the pf.conf that is there now; all of them when there is none, or it cannot be read. */
     public static java.util.List<String> missingBanLines() {
         try {
-            return missingBanLines(Files.readString(PfConfFile.path(), StandardCharsets.UTF_8));
+            String theirs = PfPolicy.theirFile();
+            return missingBanLines(FileText.read(theirs == null ? PfConfFile.path() : Path.of(theirs)));
         } catch (IOException e) {
             return missingBanLines("");
         }
     }
 
-    /** The pf.conf with those lines at its end, where they apply too: they have "quick". */
+    /**
+     * The pf.conf with those lines before its first rule. Until 29/12/2026 they went at its end: a "pass in quick" of
+     * somebody's own above them let a banned address in.
+     */
     public static String withBanLines(String pfConf, java.util.List<String> lines) {
-        return pfConf + (pfConf.endsWith("\n") ? "" : "\n") + "\n# The bans, by hand and of fail2ban (" + org.daemoxcp.mail.system.Product.NAME + ")\n"
-                + String.join("\n", lines) + "\n";
+        return PfOrder.beforeRules(pfConf, "# The bans, by hand and of fail2ban (" + org.daemoxcp.mail.system.Product.NAME + ")\n" + String.join("\n", lines));
     }
 
     /** Creates the log file with perms 640 root:wheel if it does not exist. */
@@ -421,7 +439,7 @@ public final class Fail2banAutoSetup {
      * A filter modified by whoever administers the machine, instead, is not touched, and is
      * recognized by the fact that its first line is no longer the panel's signature.
      */
-    private static boolean writeFilterIfMissing() {
+    static boolean writeFilterIfMissing() {
         try {
             Path filterDir = Paths.get(FILTER_DIR);
             if (!Files.isDirectory(filterDir)) {
@@ -431,7 +449,7 @@ public final class Fail2banAutoSetup {
             Path filterPath = Paths.get(FILTER_FILE);
             String wanted = filterContent();
             if (Files.exists(filterPath)) {
-                String existing = Files.readString(filterPath, StandardCharsets.UTF_8);
+                String existing = FileText.read(filterPath);
                 if (!shouldRewriteFilter(existing)) {
                     if (!existing.equals(wanted))
                         LOGGER.info("[Fail2banAutoSetup] " + FILTER_FILE + " was edited by hand — left alone");
@@ -450,20 +468,22 @@ public final class Fail2banAutoSetup {
     }
 
     /** Adds the [daemoxcp-mail-auth] section to jail.local only if missing. */
-    private static boolean appendJailIfMissing() {
+    static boolean appendJailIfMissing() {
         try {
             Path jailPath = Paths.get(JAIL_LOCAL);
             String existing = Files.exists(jailPath)
-                ? Files.readString(jailPath, StandardCharsets.UTF_8)
+                ? FileText.read(jailPath)
                 : "";
 
             if (existing.contains(JAIL_MARKER)) {
                 return false; // jail already present, respect customizations
             }
 
+            // The panel's jail taken away by hand leaves its comment behind: not written twice
+            existing = existing.replace("\n" + JAIL_SAYS, "");
             // Ensure a trailing newline before appending
             String prefix = existing.isEmpty() ? "" : (existing.endsWith("\n") ? "" : "\n");
-            String toAppend = prefix + "\n" + JAIL_BLOCK;
+            String toAppend = prefix + "\n" + jailBlock();
 
             // Create jail.local if it does not exist
             if (!Files.exists(jailPath)) {
@@ -472,11 +492,11 @@ public final class Fail2banAutoSetup {
                     LOGGER.info("[Fail2banAutoSetup] " + parent + " does not exist — Fail2ban not installed? Skipping jail.");
                     return false;
                 }
-                WholeFile.write(jailPath, JAIL_BLOCK);
+                WholeFile.write(jailPath, jailBlock());
+                try { Files.setPosixFilePermissions(jailPath, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             } else {
                 WholeFile.write(jailPath, existing + toAppend);
             }
-            try { Files.setPosixFilePermissions(jailPath, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
             LOGGER.info("[Fail2banAutoSetup] Added jail [daemoxcp-mail-auth] to " + JAIL_LOCAL);
             return true;
         } catch (IOException e) {
@@ -494,7 +514,7 @@ public final class Fail2banAutoSetup {
         try {
             String wanted = backendText();
             if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
-                String existing = Files.readString(file, StandardCharsets.UTF_8);
+                String existing = FileText.read(file);
                 if (existing.equals(wanted)) return false;
                 if (!existing.startsWith(BACKEND_MARKER)) {
                     LOGGER.info("[Fail2banAutoSetup] " + file + " is not the panel's any more — left alone");
@@ -507,7 +527,7 @@ public final class Fail2banAutoSetup {
                 // .local or .conf, so fail2ban would not read it if it stayed.
                 Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
                 Files.deleteIfExists(tmp);
-                Files.writeString(tmp, wanted, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+                Files.write(tmp, FileText.bytes(wanted), StandardOpenOption.CREATE_NEW);
                 try { Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--")); } catch (Exception ignored) {}
                 Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
             }
@@ -533,8 +553,8 @@ public final class Fail2banAutoSetup {
      * away, and the jail takes this value too.
      */
     static String backendText() {
-        return BACKEND_MARKER + " Rewritten at every start while this line is\n"
-            + "# the first: to keep a backend of your own, remove it.\n"
+        return BACKEND_MARKER + " What you change here stays, and\n"
+            + "# the panel's page shows it.\n"
             + "#\n"
             + "# polling, not \"auto\": on FreeBSD 15, which has inotify, \"auto\" means pyinotify, and pyinotify stops\n"
             + "# reading a log after a large write (measured: a burst of 3,000 lines read up to line 251, and nothing\n"
@@ -553,7 +573,7 @@ public final class Fail2banAutoSetup {
     static boolean dropOldAutoBackend(Path jailPath) {
         try {
             if (!Files.exists(jailPath, LinkOption.NOFOLLOW_LINKS)) return false;
-            String before = Files.readString(jailPath, StandardCharsets.UTF_8);
+            String before = FileText.read(jailPath);
             String after = withoutOldAutoBackend(before);
             if (after.equals(before)) return false;
             org.daemoxcp.mail.system.PanelMarker.replaceKeeping(jailPath, after);
@@ -596,7 +616,7 @@ public final class Fail2banAutoSetup {
      * Skipping meant precisely the normal case: no rotation, and an authentication
      * log that grows without end.
      */
-    private static void writeNewsyslogIfMissing() {
+    static void writeNewsyslogIfMissing() {
         try {
             Path dir = Paths.get(NEWSYSLOG_DIR);
             if (!Files.isDirectory(dir)) Files.createDirectories(dir);
@@ -607,7 +627,7 @@ public final class Fail2banAutoSetup {
                 // of the log has changed: with the panel separated the web part writes it (daemoxcp_mail),
                 // and the file that newsyslog recreates at every rotation must stay its own, otherwise the
                 // web part can no longer write and fail2ban no longer sees the attempts.
-                String now = Files.readString(conf, StandardCharsets.UTF_8);
+                String now = FileText.read(conf);
                 if (now.equals(content) || !ownNewsyslog(now)) return;
                 WholeFile.write(conf, content);
                 LOGGER.info("[Fail2banAutoSetup] DONE: " + NEWSYSLOG_CONF + " recreates the log as " + logOwner());
@@ -733,9 +753,13 @@ public final class Fail2banAutoSetup {
         + "datepattern = ^%%Y-%%m-%%dT%%H:%%M:%%S%%z\n";
     }
 
-    private static final String JAIL_BLOCK = ""
-        + "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the values can be changed freely, the panel does not\n"
-        + "# rewrite this section once it is there.\n"
+    /** The comment above the panel's jail. */
+    static final String JAIL_SAYS = "# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the values can be changed freely. The panel\n"
+            + "# changes only what is chosen on its Fail2ban page.\n";
+
+    /** The panel's jail, as it is born: every TCP port but SSH's closed to a banned address (SshAndBans). */
+    static String jailBlock() {
+        return JAIL_SAYS
         + "[" + AUTH_JAIL + "]\n"
         + "enabled  = true\n"
         + "filter   = " + AUTH_JAIL + "\n"
@@ -743,5 +767,6 @@ public final class Fail2banAutoSetup {
         + "maxretry = 5\n"
         + "findtime = 600\n"
         + "bantime  = 3600\n"
-        + "action   = pf[name=" + AUTH_JAIL + ", port=\"0:65535\"]\n";
+        + "action   = " + SshAndBans.action(AUTH_JAIL, BanPorts.leftOpenAtFirst(SshAndBans.sshPorts.get())) + "\n";
+    }
 }

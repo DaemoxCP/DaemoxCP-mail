@@ -2,12 +2,15 @@ package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.database.MailDatabase;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.*;
 import java.nio.file.*;
 import java.security.*;
 import java.security.spec.*;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 
 /**
  * DKIM Key Manager for DaemoxCP Mail
@@ -233,6 +236,7 @@ public class DkimManager {
         // The file first: a key in the database without its file made the domain look signed while rspamd, at its next
         // configuration, could not load the key (try_fallback = false: the domain's mail went out unsigned). If the
         // database then refuses, the file goes: no key of this domain uses that name yet.
+        readyFor(domain, k.selector());
         writePrivateKeyFile(domain, k.selector(), k.privateKeyPem());
         try {
             database.dkimStore.setDkim(domainId, k.selector(), k.privateKeyPem(), k.publicKeyDns());
@@ -319,18 +323,21 @@ public class DkimManager {
      * True if rspamd took it. Until 15/12/2026 the file was written in place and given 0644 afterwards, and the reload
      * had no time limit and an outcome nobody looked at: a key was "activated" while rspamd went on signing with the
      * old one.
+     *
+     * A file somebody changed by hand is not written whole: only the keys are brought up to date in it (DkimFile).
      */
     public boolean updateRspamdConfig() throws Exception {
-        String config = rspamdConfigText();
+        String config = org.daemoxcp.mail.system.HandEdits.theirs(place(this)) ? inTheirs(keys()) : rspamdConfigText();
 
         // Written beside it and renamed over it: rspamd never reads half a file, nor one with the root part's 0600
         // (0644: rspamd reads it with its own user). A temporary left by a stop halfway (or a link in its place) goes.
         Files.createDirectories(rspamdConfig.getParent());
-        Path tmp = rspamdConfig.resolveSibling("." + rspamdConfig.getFileName() + ".tmp");
+        Path at = org.daemoxcp.mail.util.LinkTarget.of(rspamdConfig), tmp = at.resolveSibling("." + at.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, config, java.nio.charset.StandardCharsets.UTF_8);
+        Files.write(tmp, FileText.bytes(config));
         Files.setPosixFilePermissions(tmp, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r--r--"));
-        Files.move(tmp, rspamdConfig, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Files.move(tmp, at, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        org.daemoxcp.mail.system.HandEdits.settle(List.of(place(this)));
 
         org.daemoxcp.mail.util.Shell.Result r = rspamdReload.get();
         if (r == null || !r.success()) {
@@ -341,12 +348,49 @@ public class DkimManager {
         return true;
     }
 
+    /** Before anything is changed for a key: a file changed by hand in a way the key cannot go in it is said now, not halfway. */
+    void readyFor(String domain, String selector) throws Exception {
+        if (!org.daemoxcp.mail.system.HandEdits.theirs(place(this))) return;
+        Map<String, DkimFile.Key> keys = keys();
+        keys.put(domain, new DkimFile.Key(keyFile(domain, selector).toString(), selector));
+        inTheirs(keys);
+    }
+
+    private String inTheirs(Map<String, DkimFile.Key> keys) throws Exception {
+        String now = org.daemoxcp.mail.system.HandEdits.text(rspamdConfig);
+        // Taken away by hand: nothing of anybody's is in the way of a key asked for now
+        if (now == null) return rspamdConfigText();
+        String next = DkimFile.merged(now, keys, keysDir.toString());
+        if (next == null) throw new IOException(I18n.tr("server.dkimm.byHand", Map.of("file", rspamdConfig.toString())));
+        return next;
+    }
+
+    /** The file as the panel writes it: written again at a start only while it is the panel's (HandEdits). */
+    static org.daemoxcp.mail.system.HandEdits.Place place() {
+        return place(new DkimManager(org.daemoxcp.mail.Main.mailDatabase));
+    }
+
+    private static org.daemoxcp.mail.system.HandEdits.Place place(DkimManager m) {
+        return org.daemoxcp.mail.system.HandEdits.Place.whole("dkim", m.rspamdConfig, () -> m.database == null || !m.wantsFile() ? null : m.rspamdConfigText(), () -> {
+            org.daemoxcp.mail.system.DkimFallback.ensureAtBoot();
+            try {
+                String now = org.daemoxcp.mail.system.HandEdits.text(m.rspamdConfig);
+                if (m.database != null && (now == null ? !m.keys().isEmpty() : now.startsWith(CONFIG_HEADER) && !now.equals(m.rspamdConfigText()))) m.updateRspamdConfig();
+            } catch (Exception e) {
+                LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[DKIM] " + m.rspamdConfig + " not written: " + e.getMessage());
+            }
+        }).since("1.0.9");
+    }
+
+    private boolean wantsFile() throws java.sql.SQLException {
+        return Files.exists(rspamdConfig) || org.daemoxcp.mail.system.DkimFallback.signs() || !keys().isEmpty();
+    }
+
     /** Where the signing configuration goes: the tests put their own folder in place. */
     Path rspamdConfig = Paths.get(RSPAMD_DKIM_CONFIG);
 
     /** How rspamd is reloaded, with a time limit: the tests put a fake in place. */
-    java.util.function.Supplier<org.daemoxcp.mail.util.Shell.Result> rspamdReload =
-        () -> org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(120), "service", "rspamd", "reload");
+    java.util.function.Supplier<org.daemoxcp.mail.util.Shell.Result> rspamdReload = org.daemoxcp.mail.system.RspamdReload::run;
 
     /** The line that makes Rspamd sign only the domains with their own key (system.DkimFallback). */
     public static final String NO_FALLBACK = "try_fallback = false;";
@@ -364,29 +408,29 @@ public class DkimManager {
         StringBuilder config = new StringBuilder();
         config.append("# DKIM Signing Configuration\n");
         config.append("# Auto-generated by DaemoxCP Mail\n");
-        config.append("# DO NOT EDIT MANUALLY\n\n");
+        config.append("# What you change by hand stays: a new key only changes its own domain's path and selector.\n\n");
         config.append("allow_username_mismatch = true;\n");
         config.append(NO_FALLBACK).append("\n\n");
         config.append("domain {\n");
 
-        // Get all domains with DKIM configured
-        for (MailDatabase.Domain domain : database.domainStore.getDomains()) {
-            if (domain.hasDkim && domain.dkimPrivateKey != null) {
-                // Domain and selector from MySQL inside the rspamd configuration: only with their proper shape.
-                if (!SafeNames.domain(domain.domain) || !SafeNames.selector(domain.dkimSelector)) {
-                    LOGGER.warning("[DKIM] domain id " + domain.id + " has an invalid name or selector: left out of the signing configuration");
-                    continue;
-                }
-                String keyPath = keyFile(domain.domain, domain.dkimSelector).toString();
-                config.append("    ").append(domain.domain).append(" {\n");
-                config.append("        path = \"").append(keyPath).append("\";\n");
-                config.append("        selector = \"").append(domain.dkimSelector).append("\";\n");
-                config.append("    }\n");
-            }
-        }
-
+        for (Map.Entry<String, DkimFile.Key> k : keys().entrySet()) config.append(DkimFile.block(k.getKey(), k.getValue()));
         config.append("}\n");
         return config.toString();
+    }
+
+    /** What each domain with DKIM is signed with: its active key. */
+    private Map<String, DkimFile.Key> keys() throws java.sql.SQLException {
+        Map<String, DkimFile.Key> out = new java.util.LinkedHashMap<>();
+        for (MailDatabase.Domain domain : database.domainStore.getDomains()) {
+            if (!domain.hasDkim || domain.dkimPrivateKey == null) continue;
+            // Domain and selector from MySQL inside the rspamd configuration: only with their proper shape.
+            if (!SafeNames.domain(domain.domain) || !SafeNames.selector(domain.dkimSelector)) {
+                LOGGER.warning("[DKIM] domain id " + domain.id + " has an invalid name or selector: left out of the signing configuration");
+                continue;
+            }
+            out.put(domain.domain, new DkimFile.Key(keyFile(domain.domain, domain.dkimSelector).toString(), domain.dkimSelector));
+        }
+        return out;
     }
 
     public static class ActiveKeyVerifyResult {

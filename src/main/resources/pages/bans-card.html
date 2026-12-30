@@ -50,3 +50,14 @@
                 </div>
             </div>
 
+            <!-- What a ban closes: SSH too, or not -->
+            <div class="card mb-4" id="bansClose">
+                <div class="card-header"><h2 class="card-heading"><i class="fas fa-door-closed me-2" aria-hidden="true"></i>{{t:securityPage.closes.title}}</h2></div>
+                <div class="card-body">
+                    <p class="small text-muted">{{t:securityPage.closes.intro}}</p>
+                    <h3 class="h6"><i class="fas fa-terminal me-2" aria-hidden="true"></i>{{t:securityPage.ssh.title}}</h3>
+                    <p class="mb-2" id="banSsh">{{t:common.loading}}</p>
+                    <button type="button" class="btn btn-outline-primary" id="banSshGo" data-on-click="banSshChange()" hidden><i class="fas fa-lock-open me-2" aria-hidden="true"></i>{{t:securityPage.ssh.leave}}</button>
+                </div>
+            </div>
+

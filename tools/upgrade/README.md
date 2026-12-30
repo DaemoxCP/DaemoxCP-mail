@@ -2,7 +2,7 @@
 
 **English** · [Italiano](README.it.md)
 
-Written: 5 November 2026 · Last changed: 24 December 2026
+Written: 5 November 2026 · Last changed: 29 December 2026
 
 How to replace the panel running on a server with a newer release, and how to go back. One program does it all,
 `daemoxcp-mail-update`: the *Install* button of the *Updates* page runs it, and so can you, from the server's
@@ -151,6 +151,9 @@ where it is. Ctrl-C stops it, the same way as a failed check. What it does, in o
 | 6 | compares the state with the snapshot | a line changed, or a package that was locked is not any more (newly locked packages are only listed) |
 | 7 | restarts the panel | the log of the second start has a migration or a warning: a second start must have nothing left to do |
 | 8 | compares the state with the snapshot again | as in step 6 |
+
+A warning that the panel of before wrote too at its last start, in the same words, is a state of your server and stops
+nothing: the program did not make it, and going back would not take it away.
 
 With a jar built by you, step 1 is the SHA-256 you gave.
 

@@ -80,11 +80,10 @@ public class ZoneListTest {
         String sees(String words) throws InterruptedException {
             for (int i = 0; i < 200 && broken == null; i++) {
                 String s = screen();
-                if (words(s).contains(words(words))) {
-                    // Drawn whole, and still there: the window of an instant is not the one waited for.
+                if (words(s).contains(words(words)) && framed(s)) {
+                    // Drawn whole, and the same a moment later: the window of an instant is not the one waited for.
                     Thread.sleep(60);
-                    s = screen();
-                    if (words(s).contains(words(words))) return s;
+                    if (screen().equals(s)) return s;
                 }
                 Thread.sleep(30);
             }

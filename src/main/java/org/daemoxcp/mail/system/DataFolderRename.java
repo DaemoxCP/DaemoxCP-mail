@@ -1,10 +1,10 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.Fail2banClient;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -189,7 +189,7 @@ public final class DataFolderRename {
             try {
                 if (!Files.isRegularFile(c) || Files.size(c) > 4L * 1024 * 1024) continue;
                 Path real = c.toRealPath();
-                String before = Files.readString(real, StandardCharsets.UTF_8);
+                String before = FileText.read(real);
                 String after = rewritten(before, present);
                 if (after.equals(before)) continue;
                 if (changes.stream().anyMatch(x -> x.path().equals(real))) continue;

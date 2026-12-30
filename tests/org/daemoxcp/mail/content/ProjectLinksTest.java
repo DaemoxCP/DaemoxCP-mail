@@ -107,6 +107,9 @@ public class ProjectLinksTest {
         boolean holder = true;
         for (JSONObject t : List.of(en, it)) holder &= t.optString("footer.text").startsWith("Pietro Giuseppe D'Amico");
         check("after the copyright sign, its holder first, in both languages", holder);
+        boolean same = true;
+        for (JSONObject t : List.of(en, it)) same &= t.optString("footer.textVersion").replace(" {version}", "").equals(t.optString("footer.text"));
+        check("  the same words with the version", same);
         // The FreeBSD Foundation: its mark as an adjective before the generic noun, with the ® at its first use.
         // Italian puts the generic noun first, so there the mark ends the text; only the English words are written here
         // (no Italian in the tests: it.json is read by key).
@@ -144,6 +147,19 @@ public class ProjectLinksTest {
                 full >= 15 && without.isEmpty());
         String section = Files.readString(pages.resolve("footer-section.html"));
         check("the shared footer has the shared links", section.contains("{{part:footer-links}}"));
+        check("  and the line with the version's place", section.contains("{{FOOTER_TEXT}}") && !section.contains("{{t:footer.text}}"));
+        // 30/12/2026: the version that runs, said at the bottom of every page after the sign-in; on the sign-in page, which
+        // anybody can open, never.
+        String version = org.daemoxcp.mail.system.PanelInfo.build().version();
+        Layout.Viewer someone = new Layout.Viewer("owner", "superadmin", java.util.Set.of());
+        boolean said = !version.isEmpty(), kept = true;
+        for (String lang : List.of("en", "it")) {
+            String signedIn = Layout.expand("{{FOOTER_TEXT}}", lang, someone), before = Layout.expand("{{FOOTER_TEXT}}", lang, Layout.Viewer.NOBODY);
+            said &= signedIn.contains("DaemoxCP Mail " + version + ",");
+            kept &= !before.contains(version) && before.contains("DaemoxCP Mail,") && !before.contains("{{");
+        }
+        check("after the sign-in the footer says the version that runs (" + version + ")", said);
+        check("  before it, no version", kept);
         String index = Files.readString(pages.resolve("index.html"));
         int foot = index.indexOf("<footer"), end = index.indexOf("</footer>");
         check("the sign-in page has them in its footer, the same part (until 18/12/2026 its footer was the copyright only)",

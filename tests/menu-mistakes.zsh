@@ -74,7 +74,7 @@ name_certificate_key() {
   wipe; typed "nowhere.rehearsal.test"; keys Enter Enter; sees "nowhere.rehearsal.test is not in the DNS" "a name not in the DNS: said" 60
   flat | grep -qF "add a record for nowhere.rehearsal.test" && ok "  with the record to add" || no "  without the record to add"
   flat | grep -qF "${OWN}" && ok "  and this server's address" || no "  without this server's address"
-  keys Tab Enter; sees "1 of ${n}" "  Back: the question again"
+  keys Tab Enter; sees "it needs a record that leads" "  Back: the question again"
   v "echo '${OWN} ${name}' >> /etc/hosts"
   if [[ "${files}" == webmail ]]; then
     # The webmail straight to the server is as good: the mail's name shows its address to everyone anyway
@@ -82,7 +82,7 @@ name_certificate_key() {
     flat | grep -qF "Without the proxy: one for ${name} from an authority the browsers know" && ok "  and the certificate that goes with it" || no "  without the certificate that goes with it"
     v "sed -i '' '/ ${name}\$/d' /etc/hosts; echo '${CF} ${name}' >> /etc/hosts"
   else
-    wipe; typed "${name}"; keys Enter Enter; sees "Proxied" "a name straight to the server: said, with what to click" 60
+    wipe; typed "${name}"; keys Enter Enter; sees "It works, and it may stay so" "a name straight to the server: said, with what to click" 60
     v "sed -i '' '/ ${name}\$/d' /etc/hosts; echo '${CF} ${name}' >> /etc/hosts"
     # Java keeps an address for 30 seconds; a real zone is asked directly (ZoneDns)
     sleep 31

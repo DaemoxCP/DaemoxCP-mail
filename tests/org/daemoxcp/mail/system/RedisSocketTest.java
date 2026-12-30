@@ -126,6 +126,19 @@ public class RedisSocketTest {
         r = run(m);
         check("  a second run: NOTHING, nothing restarted", r.outcome() == RedisSocket.Outcome.NOTHING && m.redisRestarts + m.rspamdRestarts == restarts);
 
+        String panels = PACKAGE + "\n" + RedisSocket.FINAL, theirs = panels + "maxmemory 64mb\nport 6379\n";
+        check("what the page shows: the panel's lines, or the ones written by hand in their place", RedisSocket.lines(panels).equals(RedisSocket.FINAL)
+                && RedisSocket.lines(theirs).endsWith("port 0\nport 6379\n") && RedisSocket.lines(PACKAGE).equals("port 6379\n"));
+        Machine asked = new Machine(RedisSocket.started(theirs), RedisSocket.NEW_RSPAMD);
+        r = run(asked);
+        check("asked for the panel's in place of those: DONE, nothing else of the file is another (" + r.detail() + ")", r.outcome() == RedisSocket.Outcome.DONE
+                && asked.files.get(CONF).equals(PACKAGE + "\nmaxmemory 64mb\n\n" + RedisSocket.FINAL) && !asked.tcp && asked.socket && asked.rspamdReachesRedis());
+        String own = PACKAGE.replace("port 6379", "port 7000") + "unixsocket /tmp/mine.sock\n";
+        asked = new Machine(RedisSocket.started(own), RedisSocket.NEW_RSPAMD);
+        r = run(asked);
+        check("  a file made by somebody, without the panel's lines: the same (" + r.detail() + ")", r.outcome() == RedisSocket.Outcome.DONE
+                && asked.files.get(CONF).equals(own + "\n" + RedisSocket.FINAL) && RedisSocket.lines(asked.files.get(CONF)).equals(RedisSocket.FINAL));
+
         Machine fresh = new Machine(PACKAGE + "\n" + RedisSocket.FINAL, RedisSocket.NEW_RSPAMD);
         fresh.redisGroup.add("rspamd");
         fresh.restartRedis();

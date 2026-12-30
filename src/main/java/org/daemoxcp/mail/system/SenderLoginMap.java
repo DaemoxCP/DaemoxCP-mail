@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -128,10 +128,10 @@ public final class SenderLoginMap {
                     && Files.isRegularFile(Path.of(dir, MailboxAddressMap.ALIASES), LinkOption.NOFOLLOW_LINKS);
             boolean fileCurrent = true;
             if (aliasesFile) {
-                String expected = MailboxAddressMap.mapText(Files.readString(Path.of(dir, MailboxAddressMap.ALIASES), StandardCharsets.UTF_8), QUERY);
+                String expected = MailboxAddressMap.mapText(FileText.read(Path.of(dir, MailboxAddressMap.ALIASES)), QUERY);
                 Path own = Path.of(dir, FILE);
-                fileCurrent = expected != null && Files.isRegularFile(own, LinkOption.NOFOLLOW_LINKS)
-                        && expected.equals(Files.readString(own, StandardCharsets.UTF_8));
+                fileCurrent = expected != null && Files.isRegularFile(own)
+                        && expected.equals(FileText.read(own));
             }
             Decision d = decide(installed, dir, aliasesFile, fileCurrent,
                     installed ? MailboxAddressMap.postconf("-h", "smtpd_sender_login_maps") : "",
@@ -140,7 +140,7 @@ public final class SenderLoginMap {
                     installed ? masterSetting(SUBMISSION_SERVICES.get(1)) : "");
             switch (d.action()) {
                 case NOTHING -> { return; }
-                case LEFT_ALONE -> { LOGGER.warning("[SenderLoginMap] " + d.reason()); return; }
+                case LEFT_ALONE -> { LOGGER.info("[SenderLoginMap] " + d.reason()); return; }
                 case APPLY -> apply(Path.of(dir), d);
             }
         } catch (Throwable t) {
@@ -151,13 +151,13 @@ public final class SenderLoginMap {
     private static void apply(Path dir, Decision d) throws Exception {
         Path aliases = dir.resolve(MailboxAddressMap.ALIASES), file = dir.resolve(FILE), mainCf = dir.resolve("main.cf"),
                 masterCf = dir.resolve("master.cf");
-        String text = MailboxAddressMap.mapText(Files.readString(aliases, StandardCharsets.UTF_8), QUERY);
+        String text = MailboxAddressMap.mapText(FileText.read(aliases), QUERY);
         if (text == null) {
-            LOGGER.warning("[SenderLoginMap] " + aliases + " does not have exactly one query line: left as it is");
+            LOGGER.info("[SenderLoginMap] " + aliases + " does not have exactly one query line: left as it is");
             return;
         }
-        if (!Files.isRegularFile(mainCf, LinkOption.NOFOLLOW_LINKS) || !Files.isRegularFile(masterCf, LinkOption.NOFOLLOW_LINKS)) {
-            LOGGER.warning("[SenderLoginMap] " + mainCf + " or " + masterCf + " not found: left as they are");
+        if (!Files.isRegularFile(mainCf) || !Files.isRegularFile(masterCf)) {
+            LOGGER.info("[SenderLoginMap] " + mainCf + " or " + masterCf + " not found: left as they are");
             return;
         }
         if (!Shell.run(Duration.ofSeconds(15), "service", "postfix", "status").success()) {

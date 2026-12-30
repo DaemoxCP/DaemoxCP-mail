@@ -99,7 +99,7 @@ public class ReinstallJobTest {
             System.out.println("\n== J1. The menu killed with kill -9 halfway ==");
             Process menu = startMenu("j1");
             long job = waitJobStep(3);
-            check("the detached reinstallation started and is at step 3", job > 0);
+            check("the detached reinstallation started and is at step 3" + (job > 0 ? "" : ": " + Files.readString(base.resolve("menu-j1.out")).strip()), job > 0);
             check("in another session than the menu (" + sess(job) + " and " + sess(menu.pid()) + ")",
                     sess(job).matches("[0-9]+") && sess(menu.pid()).matches("[0-9]+") && !sess(job).equals(sess(menu.pid())));
             menu.destroyForcibly();
@@ -111,6 +111,7 @@ public class ReinstallJobTest {
             remember();
             sh("cd " + panel + " && /usr/sbin/daemon -o " + base.resolve("menu-j2.out") + " -p " + menuPid + " " + String.join(" ", menuCommand()));
             job = waitJobStep(3);
+            if (!Files.exists(menuPid)) throw new IllegalStateException("the menu under daemon(8) did not start");
             long menuJ2 = Long.parseLong(Files.readString(menuPid).trim());
             String pgid = sh("ps -o pgid= -p " + menuJ2).trim();
             check("the menu has a group of its own (" + pgid + ") and the reinstallation is outside it", job > 0 && !pgid.isEmpty()
@@ -125,8 +126,8 @@ public class ReinstallJobTest {
             menu.destroyForcibly();
             menu.waitFor();
             Process second = startMenu("j3b");
-            String out = new String(second.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             int code = second.waitFor();
+            String out = Files.readString(base.resolve("menu-j3b.out"));
             echo(out);
             check("the second menu follows the one running", out.contains("AT WORK ALREADY " + job));
             check("and it does not start another", jobLogs() == 3);
@@ -149,14 +150,15 @@ public class ReinstallJobTest {
             check("nothing ran, the turn free", !Files.exists(panel.resolve("script-done")) && locked() == lockedBefore && !PackageQueue.statePresent() && takeAndRelease());
 
             System.out.println("\n== J4. The reinstallation itself killed with kill -9 ==");
+            Thread.sleep(1100);     // J5 left a log with this second's name, and two in the same second are refused
             menu = startMenu("j4");
             job = waitJobStep(3);
             check("during J1-J3 and J5 the guardian touched nothing", !Files.exists(notice)
                     && !Files.readString(serviceOut).contains("Interrupted package job detected"));
-            if (job <= 1) throw new IllegalStateException("no reinstallation at step 3: nothing to kill");
+            if (job <= 1) throw new IllegalStateException("no reinstallation at step 3, nothing to kill; the menu said: " + Files.readString(base.resolve("menu-j4.out")));
             sh("kill -9 " + job);
-            out = new String(menu.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             code = menu.waitFor();
+            out = Files.readString(base.resolve("menu-j4.out"));
             echo(out);
             check("the menu says that it was cut, at its part, and what to do", out.contains("FAILED AT packages: " + org.daemoxcp.mail.i18n.I18n.t("en", "console.setup.cut"))
                     && out.contains(org.daemoxcp.mail.i18n.I18n.t("en", "console.setup.cut.fix")));
@@ -285,7 +287,7 @@ public class ReinstallJobTest {
 
     static Process startMenu(String name) throws Exception {
         remember();
-        return new ProcessBuilder(menuCommand()).directory(panel.toFile()).redirectErrorStream(true)
+        return new ProcessBuilder(menuCommand()).directory(panel.toFile()).redirectErrorStream(true).redirectOutput(base.resolve("menu-" + name + ".out").toFile())
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null"))).start();
     }
 
@@ -307,6 +309,7 @@ public class ReinstallJobTest {
     }
 
     static void child(String[] a) throws Exception {
+        org.daemoxcp.mail.i18n.I18n.setProcessLanguage("en");     // nobody chooses one here, as the real menu does
         switch (a[1]) {
             case "setup" -> {
                 Main.dbManager = new dataBaseManager();

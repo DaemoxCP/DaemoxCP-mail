@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
 import java.math.BigInteger;
@@ -198,14 +199,14 @@ public final class RootSshKeys {
     public static synchronized List<Key> list() throws IOException {
         refuseLinks();
         if (!Files.isRegularFile(FILE, LinkOption.NOFOLLOW_LINKS)) return List.of();
-        return keys(Files.readString(FILE, StandardCharsets.UTF_8));
+        return keys(FileText.read(FILE));
     }
 
     public static synchronized Outcome add(String input) throws IOException {
         Outcome v = validate(input);
         if (!v.success()) return v;
         refuseLinks();
-        String current = Files.isRegularFile(FILE, LinkOption.NOFOLLOW_LINKS) ? Files.readString(FILE, StandardCharsets.UTF_8) : "";
+        String current = Files.isRegularFile(FILE, LinkOption.NOFOLLOW_LINKS) ? FileText.read(FILE) : "";
         String next = withKey(current, v.key(), v.line());
         if (next == null) return Outcome.fail("server.ssh.duplicate");
         write(current, next);
@@ -216,7 +217,7 @@ public final class RootSshKeys {
         if (fingerprint == null || !FINGERPRINT.matcher(fingerprint).matches()) return Outcome.fail("server.ssh.notFound");
         refuseLinks();
         if (!Files.isRegularFile(FILE, LinkOption.NOFOLLOW_LINKS)) return Outcome.fail("server.ssh.notFound");
-        String current = Files.readString(FILE, StandardCharsets.UTF_8);
+        String current = FileText.read(FILE);
         Key target = keys(current).stream().filter(k -> k.fingerprint().equals(fingerprint)).findFirst().orElse(null);
         String next = withoutKey(current, fingerprint);
         if (target == null || next == null) return Outcome.fail("server.ssh.notFound");
@@ -240,7 +241,7 @@ public final class RootSshKeys {
     private static void replace(Path file, String suffix, String text) throws IOException {
         Path tmp = TemporaryFiles.file(DIR, ".authorized_keys.", suffix);
         try {
-            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(text));
             Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-------"));
             Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } finally {

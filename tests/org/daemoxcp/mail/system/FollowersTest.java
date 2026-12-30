@@ -38,6 +38,8 @@ public class FollowersTest {
         return b.toString();
     }
 
+    static List<String> started(List<String> calls) { return List.copyOf(calls).stream().filter(c -> c.matches(".* onere(start|load)")).toList(); }
+
     public static void main(String[] args) throws Exception {
         System.out.println("== The lists the spam filter asks ==");
         String dump = """
@@ -125,12 +127,59 @@ public class FollowersTest {
         Followers.refresh();
         check("a file written by somebody else: left alone", Files.readString(conf).equals("server:\n\tnum-threads: 9\n"));
 
+        Files.writeString(conf, now.replace("\tstub-host: a.surbl.org.\n", "\tstub-host: mine.example.net.\n"));
+        String mine = Files.readString(conf);
+        calls.clear();
+        Followers.refresh();
+        check("a server of the lists changed by hand: left as it is", Files.readString(conf).equals(mine) && calls.stream().noneMatch(c -> c.endsWith("restart")));
+        Files.writeString(conf, now + "server:\n\tnum-threads: 4\n");
+        String more = Files.readString(conf);
+        Followers.refresh();
+        check("lines of somebody's after them stay", Files.readString(conf).equals(more));
+
         System.out.println("\n== The time zone ==");
         calls.clear();
-        Followers.zone();
+        List<String> not = TimeSetup.readersAgain();
+        check("all of them did", not.isEmpty() && !TimeSetup.owes());
         check("what reads the clock for its work starts again, only if it is on, fail2ban last " + calls.stream().filter(c -> c.matches(".* onere(start|load)")).toList(),
                 calls.stream().filter(c -> c.matches(".* onere(start|load)")).map(c -> c.replace("/usr/sbin/service ", "")).toList()
                         .equals(List.of("syslogd onerestart", "cron onerestart", "postfix onereload", "rspamd onerestart", "nginx onerestart", "fail2ban onerestart")));
+
+        System.out.println("\n== A change of time zone cut halfway ==");
+        calls.clear();
+        DnsSetup.Runner whole = DnsSetup.runner;
+        DnsSetup.runner = (l, c) -> {
+            if (String.join(" ", c).endsWith("rspamd onerestart")) throw new Error("the window was closed");
+            return whole.run(l, c);
+        };
+        try { TimeSetup.readersAgain(); check("the cut came", false); } catch (Error e) { check("the cut came: what is left is written down", TimeSetup.owes()); }
+        DnsSetup.runner = whole;
+        calls.clear();
+        TimeSetup.finishCut();
+        check("it is gone through again from the one that was cut " + calls, !TimeSetup.owes() && calls.stream().filter(c -> c.matches(".* onere(start|load)")).toList().getFirst().endsWith("rspamd onerestart")
+                && calls.stream().noneMatch(c -> c.endsWith("postfix onereload")));
+        calls.clear();
+        TimeSetup.finishCut();
+        check("  once only", calls.isEmpty());
+        TimeSetup.readersAgain();
+        List<String> every = started(calls);
+        calls.clear();
+        try {
+            TimeSetup.readers(false, () -> { throw new Error("the window was closed"); });
+            check("the cut came", false);
+        } catch (Error e) {
+            check("cut right after the zone was changed: nothing started again yet, and it is written down", TimeSetup.owes() && started(calls).isEmpty());
+        }
+        TimeSetup.finishCut();
+        check("  all of them are, then " + started(calls), !TimeSetup.owes() && !every.isEmpty() && started(calls).equals(every));
+        calls.clear();
+        check("a change that is refused: nobody started again, nothing written down", TimeSetup.readers(false, () -> false).isEmpty() && started(calls).isEmpty() && !TimeSetup.owes());
+        Path state = DnsSetup.state;
+        DnsSetup.state = Files.writeString(dir.resolve("full"), "no folder here");
+        boolean[] changed = {false};
+        TimeSetup.readers(false, () -> changed[0] = true);
+        DnsSetup.state = state;
+        check("their names cannot be written: the zone is not changed at all", !changed[0]);
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);

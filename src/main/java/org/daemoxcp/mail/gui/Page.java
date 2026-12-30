@@ -39,8 +39,9 @@ import java.util.regex.Pattern;
  * <p>Or something to write below the text: {@link #field}.
  *
  * <p>With the keyboard only: the arrows move, Enter opens, an entry's number or letter opens it at once, the space bar
- * ticks, Tab goes to the buttons, Esc leaves; in a long list ({@link #letters}) the first letters typed go to the entry. What a state is, is always written: the colour only repeats it. The cursor
- * stands on the entry one is on, for who reads the terminal with a screen reader.
+ * ticks, Tab goes to the buttons, or to the next entry where there are none, Esc leaves; in a long list
+ * ({@link #letters}) the first letters typed go to the entry. What a state is, is always written: the colour only repeats
+ * it. The cursor stands on the entry one is on, for who reads the terminal with a screen reader.
  */
 public final class Page {
 
@@ -250,7 +251,7 @@ public final class Page {
         int written = names + fields.size() - many + many * tall;
         int text = fields.isEmpty() ? room : Math.max(1, Math.min(rows.size(), room - written));
         Lines lines = new Lines(rows, new TerminalSize(width + 1, text), selected,
-                id -> { answer[0] = id; window.close(); }, letters);
+                id -> { answer[0] = id; window.close(); }, letters, buttons.isEmpty() && fields.isEmpty());
         // The margin at the right is the lines' own: the arrow that says there is more stands in it, and covers nothing.
         Panel all = new Panel(new GridLayout(1).setLeftMarginSize(1).setRightMarginSize(0).setVerticalSpacing(0));
         all.addComponent(lines);
@@ -303,11 +304,30 @@ public final class Page {
             look.start();
         }
         try {
-            gui.addWindowAndWait(window);
+            open(gui, window);
         } finally {
             over.set(true);
         }
         return answer[0];
+    }
+
+    /**
+     * A window shown until it is closed. Lanterna's own wait looks for a key a thousand times a second: a menu left open for the night
+     * kept 6 % of a processor busy (measured on 29/12/2026). Fifty times a second nobody notices.
+     */
+    static void open(MultiWindowTextGUI gui, Window window) {
+        gui.addWindow(window);
+        while (window.getTextGUI() != null) {
+            try {
+                if (!gui.getGUIThread().processEventsAndUpdate()) Thread.sleep(20);
+            } catch (java.io.EOFException e) {
+                return;   // the terminal is gone
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            } catch (InterruptedException e) {
+                // as Lanterna's: only the window's closing ends the wait
+            }
+        }
     }
 
     private static void follow(MultiWindowTextGUI gui, Window window, Lines lines, Supplier<Page> again, AtomicBoolean over) {
@@ -341,11 +361,14 @@ public final class Page {
         /** The letters typed so far, and when the last one was; null where letters are the entries' keys. */
         private final StringBuilder typed;
         private long typedAt;
+        /** Nothing else on the page takes the keys: Tab goes round the entries (until 29/12/2026 it did nothing there). */
+        private final boolean alone;
         private List<Row> rows;
         /** The row one is on (an index), or -1; and the first one shown. */
         private int at = -1, top;
 
-        Lines(List<Row> rows, TerminalSize size, int selected, java.util.function.IntConsumer chosen, boolean letters) {
+        Lines(List<Row> rows, TerminalSize size, int selected, java.util.function.IntConsumer chosen, boolean letters, boolean alone) {
+            this.alone = alone;
             this.rows = List.copyOf(rows);
             this.size = size;
             this.chosen = chosen;
@@ -441,6 +464,14 @@ public final class Page {
             if (key.getKeyType() == KeyType.ArrowDown) return move(1) ? Interactable.Result.HANDLED : Interactable.Result.MOVE_FOCUS_DOWN;
             if (scroll(key.getKeyType())) return Interactable.Result.HANDLED;
             switch (key.getKeyType()) {
+                case Tab:
+                    if (!alone || here == null) return super.handleKeyStroke(key);
+                    if (!move(1)) scroll(KeyType.Home);
+                    return Interactable.Result.HANDLED;
+                case ReverseTab:
+                    if (!alone || here == null) return super.handleKeyStroke(key);
+                    if (!move(-1)) scroll(KeyType.End);
+                    return Interactable.Result.HANDLED;
                 case Enter:
                     // On a tick Enter goes on to the button, and does not press it.
                     if (here == null || here.ticked != null) return Interactable.Result.MOVE_FOCUS_NEXT;

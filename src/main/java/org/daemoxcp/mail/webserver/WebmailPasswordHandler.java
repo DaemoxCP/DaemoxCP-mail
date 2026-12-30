@@ -35,7 +35,8 @@ import java.util.logging.Logger;
  *    (MailDatabase.CLEANUP_DAYS, 0 = never), and only for an active mailbox. The change goes into the audit log.
  *  - POST /api/internal/mailbox-vault (user, pass): after a login to the webmail with the mailbox's
  *    password, the daemoxcp_mail_sso plugin sends it here. If the panel has no copy of it (a mailbox
- *    from before the vault) or the copy is old, and the password matches the hash, the copy is written.
+ *    from before the vault) or the copy is old, and the password matches the hash, the copy is written. Never where
+ *    no copies are kept (PasswordCopies): the answer is then that the password is not needed.
  *
  * The caller must come from 127.0.0.1 (or ::1) directly, without the headers of a proxy
  * in front, and send the webmail key (X-DaemoxCP-Key, in the panel's secrets file).
@@ -175,8 +176,10 @@ final class WebmailPasswordHandler {
         try {
             MailDatabase.Mailbox box = Main.mailDatabase.mailboxStore.getMailboxByEmail(user);
             // The webmail asks first, without the password, whether it is needed. Until 28/12/2026 it sent it at every login.
-            if (box == null || pass.isEmpty()) {
-                reply(ex, 200, box == null || Main.mailDatabase.mailboxStore.vaultCopyCurrent(box.id) ? "ok" : "needed");
+            // Where no copies are kept (PasswordCopies) it is never needed.
+            boolean kept = org.daemoxcp.mail.security.PasswordCopies.kept();
+            if (box == null || !kept || pass.isEmpty()) {
+                reply(ex, 200, box == null || !kept || Main.mailDatabase.mailboxStore.vaultCopyCurrent(box.id) ? "ok" : "needed");
                 return;
             }
             // The copy exists and is this password: nothing to do, and no bcrypt on every login

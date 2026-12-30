@@ -1,6 +1,8 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
+import org.daemoxcp.mail.util.OthersFile;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -8,7 +10,6 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
@@ -17,9 +18,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BiConsumer;
-import java.util.function.Supplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The server's DNS seen and changed (29/12/2026), from the terminal menu and from the browser. The same class in DaemoxCP Mail
@@ -28,7 +31,7 @@ import java.util.logging.Logger;
  * <p>A public service and the addresses typed are asked through FreeBSD's own resolver (local_unbound), which checks the
  * DNSSEC signatures and, for the services, encrypts. After a change the server is asked for names in the way every program
  * asks; if it does not work, the files of before go back. They are on the disk before anything is touched, so a change cut
- * by a power failure is undone at the panel's next start.
+ * by a power failure, or by the SSH window that was closed, is undone by the panel within a minute, or when the menu is opened.
  */
 public final class DnsSetup {
 
@@ -75,6 +78,32 @@ public final class DnsSetup {
 
     // ===================== Whom it asks now =====================
 
+    /**
+     * Does the server ask them itself, without FreeBSD's resolver in between? Also a service's own addresses: a network can give
+     * 8.8.8.8, and then nothing here checks the signatures or encrypts.
+     */
+    static boolean direct() {
+        List<String> n = DnsChoice.named(read(resolvConf));
+        return !n.isEmpty() && !DnsChoice.loopback(n.get(0));
+    }
+
+    private static boolean ownResolver(DnsChoice now) {
+        return !direct() && now.kind() != DnsChoice.Kind.OTHER && now.kind() != DnsChoice.Kind.NONE;
+    }
+
+    /**
+     * Is this choice the one in use? A service asked without the resolver is not that choice: it is what the network gives,
+     * or, in a file the panel wrote, what somebody typed.
+     */
+    public static boolean used(DnsChoice option, DnsChoice now) {
+        return direct() ? option.kind() == DnsChoice.Kind.NETWORK && !read(resolvConf).contains(MARK) && option.servers().containsAll(now.servers()) : option.kind() == now.kind();
+    }
+
+    /** Addresses that somebody typed, or wrote in the files. */
+    public static boolean usesTyped(DnsChoice now) {
+        return !now.servers().isEmpty() && now.kind() != DnsChoice.Kind.OTHER && options().stream().noneMatch(o -> used(o, now));
+    }
+
     public static DnsChoice now() {
         String r = read(resolvConf);
         // The resolver that should answer and is down is still the server's own: only a program in its place is another one.
@@ -110,7 +139,54 @@ public final class DnsSetup {
     private static boolean route(String family) { return runner.run(SHORT, "/sbin/route", "-n", "get", family, "default").success(); }
 
     /** The servers the network gives by itself (DHCP, IPv6 routers): what resolvconf(8) was told, not what it wrote. */
-    private static List<String> given() { return DnsChoice.named(runner.run(SHORT, "/sbin/resolvconf", "-l").output()); }
+    private static List<String> given() {
+        List<String> told = DnsChoice.named(runner.run(SHORT, "/sbin/resolvconf", "-l").output());
+        if (!oldStep()) return told;
+        List<String> out = new ArrayList<>();
+        for (List<String> servers : leased().values()) for (String s : servers) if (!out.contains(s)) out.add(s);
+        for (String s : told) if (!OLD_SERVERS.contains(s) && !out.contains(s)) out.add(s);
+        return out;
+    }
+
+    // What the first step of the menu wrote until web 1.0.6 and mail 1.0.9: Cloudflare's servers in resolv.conf, and in
+    // dhclient.conf the line that has them said by the network too, whose own servers were never seen again.
+    private static final String OLD_LINE = "supersede domain-name-servers 1.1.1.1, 1.0.0.1;";
+    private static final List<String> OLD_SERVERS = List.of("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001");
+    static Path dhclientConf = Path.of("/etc/dhclient.conf"), leases = Path.of("/var/db");
+    private static final Pattern LEASED = Pattern.compile("(?m)^\\s*option domain-name-servers ([^;]+);");
+
+    private static boolean oldStep() { return read(dhclientConf).lines().anyMatch(l -> l.strip().equals(OLD_LINE)); }
+
+    /** What the network really gave each network card: in the last lease dhclient has written, where that line does not count. */
+    private static Map<String, List<String>> leased() {
+        Map<String, List<String>> out = new java.util.TreeMap<>();
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(leases, "dhclient.leases.*")) {
+            for (Path f : files) {
+                String text = read(f);
+                Matcher m = LEASED.matcher(text.substring(Math.max(0, text.lastIndexOf("lease {"))));
+                if (m.find()) out.put(f.getFileName().toString().substring("dhclient.leases.".length()), List.of(m.group(1).strip().split("\\s*,\\s*")));
+            }
+        } catch (IOException e) {
+            LOGGER.warning("[Dns] the network's leases not read: " + e.getMessage());
+        }
+        return out;
+    }
+
+    /** A choice made and kept: that line goes, and resolvconf(8) is told what the network really gives. */
+    private static void networkSeen() throws IOException {
+        if (!oldStep()) return;
+        Map<String, List<String>> were = leased();
+        Followers.put(dhclientConf, read(dhclientConf).lines().filter(l -> !l.strip().equals(OLD_LINE)).map(l -> l + "\n").collect(java.util.stream.Collectors.joining()));
+        for (String card : were.keySet()) {
+            String told = runner.run(SHORT, "/sbin/resolvconf", "-l", card).output();
+            if (DnsChoice.named(told).isEmpty()) continue;
+            StringBuilder b = new StringBuilder();
+            for (String l : told.split("\n")) if (!l.isBlank() && !l.startsWith("#") && !l.startsWith("nameserver")) b.append(l).append('\n');
+            for (String s : were.get(card)) b.append("nameserver ").append(s).append('\n');
+            runner.run(SHORT, "/bin/sh", "-c", "printf %s \"$1\" | /sbin/resolvconf -a \"$2\"", "sh", b.toString(), card);
+        }
+        LOGGER.info("[Dns] DONE: " + dhclientConf + " no longer hides the servers the network gives");
+    }
 
     /** The network's servers, or the ones the provider had written when the panel arrived. */
     static List<String> networks() {
@@ -120,6 +196,7 @@ public final class DnsSetup {
             if (text.contains(MARK)) continue;
             List<String> n = new ArrayList<>(DnsChoice.named(text));
             n.removeIf(DnsChoice::loopback);
+            if (oldStep() && OLD_SERVERS.containsAll(n)) n.clear();
             if (n.isEmpty()) n.addAll(DnsChoice.aside(text));
             if (!n.isEmpty()) return n.stream().limit(DnsChoice.MOST).toList();
         }
@@ -151,17 +228,31 @@ public final class DnsSetup {
 
     // ===================== A change =====================
 
-    /** One way to do what was asked: the first that works stays. */
-    private record Way(DnsChoice choice, boolean direct) {}
+    /** One way to do what was asked: the first that works stays. {@code note}: the key of what is said of it, or null. */
+    private record Way(DnsChoice choice, boolean direct, String note) {}
+
+    /** What was seen: {@code answered}, names were found and, where the resolver checks them, their signatures too. */
+    private record Seen(List<Check> checks, boolean answered) {
+        boolean well() { return checks.stream().noneMatch(c -> c.state() == State.BAD); }
+    }
 
     private static List<Way> ways(DnsChoice want) {
         return switch (want.kind()) {
             // A network that lets nothing out to port 853: the same service, not encrypted, and it is said.
-            case CLOUDFLARE, GOOGLE, QUAD9 -> List.of(new Way(want, false), new Way(new DnsChoice(want.kind(), want.servers(), false), false));
+            case CLOUDFLARE, GOOGLE, QUAD9 -> List.of(new Way(want, false, null), new Way(new DnsChoice(want.kind(), want.servers(), false), false, "dns.look.encrypted.not"));
             // Servers that do not pass the signatures on: asked directly, and it is said.
-            case CUSTOM -> List.of(new Way(want, false), new Way(want, true));
-            default -> List.of(new Way(want, false));
+            case CUSTOM -> List.of(new Way(want, false, null), new Way(want, true, null));
+            default -> List.of(new Way(want, false, null));
         };
+    }
+
+    /**
+     * Is the next way the one for this fault? Not encrypted, only where port 853 is really closed; without the resolver, only
+     * for servers that give no answer through it. For anything else the DNS of before goes back: never less than was asked.
+     */
+    private static boolean goesOn(Way w, Seen seen) {
+        return !seen.answered() && (!w.choice().encrypted() || w.choice().servers().stream()
+                .noneMatch(s -> runner.run(ANSWER, "/usr/bin/nc", "-z", "-w", "4", s, "853").success()));
     }
 
     /** The change, with what is being done said to {@code say}. It returns when it is over, for the better or put back. */
@@ -171,7 +262,12 @@ public final class DnsSetup {
             Files.createDirectories(state);
             try (FileChannel c = FileChannel.open(state.resolve("dns.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock l = c.tryLock()) {
                 if (l == null) return no(I18n.tr("dns.busy"));
-                if (Files.exists(before())) putBack();
+                try {
+                    if (Files.exists(before())) putBack();
+                } catch (IOException e) {
+                    // The way back stays the one of then: what is chosen now may well be what puts it right.
+                    LOGGER.warning("[Dns] the DNS of before the change that was cut is not back: " + e.getMessage());
+                }
                 return changed(want, say);
             }
         } catch (IOException e) {
@@ -196,34 +292,36 @@ public final class DnsSetup {
         }
         DnsChoice was = now();
         Followers.begin();
-        keep();
-        List<Check> bad = null;
+        if (!Files.exists(before())) keep();
+        Seen first = null;
         for (Way w : ways(want)) {
             say.accept(I18n.tr("dns.step.writing", Map.of("dns", name(want))));
             String failed;
             try {
                 failed = put(w);
             } catch (IOException e) {
-                LOGGER.warning("[Dns] not written: " + e.getMessage());
+                LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[Dns] not written: " + e.getMessage());
                 failed = I18n.tr("dns.notWritten");
             }
             say.accept(I18n.tr("dns.step.checking"));
-            List<Check> seen = failed != null ? List.of(new Check(State.BAD, failed)) : look(w);
-            if (seen.stream().noneMatch(c -> c.state() == State.BAD)) {
+            Seen seen = failed != null ? new Seen(List.of(new Check(State.BAD, failed)), true) : look(w);
+            if (seen.well()) {
                 Files.writeString(state.resolve(CHOSEN), now() + "\n");
                 Files.deleteIfExists(before());
+                networkSeen();
                 after.run();
                 LOGGER.info("[Dns] this server now asks " + now() + " (before: " + was + ")");
-                return new Outcome(true, I18n.tr("dns.done", Map.of("dns", line(now()))), seen);
+                return new Outcome(true, I18n.tr("dns.done", Map.of("dns", line(now()))), seen.checks());
             }
-            if (bad == null) bad = seen;
+            if (first == null) first = seen;
+            if (!goesOn(w, seen)) break;
         }
         say.accept(I18n.tr("dns.step.back"));
         putBack();
         followed.run();
         boolean well = resolves() >= 0;
-        LOGGER.warning("[Dns] " + want + " did not work, the DNS of before is back" + (well ? "" : " and does not answer either") + ": " + bad);
-        return new Outcome(false, I18n.tr(well ? "dns.back" : "dns.backBad", Map.of("dns", line(now()))), bad);
+        LOGGER.warning("[Dns] " + want + " did not work, the DNS of before is back" + (well ? "" : " and does not answer either") + ": " + first.checks());
+        return new Outcome(false, I18n.tr(well ? "dns.back" : "dns.backBad", Map.of("dns", line(now()))), first.checks());
     }
 
     private static String put(Way w) throws IOException {
@@ -241,8 +339,11 @@ public final class DnsSetup {
         Shell.Result r = runner.run(SHORT, "/usr/sbin/sysrc", "local_unbound_enable=YES", "local_unbound_forwarders=" + c.forRcConf(),
                 "local_unbound_tls=" + (c.encrypted() ? "YES" : "NO"));
         if (!r.success()) return last(r);
-        // Its folder first: the setup reads it in only if it is there.
-        r = runner.run(SHORT, "/usr/bin/install", "-d", "-o", "unbound", "-g", "unbound", "-m", "755", unbound.toString(), unbound.resolve("conf.d").toString());
+        // Its folder first: the setup reads it in only if it is there. Inside the one of the user unbound, who could have put a
+        // link in its place: mkdir and chown -h follow none.
+        r = runner.run(SHORT, "/bin/sh", "-c", "[ -d \"$1\" ] || install -d -o unbound -g unbound -m 755 \"$1\" || exit 1; "
+                + "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] || exit 1; [ -d conf.d ] && [ ! -L conf.d ] && exit 0; "
+                + "mkdir -m 755 conf.d && chown -h unbound:unbound conf.d", "sh", unbound.toString());
         if (r.success()) r = runner.run(LONG, "/usr/sbin/service", "local_unbound", "setup");
         if (!r.success()) return last(r);
         String own = lanZones(c.servers().stream().anyMatch(DnsSetup::ofTheLan));
@@ -290,7 +391,7 @@ public final class DnsSetup {
         Files.createDirectories(state);
         Path tmp = state.resolve("dns-new.conf");
         try {
-            Files.writeString(tmp, text, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(text));
             Shell.Result r = runner.run(SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && install -S -m 644 -o root -g unbound \"$2\" \"$3\"",
                     "sh", file.getParent().toString(), tmp.toString(), file.getFileName().toString());
             return r.success() ? null : last(r);
@@ -303,9 +404,7 @@ public final class DnsSetup {
     static String readThere(Path f) {
         try {
             if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) || ((Number) Files.getAttribute(f, "unix:nlink", LinkOption.NOFOLLOW_LINKS)).intValue() != 1) return "";
-            try (java.io.InputStream in = Files.newInputStream(f, LinkOption.NOFOLLOW_LINKS)) {
-                return new String(in.readNBytes(256 * 1024), StandardCharsets.UTF_8);
-            }
+            return FileText.of(OthersFile.read(f, 256 * 1024));
         } catch (IOException | UnsupportedOperationException e) {
             return "";
         }
@@ -352,7 +451,7 @@ public final class DnsSetup {
             if (own.isEmpty() || written(own)) Files.deleteIfExists(resolvconfConf);
             else Followers.put(resolvconfConf, own);
         }
-        if (given().isEmpty()) {
+        if (given().isEmpty() || oldStep()) {
             Followers.put(resolvConf, resolv(read(resolvConf), were));
             return null;
         }
@@ -391,7 +490,7 @@ public final class DnsSetup {
 
     // ===================== Does it work? =====================
 
-    private static List<Check> look(Way w) {
+    private static Seen look(Way w) {
         List<Check> out = new ArrayList<>();
         followed.run();
         DnsChoice want = w.choice(), is = now();
@@ -399,15 +498,17 @@ public final class DnsSetup {
         out.add(new Check(same ? State.OK : State.BAD, I18n.tr(same ? "dns.look.asks" : "dns.look.asksOther", Map.of("dns", line(is)))));
         long ms = resolves();
         out.add(ms < 0 ? new Check(State.BAD, I18n.tr("dns.look.names.not", Map.of("name", NAME))) : new Check(State.OK, I18n.tr("dns.look.names", Map.of("name", NAME, "ms", ms))));
-        if (ms < 0) return out;
+        if (ms < 0) return new Seen(out, false);
         boolean own = want.throughOwn() && !w.direct();
         if (own && !"YES".equalsIgnoreCase(set().getOrDefault("local_unbound_enable", ""))) out.add(new Check(State.BAD, I18n.tr("dns.look.boot.not")));
+        boolean signed = own && signed();
         if (!own) out.add(new Check(State.NOTE, I18n.tr("dns.look.signed.none")));
-        else out.add(signed() ? new Check(State.OK, I18n.tr("dns.look.signed")) : new Check(State.BAD, I18n.tr("dns.look.signed.not")));
+        else out.add(signed ? new Check(State.OK, I18n.tr("dns.look.signed")) : new Check(State.BAD, I18n.tr("dns.look.signed.not")));
         if (want.encrypted()) out.add(new Check(State.OK, I18n.tr("dns.look.encrypted")));
-        else if (DnsChoice.SERVICES.containsKey(want.kind())) out.add(new Check(State.NOTE, I18n.tr("dns.look.encrypted.not")));
+        else if (w.note() != null) out.add(new Check(State.NOTE, I18n.tr(w.note())));
+        else if (DnsChoice.SERVICES.containsKey(want.kind())) out.add(new Check(State.NOTE, I18n.tr("dns.look.plain")));
         Followers.look(want, own, out);
-        return out;
+        return new Seen(out, signed || !own);
     }
 
     /** A name asked for as every program of the server does: how many milliseconds it took, or -1 when none answered in time. */
@@ -438,7 +539,7 @@ public final class DnsSetup {
         return false;
     }
 
-    private static void rest() {
+    static void rest() {
         try {
             Thread.sleep(pause.toMillis());
         } catch (InterruptedException e) {
@@ -474,11 +575,23 @@ public final class DnsSetup {
         }
         String mine = ownConf();
         JSONObject j = new JSONObject().put("files", files).put("conf", mine).put("values", new JSONObject(set())).put("runs", runs());
-        if (!Files.exists(before())) Files.createFile(before(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-        Followers.put(before(), j.toString(2));
+        keep(j);
     }
 
-    /** Everything as it was before the change that did not work, or was cut. */
+    private static void keep(JSONObject j) throws IOException {
+        // Beside it first: a file there with nothing in it, the disk full or the power gone, would be a change that was cut.
+        Path half = before().resolveSibling(".new-" + before().getFileName());
+        Files.deleteIfExists(half);
+        Files.createFile(half, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        Followers.put(half, j.toString(2));
+        Files.move(half, before(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /**
+     * Everything as it was before the change that did not work, or was cut. What was kept goes only once all of it is back: until
+     * then it is an IOException, and it is tried again (every minute by the panel, and at the next change): only what is still
+     * missing, so that whoever puts the rest right by hand meanwhile does not find it written over.
+     */
     private static void putBack() throws IOException {
         JSONObject j;
         try {
@@ -489,24 +602,51 @@ public final class DnsSetup {
             return;
         }
         JSONObject files = j.getJSONObject("files"), values = j.getJSONObject("values");
+        List<String> not = new ArrayList<>();
         for (Path f : touched()) {
             if (!files.has(f.toString())) continue;
+            int wrong = not.size();
             if (files.isNull(f.toString())) Files.deleteIfExists(f);
-            else if (f.startsWith(unbound)) place(f, files.getString(f.toString()));
+            else if (f.startsWith(unbound)) add(not, place(f, files.getString(f.toString())));
             else if (!read(f).equals(files.getString(f.toString())) || !Files.exists(f)) Followers.put(f, files.getString(f.toString()));
+            if (not.size() == wrong) files.remove(f.toString());
         }
-        for (String v : set().keySet()) if (!values.has(v)) runner.run(SHORT, "/usr/sbin/sysrc", "-x", v);
-        for (String v : values.keySet()) runner.run(SHORT, "/usr/sbin/sysrc", v + "=" + values.getString(v));
-        if (Files.isDirectory(unbound.resolve("conf.d"), LinkOption.NOFOLLOW_LINKS)) {
-            if (!j.getString("conf").isEmpty()) conf(j.getString("conf"));
-            else runner.run(SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && rm -f \"$2\"", "sh", unbound.resolve("conf.d").toString(), Followers.CONF);
+        if (!j.optBoolean("valuesBack")) {
+            int wrong = not.size();
+            for (String v : set().keySet()) if (!values.has(v)) add(not, SHORT, "/usr/sbin/sysrc", "-x", v);
+            for (String v : values.keySet()) add(not, SHORT, "/usr/sbin/sysrc", v + "=" + values.getString(v));
+            j.put("valuesBack", not.size() == wrong);
         }
-        if (j.getBoolean("runs")) runner.run(LONG, "/usr/sbin/service", "local_unbound", "onerestart");
-        else if (runs()) runner.run(LONG, "/usr/sbin/service", "local_unbound", "onestop");
+        if (!j.optBoolean("confBack") && Files.isDirectory(unbound.resolve("conf.d"), LinkOption.NOFOLLOW_LINKS)) {
+            int wrong = not.size();
+            if (!j.getString("conf").isEmpty()) add(not, conf(j.getString("conf")));
+            else add(not, SHORT, "/bin/sh", "-c", "cd \"$1\" && [ \"$(pwd -P)\" = \"$1\" ] && rm -f \"$2\"", "sh", unbound.resolve("conf.d").toString(), Followers.CONF);
+            j.put("confBack", not.size() == wrong);
+        }
+        String kept = read(before()), rest = j.toString(2);
+        if (j.getBoolean("runs")) add(not, LONG, "/usr/sbin/service", "local_unbound", "onerestart");
+        else if (runs()) add(not, LONG, "/usr/sbin/service", "local_unbound", "onestop");
+        if (!not.isEmpty()) {
+            if (!rest.equals(kept)) keep(j);
+            throw new IOException(String.join("; ", not));
+        }
         Files.deleteIfExists(before());
     }
 
-    /** At the panel's start: a change cut halfway (the power, a kill) is undone. True when there was one. */
+    private static void add(List<String> not, String why) { if (why != null) not.add(why); }
+
+    private static void add(List<String> not, Duration limit, String... command) {
+        Shell.Result r = runner.run(limit, command);
+        if (!r.success()) not.add(last(r));
+    }
+
+    /** Why the DNS of before is not back yet, as last said in the log: tried every minute, said once. */
+    private static volatile String saidNotBack = "";
+
+    /** Was a change cut halfway, or is one at work? */
+    public static boolean cut() { return Files.exists(before()); }
+
+    /** A change cut halfway (the power, a kill, the menu's window closed) is undone. True when there was one. */
     public static boolean undoCut() {
         if (!Files.exists(before()) || !TURN.tryLock()) return false;
         try (FileChannel c = FileChannel.open(state.resolve("dns.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock l = c.tryLock()) {
@@ -514,10 +654,13 @@ public final class DnsSetup {
             if (l == null) return false;
             putBack();
             followed.run();
-            LOGGER.warning("[Dns] a change of DNS had been cut halfway: the DNS of before is back (" + now() + ")");
+            saidNotBack = "";
+            LOGGER.info("[Dns] a change of DNS had been cut halfway: the DNS of before is back (" + now() + ")");
             return true;
         } catch (IOException e) {
-            LOGGER.warning("[Dns] a change of DNS had been cut halfway, and the files of before were not put back: " + e.getMessage());
+            String why = String.valueOf(e.getMessage());
+            if (!why.equals(saidNotBack)) LOGGER.warning("[Dns] a change of DNS had been cut halfway, and the DNS of before is not back yet: " + why);
+            saidNotBack = why;
             return false;
         } finally {
             TURN.unlock();
@@ -526,7 +669,7 @@ public final class DnsSetup {
 
     static String read(Path f) {
         try {
-            return Files.isRegularFile(f) ? Files.readString(f, StandardCharsets.UTF_8) : "";
+            return Files.isRegularFile(f) ? FileText.read(f) : "";
         } catch (IOException e) {
             return "";
         }
@@ -536,14 +679,17 @@ public final class DnsSetup {
 
     private static volatile String step;
     private static volatile Outcome ended;
+    private static volatile long endedAt;
+    /** How long whoever loads the page again is still told how the last change ended, or the last check. */
+    private static final long RECENT = java.util.concurrent.TimeUnit.MINUTES.toNanos(15);
 
     /** What the page shows: whom the server asks, what can be chosen, a change at work or how the last one ended. */
     public static JSONObject status() {
         DnsChoice n = now();
         JSONArray options = new JSONArray();
-        for (DnsChoice c : options()) options.put(json(c).put("text", why(c)));
+        for (DnsChoice c : options()) options.put(json(c).put("text", why(c)).put("used", used(c, n)));
         JSONObject r = new JSONObject().put("success", true).put("now", json(n).put("line", line(n))).put("options", options)
-                .put("signed", n.throughOwn() && n.kind() != DnsChoice.Kind.OTHER && runs()).put("customText", I18n.tr("dns.why.custom"));
+                .put("signed", ownResolver(n) && runs()).put("customText", I18n.tr("dns.why.custom")).put("customUsed", usesTyped(n));
         String s = step, not = s == null ? notOurs(null) : null;
         Outcome o = ended;
         if (not != null) r.put("not", not);
@@ -551,7 +697,8 @@ public final class DnsSetup {
         else if (o != null) {
             JSONArray checks = new JSONArray();
             for (Check c : o.checks()) checks.put(new JSONObject().put("state", c.state().name().toLowerCase(java.util.Locale.ROOT)).put("text", c.text()));
-            r.put("last", new JSONObject().put("done", o.done()).put("text", o.text()).put("checks", checks));
+            r.put("last", new JSONObject().put("done", o.done()).put("text", o.text()).put("checks", checks)
+                    .put("recent", System.nanoTime() - endedAt < RECENT));
         }
         return r;
     }
@@ -596,9 +743,8 @@ public final class DnsSetup {
         if (step != null) return new JSONObject().put("success", false).put("error", I18n.tr("dns.busy"));
         return work(() -> {
             DnsChoice n = now();
-            List<Check> seen = look(new Way(n, !n.throughOwn()));
-            boolean well = seen.stream().noneMatch(c -> c.state() == State.BAD);
-            return new Outcome(well, I18n.tr(well ? "dns.checked.ok" : "dns.checked.bad"), seen);
+            Seen seen = look(new Way(n, !ownResolver(n), null));
+            return new Outcome(seen.well(), I18n.tr(seen.well() ? "dns.checked.ok" : "dns.checked.bad"), seen.checks());
         });
     }
 
@@ -612,6 +758,7 @@ public final class DnsSetup {
             } catch (RuntimeException e) {
                 LOGGER.log(java.util.logging.Level.WARNING, "[Dns] ended with an error", e);
             } finally {
+                endedAt = System.nanoTime();
                 ended = o != null ? o : no(I18n.tr("dns.error"));
                 step = null;
             }

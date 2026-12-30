@@ -3,10 +3,10 @@ package org.daemoxcp.mail.security;
 import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -104,7 +104,7 @@ public final class BanActionRepair {
             // 1. The public surface: the file belongs to the panel, it is rewritten whole.
             Path pub = Paths.get(PUBLIC_JAIL);
             if (Files.exists(pub)) {
-                String before = Files.readString(pub, StandardCharsets.UTF_8);
+                String before = FileText.read(pub);
                 String after = org.daemoxcp.mail.system.WebProtection.jail();
                 // Rewriting the whole file is legitimate only if it is the file the panel writes.
                 // If someone replaced it with their own, overwriting it would delete their
@@ -130,7 +130,7 @@ public final class BanActionRepair {
             // 2. daemoxcp-mail-auth: a section inside jail.local, only the action line is changed.
             Path loc = Paths.get(JAIL_LOCAL);
             if (Files.exists(loc)) {
-                String before = Files.readString(loc, StandardCharsets.UTF_8);
+                String before = FileText.read(loc);
                 Outcome e = withPfAction(before, "daemoxcp-mail-auth");
                 switch (e.type) {
                     case ABSENT -> steps.put(step("daemoxcp-mail-auth", true,
@@ -409,7 +409,7 @@ public final class BanActionRepair {
         try {
             Path log = Paths.get("/var/log/fail2ban.log");
             if (!Files.exists(log)) return I18n.tr("server.banfix.noLog");
-            java.util.List<String> all = Files.readAllLines(log, StandardCharsets.UTF_8);
+            java.util.List<String> all = FileText.lines(log);
             StringBuilder out = new StringBuilder();
 
             // 1. The last lines that name this jail, of any level. The level is not
@@ -479,7 +479,7 @@ public final class BanActionRepair {
 
             for (Path f : file) {
                 if (!Files.isRegularFile(f)) continue;
-                java.util.List<String> lines = Files.readAllLines(f, StandardCharsets.UTF_8);
+                java.util.List<String> lines = FileText.lines(f);
                 for (int i = 0; i < lines.size(); i++) {
                     if (!lines.get(i).trim().equals("[" + jail + "]")) continue;
                     out.append(out.length() > 0 ? "\n\n" : "")

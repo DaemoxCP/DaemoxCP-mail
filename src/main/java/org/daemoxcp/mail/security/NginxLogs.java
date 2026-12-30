@@ -78,15 +78,20 @@ public final class NginxLogs {
         return out;
     }
 
-    /** The file as it should be now: true when written or removed, false when it already was. */
-    static synchronized boolean ensure() throws IOException {
+    /** The file as it should be on this server; null: none. */
+    static String wanted() throws IOException {
         List<Path> logs = new ArrayList<>();
         if (Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS)) {
             List<String> others = others();
             for (String n : NAMES)
                 if (others.stream().noneMatch(t -> rotates(t, folder.resolve(n)))) logs.add(folder.resolve(n));
         }
-        String text = text(logs, pid);
+        return text(logs, pid);
+    }
+
+    /** The file as it should be now: true when written or removed, false when it already was. */
+    static synchronized boolean ensure() throws IOException {
+        String text = wanted();
         if (text == null) return Files.deleteIfExists(conf);
         if (text.equals(AcmeKeys.read(conf, MAX))) return false;
         if (!Files.isDirectory(conf.getParent(), LinkOption.NOFOLLOW_LINKS)) Files.createDirectories(conf.getParent());
@@ -101,7 +106,7 @@ public final class NginxLogs {
                     ? " written: nginx's logs rotated every night, " + KEEP + " kept"
                     : " removed (no nginx, or other newsyslog files rotate its logs)"));
         } catch (Throwable t) {
-            LOGGER.warning("[NginxLogs] " + conf + " not written: " + t.getMessage());
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(t), "[NginxLogs] " + conf + " not written: " + t.getMessage());
         }
     }
 }

@@ -48,6 +48,15 @@ public final class PanelProxy {
         return NginxFiles.wrong(dump, (file, now) -> on(now, port));
     }
 
+    /** The lines of nginx's files that ask the panel, as they are or with its port of now; null when there are none. */
+    static String lines(boolean wanted) throws java.io.IOException {
+        StringBuilder out = new StringBuilder();
+        for (Map.Entry<Path, String> f : NginxFiles.now().entrySet())
+            for (String l : (wanted ? on(f.getValue(), port()) : f.getValue()).split("\n"))
+                if (LINE.matcher(l).find()) out.append(f.getKey()).append(": ").append(l.strip()).append('\n');
+        return out.isEmpty() ? null : out.toString();
+    }
+
     /** At the panel's start: the port it answers on now, nginx -t, reload; otherwise the files as they were. */
     public static void ensureAtBoot() {
         if (Main.dbManager == null) return;

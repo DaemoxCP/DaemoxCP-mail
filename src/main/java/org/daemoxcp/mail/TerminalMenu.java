@@ -69,6 +69,7 @@ final class TerminalMenu {
     /** Until the way out is chosen. An installation that is at work is shown at once. */
     void run(boolean askLanguage) {
         if (askLanguage) language();
+        TimePages.afterCut(gui);
         // An installation at work is what one came back for; one that stopped halfway is said first of all.
         Now first = look();
         if (first.working()) open(INSTALL, first);
@@ -224,14 +225,15 @@ final class TerminalMenu {
     /** The first administrator: in MySQL when the mail server is there, otherwise kept until its installation makes them. */
     private void administrator(Now now) {
         String title = tr("console.names.administrator");
-        if (now.installed()) {
+        // Also when only the last look found something wrong: the installation is done, and makes nobody any more.
+        if (now.mail()) {
             String why = ConsoleCommands.database();
             if (why != null) { MenuPages.say(gui, title, why); return; }
             if (!AuthStore.admins().isEmpty()) { MenuPages.say(gui, title, tr("console.names.administratorThere", Map.of("name", now.admin()))); return; }
         }
         GuidedSetup.Who who = GuidedSetup.administrator(gui, new GuidedSetup.Who(MenuChoices.get(MenuChoices.ADMIN), MenuChoices.get(MenuChoices.ADMIN_EMAIL)));
         if (who == null) return;
-        if (now.installed()) {
+        if (now.mail()) {
             String why = ConsoleCommands.makeFirstAdmin(who.username(), who.email());
             MenuPages.say(gui, title, why != null ? why : tr("console.admin.created", Map.of("name", who.username(), "email", who.email())));
             return;
@@ -306,21 +308,33 @@ final class TerminalMenu {
         return MenuPages.Left.MENU;
     }
 
-    /** On a new server what is about to be installed; on one that has a mail server what is deleted, and Enter alone does not go on. */
     /** What is asked where there is a mail server already, and whether somebody else made it; the tests have their own. */
     static java.util.function.Supplier<String> here = InstallQuestion::text;
     static java.util.function.BooleanSupplier others = InstallQuestion::othersHere;
 
+    /**
+     * What is about to be installed. Before it, on a server with somebody else's configuration, what of theirs is replaced or deleted;
+     * instead of it, over a mail server of the panel's, what is deleted. Enter alone does not go on.
+     */
     private boolean accepted(String title, Now now, String host, List<String> warnings) {
         String question = here.get();
-        if (!question.isEmpty())
-            return MenuPages.ask(gui, title, question + (others.getAsBoolean() || now.admin().isEmpty() || now.admin().equals(UNKNOWN) ? "" : "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()))), tr(others.getAsBoolean() ? "console.install" : "console.reinstall"));
+        if (!question.isEmpty() && others.getAsBoolean()) {
+            if (!MenuPages.ask(gui, title, question, tr("console.guide.goOn"))) return false;
+        } else if (!question.isEmpty()) {
+            // Without a firewall yet: what it would close out, here too (29/12/2026).
+            String out = firewall.get() != PfPolicy.Whose.NOBODYS ? "" : closes.get();
+            if (!out.isEmpty()) question += "\n\n! " + tr("console.setup.closes", Map.of("list", out));
+            for (String w : warnings) question += "\n\n! " + w;
+            if (!now.admin().isEmpty() && !now.admin().equals(UNKNOWN)) question += "\n\n" + tr("console.setup.adminAgain", Map.of("name", now.admin()));
+            return MenuPages.ask(gui, title, question, tr("console.reinstall"));
+        }
         Page p = new Page(title).on(gui).text(tr("console.setup.intro", Map.of("name", host))).gap();
         for (String part : List.of("mail", "filters", "webmail", "mysql", "guard")) p.line("  [x] " + tr("console.setup.what." + part), Look.PLAIN, "", Look.PLAIN);
         PfPolicy.Whose whose = firewall.get();
-        String closed = whose == PfPolicy.Whose.NOBODYS ? closes.get() : "";
-        p.gap().text(tr("console.setup.time")).gap().text(tr(whose == PfPolicy.Whose.NOBODYS ? "console.setup.pf" : ipfw.getAsBoolean() ? "console.setup.ipfw" : "console.setup.pfYours",
-                Map.of("ports", PfPolicy.portsLetIn())));
+        boolean panels = whose != PfPolicy.Whose.OTHERS;
+        String closed = panels ? closes.get() : "";
+        p.gap().text(tr("console.setup.time")).gap().text(tr(panels ? "console.setup.pf" : ipfw.getAsBoolean() ? "console.setup.ipfw" : "console.setup.pfYours",
+                Map.of("ports", PfPolicy.portsLetIn(), "file", rules.get())));
         if (!closed.isEmpty()) p.gap().text("! " + tr("console.setup.closes", Map.of("list", closed)));
         for (String w : warnings) p.gap().text("! " + w);
         return p.gap().buttons(tr("console.install"), tr("console.back")).show(gui) == Page.BUTTON;
@@ -333,10 +347,12 @@ final class TerminalMenu {
     /** What pf, turned on, keeps the network from reaching; whether the server's firewall is ipfw. The tests have their own. */
     static java.util.function.Supplier<String> closes = PfPolicy::closes;
     static java.util.function.BooleanSupplier ipfw = org.daemoxcp.mail.system.InTheWay::ipfw;
+    /** The file pf reads its rules from; the tests have their own. */
+    static java.util.function.Supplier<String> rules = org.daemoxcp.mail.system.InTheWay::rulesFile;
 
     /** Before the panel is turned on: what its start changes on the server, and why. */
     private boolean goesOn(String title) {
-        Map<String, Object> v = Map.of("service", PanelRcScript.NAME, "ports", PfPolicy.portsLetIn());
+        Map<String, Object> v = Map.of("service", PanelRcScript.NAME, "ports", PfPolicy.portsLetIn(), "file", rules.get());
         return new Page(title).on(gui).text(tr("console.start.service", v)).gap().text(tr("console.start.keeps"))
                 .text("  - " + tr(firewall.get() != PfPolicy.Whose.OTHERS ? "console.start.keeps.pf" : ipfw.getAsBoolean() ? "console.start.keeps.ipfw" : "console.start.keeps.pfYours", v))
                 .text("  - " + tr("console.start.keeps.users")).text("  - " + tr("console.start.keeps.network")).text("  - " + tr("console.start.keeps.mail"))
@@ -348,7 +364,7 @@ final class TerminalMenu {
         String title = tr("console.start.title");
         if (!now.on()) {
             // Without its MySQL the panel has no administrators: nobody could sign in.
-            if (!now.installed()) {
+            if (!now.mail()) {
                 if (new Page(title).on(gui).gap().text(tr("console.start.noMail")).gap().buttons(tr("console.start.installFirst"), tr("console.back")).show(gui) == Page.BUTTON) install(now);
                 return;
             }
@@ -372,15 +388,23 @@ final class TerminalMenu {
     private void turnedOn(boolean again) {
         String title = tr("console.start.title");
         OutsideCheck.Result[] outside = {null};
+        String[] noMysql = {null};
         String why = MenuPages.wait(gui, title, tr("console.start.starting"), say -> {
             String not = ServiceStart.on(again);
             if (not != null) return not;
             say.accept(tr("console.start.outside"));
             outside[0] = ServiceStart.outside();
-            return ConsoleCommands.database();
+            noMysql[0] = ConsoleCommands.database();
+            return null;
         });
         if (why != null) {
             new Page(title).on(gui).gap().line("  \u2717 " + tr("console.start.notOn"), Look.BAD, "", Look.PLAIN).gap().text(why).gap().buttons(tr("console.toMenu")).show(gui);
+            return;
+        }
+        // The panel is on without its MySQL too, and waits for it: only the code for the first sign-in cannot be made.
+        if (noMysql[0] != null) {
+            new Page(title).on(gui).gap().line("  \u2713 " + tr("console.start.isOn"), Look.DONE, "", Look.PLAIN).text("  ! " + tr("console.start.noMysql"), Look.BAD).gap().text(noMysql[0]).gap()
+                    .buttons(tr("console.toMenu")).show(gui);
             return;
         }
         Now now = look();

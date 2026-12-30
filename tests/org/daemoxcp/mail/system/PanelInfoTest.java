@@ -85,8 +85,11 @@ public class PanelInfoTest {
         Instant start = Instant.parse(up.getString("startedAt"));
         long apart = Math.abs(start.toEpochMilli() - ManagementFactory.getRuntimeMXBean().getStartTime());
         check("this JVM's start, to the second (" + apart + " ms from the JVM's own)", apart < 1000);
+        // Between the JVM's own uptime of before and of after: the answer also asks the system for the zone and the DNS
+        long before = ManagementFactory.getRuntimeMXBean().getUptime() / 1000;
+        long ahead = PanelInfo.uptime(now.plusSeconds(7200), true).getLong("uptimeSeconds");
         check("a clock set forward by the time server after the boot does not move how long it has been up",
-                PanelInfo.uptime(now.plusSeconds(7200), true).getLong("uptimeSeconds") - up.getLong("uptimeSeconds") <= 1);
+                before <= ahead && ahead <= ManagementFactory.getRuntimeMXBean().getUptime() / 1000);
         check("now, and the seconds in between", up.getString("now").equals(now.toString())
                 && up.getLong("uptimeSeconds") == java.time.Duration.between(start, now).toSeconds());
         check("it says whether the details can be seen", up.getBoolean("details") && !PanelInfo.uptime(now, false).getBoolean("details"));

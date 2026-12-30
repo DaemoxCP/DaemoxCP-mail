@@ -13,6 +13,7 @@ import org.daemoxcp.mail.security.ProviderFirewall;
 import org.daemoxcp.mail.security.ReverseDns;
 import org.daemoxcp.mail.security.RunAs;
 import org.daemoxcp.mail.security.WebmailCertificate;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -76,6 +77,8 @@ public final class InstallCheck {
         Boolean zfs = true, proc = true, procAtBoot = true, clock = true, dns = true;
         /** The ports it needs that somebody else's program holds: "443 (httpd)". */
         List<String> portsTaken = List.of();
+        /** The links the panel does not write through (LinkKept). */
+        List<String> links = List.of();
         /** Who has the numbers of the mail's user (MailUser): "user postgres (5000)". */
         List<String> mailUser = List.of();
         /** In MB; below zero when not known. */
@@ -96,6 +99,8 @@ public final class InstallCheck {
         boolean onlyFromCloudflare, everyoneByChoice;
         /** pf's rules are somebody's own, which the panel leaves alone; the lines of the bans they do not have. */
         boolean pfYours;
+        /** The file pf reads: /etc/pf.conf, unless rc.conf names another one. */
+        String pfFile = "/etc/pf.conf";
         /** The server's firewall is ipfw, FreeBSD's other one: pf is not turned on beside it. */
         boolean ipfw;
         /** Why pf refuses /etc/pf.conf as it is now, or "": it would start without a rule with the server. */
@@ -164,6 +169,7 @@ public final class InstallCheck {
         else if (f.procAtBoot != null && !f.procAtBoot) out.add(look("procAtBoot", Map.of()));
         if (f.clock != null && !f.clock) out.add(look("clock", Map.of()));
         if (f.dns != null && !f.dns) out.add(wrong("dns", Map.of()));
+        if (!f.links.isEmpty()) out.add(wrong("link", Map.of("list", String.join(", ", f.links))));
         if (!f.portsTaken.isEmpty()) out.add(wrong("portsTaken", Map.of("list", String.join(", ", f.portsTaken))));
         if (!f.mailUser.isEmpty()) out.add(wrong("mailUser", Map.of("list", String.join(", ", f.mailUser))));
         if (f.freeMb >= 0) {
@@ -199,7 +205,7 @@ public final class InstallCheck {
 
     /** The port on the server, then the panel as a stranger finds it, then pf. */
     private static void reached(Facts f, List<Item> out) {
-        Map<String, String> v = Map.of("port", String.valueOf(f.port), "who", f.listener, "service", Product.ID, "log", PanelRcScript.LOG);
+        Map<String, String> v = Map.of("port", String.valueOf(f.port), "who", f.listener, "service", Product.ID, "log", PanelRcScript.LOG, "file", f.pfFile);
         if (f.panelListens) out.add(ok("port", v));
         else if (f.listener.isEmpty()) out.add(look("portOff", v));
         else out.add(wrong("portTaken", v));
@@ -451,12 +457,13 @@ public final class InstallCheck {
         Shell.Result mounts = run(10, "/sbin/mount", "-p");
         if (mounts.success()) f.proc = mounts.output().lines().anyMatch(l -> l.matches("\\S+\\s+/proc\\s.*"));
         try {
-            f.procAtBoot = Files.readString(Path.of("/etc/fstab")).lines().anyMatch(l -> l.matches("\\s*[^#\\s]\\S*\\s+/proc\\s.*"));
+            f.procAtBoot = FileText.read(Path.of("/etc/fstab")).lines().anyMatch(l -> l.matches("\\s*[^#\\s]\\S*\\s+/proc\\s.*"));
         } catch (Exception e) {
             f.procAtBoot = null;
         }
         f.clock = run(15, "/usr/sbin/service", "ntpd", "onestatus").success();
         f.dns = resolves("pkg.freebsd.org") || resolves("www.freebsd.org");
+        f.links = org.daemoxcp.mail.util.LinkKept.refused();
         f.portsTaken = InTheWay.ports(portsNeeded());
         f.mailUser = MailUser.inTheWay();
         try {
@@ -549,6 +556,7 @@ public final class InstallCheck {
         f.pf = Fail2banAutoSetup.pfEnabled();
         f.pfYours = PfPolicy.whose() == PfPolicy.Whose.OTHERS;
         f.ipfw = InTheWay.ipfw();
+        f.pfFile = InTheWay.rulesFile();
         f.pfRefused = PfPolicy.refusedNow();
         f.ownRulesRefused = f.pfYours ? "" : PfPolicy.ownRulesRefused();
         f.banLines = Fail2banAutoSetup.missingBanLines();

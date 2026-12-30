@@ -229,8 +229,7 @@
                 + '<thead class="table-light"><tr><th scope="col">' + escHtml(t('jr.colWhen')) + '</th><th scope="col">' + escHtml(t('jr.colWhat')) + '</th>'
                 + '<th scope="col">' + escHtml(t('jr.colOutcome')) + '</th><th scope="col"><span class="visually-hidden">' + escHtml(t('jr.view')) + '</span></th></tr></thead><tbody>';
             list.forEach(j => {
-                const when = new Date(j.startedUtc);
-                h += '<tr class="upd-cell"><td class="small">' + escHtml(isNaN(when) ? j.startedUtc : when.toLocaleString(window.I18N_LANG)) + '</td>'
+                h += '<tr class="upd-cell"><td class="small">' + escHtml(panelDateTime(j.startedUtc)) + '</td>'
                    + '<td>' + escHtml(kind[j.type] || j.type) + '</td>'
                    // Failed but redone successfully by a later one of the same type (finding 212): this is said,
                    // without the alarm color.

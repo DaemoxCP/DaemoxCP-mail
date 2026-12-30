@@ -130,7 +130,9 @@ async function served(route) {
 
     console.log('\n== The change, followed to its outcome ==');
     await page.click('#branch-go');
-    const post = requests.find(r => r.body && r.body.action === 'branch_change');
+    const asked = () => requests.find(r => r.body && r.body.action === 'branch_change');
+    for (let i = 0; i < 100 && !asked(); i++) await page.waitForTimeout(50);     // the request arrives after the click
+    const post = asked();
     real('the request: branch, confirmation, the preview\'s fingerprint, CSRF token', post && post.body.destination === 'latest'
         && post.body.confirm === 'latest' && post.body.fingerprint === 'aaaaaaaaaaaaaaaa' && post.body.csrf_token === 'csrf-test');
     await page.waitForFunction(() => document.getElementById('branch-outcome').textContent.includes('Packages now come from'), null, { timeout: 15000 });

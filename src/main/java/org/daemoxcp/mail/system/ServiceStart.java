@@ -86,10 +86,12 @@ public final class ServiceStart {
         Shell.Result r = run.apply(new String[]{"/usr/sbin/service", PanelRcScript.NAME, on() ? "restart" : "start"});
         if (!r.success()) return I18n.tr("console.start.refused", Map.of("why", r.outputTrim()));
         long end = System.nanoTime() + patience.toNanos();
+        int gone = 0;
         while (System.nanoTime() < end) {
             if (started() && PanelSeparation.answers(port)) return null;
-            // Its process gone: it said why in its log.
-            if (!on()) return I18n.tr("console.start.stopped", Map.of("log", log, "last", lastLines(from)));
+            // Its process gone, and not just about to write its number: it said why in its log.
+            gone = on() ? 0 : gone + 1;
+            if (gone >= 3) return I18n.tr("console.start.stopped", Map.of("log", log, "last", lastLines(from)));
             try {
                 Thread.sleep(500);
             } catch (InterruptedException e) {

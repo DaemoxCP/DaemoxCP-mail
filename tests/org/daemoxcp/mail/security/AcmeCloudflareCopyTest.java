@@ -63,13 +63,13 @@ public class AcmeCloudflareCopyTest {
             Files.createDirectories(linked);
             Files.createSymbolicLink(linked.resolve("account.conf"), target);
             r = AcmeCloudflareCopy.forget(linked.resolve("account.conf"));
-            check("an account.conf that is a link: LEFT, its target untouched", r.outcome() == AcmeCloudflareCopy.Outcome.LEFT
+            check("an account.conf that is a link: left, its target untouched", r.outcome() == AcmeCloudflareCopy.Outcome.LINK
                     && Files.readString(target).equals(CONF));
             Path twoNames = dir.resolve("two-names");
             Files.createDirectories(twoNames);
             Files.createLink(twoNames.resolve("account.conf"), target);
             r = AcmeCloudflareCopy.forget(twoNames.resolve("account.conf"));
-            check("an account.conf with two names: LEFT, the other name untouched", r.outcome() == AcmeCloudflareCopy.Outcome.LEFT
+            check("an account.conf with two names: left, the other name untouched", r.outcome() == AcmeCloudflareCopy.Outcome.LINK
                     && Files.readString(target).equals(CONF));
             check("no account.conf: nothing to do", AcmeCloudflareCopy.forget(dir.resolve("missing/account.conf")).outcome()
                     == AcmeCloudflareCopy.Outcome.NOTHING);

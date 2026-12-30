@@ -111,12 +111,18 @@ final class UpdatesReport {
                     .put("what", I18n.tr("server.um.reportData.1", java.util.Map.of("kernel", String.valueOf(kernel), "running", String.valueOf(running))))
                     .put("where", I18n.tr("server.um.reportData.2")));
         String end = os.optString("endOfSupport", "");
-        long eolDays = daysToDate(end);
-        r.put("daysToEndOfSupport", eolDays);
-        if (eolDays >= 0 && eolDays < 120)
+        Long toEnd = daysToDate(end);
+        long eolDays = toEnd == null ? -1 : toEnd;
+        r.put("daysToEndOfSupport", eolDays).put("supportOver", toEnd != null && toEnd < 0);
+        if (toEnd != null && toEnd < 0)
+            toDo.put(new JSONObject().put("urgency", 0)
+                    .put("title", I18n.tr("mail.report.title.endOfSupportPassed"))
+                    .put("what", I18n.tr("server.um.x.supportOver", java.util.Map.of("date", FreebsdSupport.shown(end))))
+                    .put("where", I18n.tr("server.um.reportData.4")));
+        else if (toEnd != null && eolDays < 120)
             toDo.put(new JSONObject().put("urgency", eolDays < 45 ? 1 : 3)
                     .put("title", I18n.tr("mail.report.title.endOfSupport"))
-                    .put("what", I18n.tr("server.um.reportData.3", java.util.Map.of("eolDays", String.valueOf(eolDays), "end", String.valueOf(end))))
+                    .put("what", I18n.tr("server.um.reportData.3", java.util.Map.of("eolDays", String.valueOf(eolDays), "end", FreebsdSupport.shown(end))))
                     .put("where", I18n.tr("server.um.reportData.4")));
 
         // --- packages ---
@@ -272,8 +278,8 @@ final class UpdatesReport {
         } else {
             r.put("vulnCountMismatch", I18n.tr("server.um.reportData.7"));
             // Without its totals line the list may be cut or empty for a reason that is not "no vulnerability": not
-            // "All good".
-            toDo.put(new JSONObject().put("urgency", 2)
+            // "All good". Not read at all: that is said above, once.
+            if (looked.read()) toDo.put(new JSONObject().put("urgency", 2)
                     .put("title", I18n.tr("mail.report.title.vulnUnchecked"))
                     .put("what", I18n.tr("server.um.reportData.7"))
                     .put("where", I18n.tr("server.um.reportData.8")));
@@ -361,15 +367,11 @@ final class UpdatesReport {
         return r;
     }
 
-    /** Days from today to a date written as dd/mm/yyyy; -1 if not readable. */
-    private static long daysToDate(String dd_mm_yyyy) {
-        Matcher m = Pattern.compile("([0-9]{2})/([0-9]{2})/([0-9]{4})").matcher(dd_mm_yyyy == null ? "" : dd_mm_yyyy);
-        if (!m.find()) return -1;
+    /** Days from today to a date written as dd/mm/yyyy, less than zero when it has passed; null if not readable. */
+    static Long daysToDate(String day) {
         try {
-            java.time.LocalDate d = java.time.LocalDate.of(Integer.parseInt(m.group(3)),
-                    Integer.parseInt(m.group(2)), Integer.parseInt(m.group(1)));
-            return java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), d);
-        } catch (Exception e) { return -1; }
+            return java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), java.time.LocalDate.parse(day));
+        } catch (Exception e) { return null; }
     }
 
     /** The things to do, most urgent first. 0 = a service is down, 3 = to be scheduled. */

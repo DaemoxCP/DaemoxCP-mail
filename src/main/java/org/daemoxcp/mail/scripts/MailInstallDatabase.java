@@ -27,18 +27,6 @@ public final class MailInstallDatabase {
 MYSQL_DATA=$(sysrc -n mysql_dbdir 2>/dev/null || true)
 [ -n "$MYSQL_DATA" ] || MYSQL_DATA=/var/db/mysql
 
-mysql_answers() {
-    mysql_attempt=0
-    while [ $mysql_attempt -lt 30 ]; do
-        mysqladmin --no-defaults ping >/dev/null 2>&1 && return 0
-        mysql_attempt=$((mysql_attempt + 1))
-        # Ended by itself: waiting longer changes nothing.
-        if [ $mysql_attempt -ge 5 ] && ! service mysql-server onestatus >/dev/null 2>&1; then return 1; fi
-        sleep 1
-    done
-    return 1
-}
-
 if [ -d "$MYSQL_DATA/mysql" ] && [ -x /usr/local/libexec/mysqld ] && [ -x /usr/local/bin/mysqladmin ]; then
     service mysql-server onestatus >/dev/null 2>&1 || service mysql-server onestart >/dev/null 2>&1 || true
     if ! mysql_answers; then
@@ -46,7 +34,7 @@ if [ -d "$MYSQL_DATA/mysql" ] && [ -x /usr/local/libexec/mysqld ] && [ -x /usr/l
 . Nothing was stopped and nothing was deleted. Its own words:${NC}"
         mysql_words
         echo " \s""" + ASIDE + """
-mv $MYSQL_DATA $MYSQL_DATA.old"
+service mysql-server onestop; mv $MYSQL_DATA $MYSQL_DATA.old"
         exit 1
     fi
     if ! mysql --no-defaults -u root -e "SELECT 1" >/dev/null 2>&1 \\

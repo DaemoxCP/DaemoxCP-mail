@@ -89,7 +89,7 @@ public final class PublicPolicyAccess {
             Report r = repair(Path.of(WebProtection.PUBLIC_DIR), Path.of(WebProtection.POLICY_FILE));
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[PublicPolicyAccess] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+            LOGGER.info(r.outcome() == Outcome.LEFT ? AsItIs.line("PublicPolicyAccess", r.detail()) : line);   // a link or something else of somebody's in their place
         } catch (Throwable t) {
             LOGGER.warning("[PublicPolicyAccess] failed: " + t);
         }

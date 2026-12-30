@@ -46,6 +46,15 @@ public class Fail2banIgnoredTest {
                 !Fail2banJailSettings.sameAddress("10.0.0.10", "10.0.0.1") && !Fail2banJailSettings.sameAddress("10.0.0.0/24", "10.0.0.0/16")
                 && !Fail2banJailSettings.sameAddress("10.0.0.0/24", "10.0.0.0") && !Fail2banJailSettings.sameAddress("::1", "127.0.0.1"));
 
+        System.out.println("\n== What fail2ban answers, without its English sentences ==");
+        check("nothing ignored: an empty list", Fail2banJailSettings.ignoredIn("No IP address/network is ignored").isEmpty() && Fail2banJailSettings.ignoredIn(null).isEmpty());
+        check("  an address, a network and a name", Fail2banJailSettings.ignoredIn("These IP addresses/networks are ignored:\n|- 127.0.0.0/8\n|- ::1\n`- office.example.net")
+                .equals(List.of("127.0.0.0/8", "::1", "office.example.net")));
+        check("  an answer that failed is shown as it is, not as an empty list", Fail2banLiveState.listed("(error: no answer)", Fail2banJailSettings::ignoredIn).equals("(error: no answer)")
+                && Fail2banLiveState.listed("(error: no answer)", Fail2banManager::pathsIn).equals("(error: no answer)"));
+        check("  the files, one after the other", Fail2banLiveState.listed("Current monitored log file(s):\n|- /var/log/maillog\n`- /var/log/other.log", Fail2banManager::pathsIn)
+                .equals("/var/log/maillog, /var/log/other.log"));
+
         System.out.println("\n== Added ==");
         String f = Fail2banJailSettings.withIgnored(FILE, "dovecot", "10.0.0.1", true, FORCE);
         check("beside an address that begins with it: " + line(f, "dovecot"), line(f, "dovecot").equals("ignoreip = 10.0.0.10 10.0.0.1"));
@@ -59,7 +68,7 @@ public class Fail2banIgnoredTest {
         f = Fail2banJailSettings.withIgnored(FILE, "rspamd", "203.0.113.9", true, FORCE);
         check("a jail without a section: one is made at the end", f.startsWith(FILE) && f.endsWith("\n[rspamd]\nignoreip = 127.0.0.0/8 ::1 198.51.100.7 203.0.113.9\n"));
         check("  and in an empty file", Fail2banJailSettings.withIgnored("", "rspamd", "203.0.113.9", true, List.of()).equals("[rspamd]\nignoreip = 203.0.113.9\n"));
-        check("a file that ends at the section's name", Fail2banJailSettings.withIgnored("[a]", "a", "10.1.1.1", true, List.of()).equals("[a]\nignoreip = 10.1.1.1\n"));
+        check("a file that ends at the section's name", Fail2banJailSettings.withIgnored("[a]", "a", "10.1.1.1", true, List.of()).equals("[a]\nignoreip = 10.1.1.1"));
 
         System.out.println("\n== Removed ==");
         String two = FILE.replace("10.0.0.10\n", "10.0.0.10 10.0.0.1, 2001:db8::/64\n");

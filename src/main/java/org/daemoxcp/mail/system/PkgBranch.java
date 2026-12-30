@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -460,7 +461,7 @@ public final class PkgBranch {
             public String read(Path p) {
                 try {
                     if (!Files.isRegularFile(p) || Files.size(p) > 65536) return null;
-                    return Files.readString(p, StandardCharsets.UTF_8);
+                    return FileText.read(p);
                 } catch (Exception e) {
                     return null;
                 }
@@ -488,8 +489,9 @@ public final class PkgBranch {
                     catch (UnsupportedOperationException ignored) { /* not POSIX: only in tests */ }
                 }
                 // The temporary file starts with a dot: if it were left there, pkg would not read it.
+                p = org.daemoxcp.mail.util.LinkTarget.of(p);
                 Path tmp = p.getParent().resolve("." + p.getFileName() + ".tmp");
-                Files.writeString(tmp, content, StandardCharsets.UTF_8);
+                Files.write(tmp, FileText.bytes(content));
                 try { Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--")); }
                 catch (UnsupportedOperationException ignored) { /* not POSIX: only in tests */ }
                 Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

@@ -50,7 +50,7 @@ public final class Fail2banOpenConnections {
      */
     static String actionText() {
         return marker() + ", to its jail's ports.\n"
-            + "# Rewritten at every start while this line is the first: to keep a pf.local of your own, remove it.\n"
+            + "# What you change here stays, and the panel's page shows it.\n"
             + "#\n"
             + "# pf blocks a banned address's new connections; the ones it has open would go on. The program\n"
             + "# closes them, never one to SSH. It runs only when the address went in the table, and always ends\n"
@@ -76,7 +76,7 @@ public final class Fail2banOpenConnections {
     static String scriptText() {
         return "#!/bin/sh\n"
             + marker() + ".\n"
-            + "# Rewritten at every start while the line above is there: to keep a program of your own, remove it.\n"
+            + "# What you change here stays, and the panel's page shows it.\n"
             + """
             #
             # Usage: close-connections <address> <ports> [<protocol>]
@@ -169,14 +169,14 @@ public final class Fail2banOpenConnections {
      * false when it already was, or is someone else's.
      */
     public static synchronized boolean ensure() throws IOException {
-        Path actionDir = actionLocal.getParent();
-        boolean installed = Files.isDirectory(actionDir, LinkOption.NOFOLLOW_LINKS);
-        String oldAction = AcmeKeys.read(actionLocal, MAX);
-        boolean foreign = Files.exists(actionLocal, LinkOption.NOFOLLOW_LINKS)
-                && (oldAction == null || !oldAction.startsWith(marker()));
-        if (!installed) {
+        ensureScript();
+        return ensureAction();
+    }
+
+    static synchronized void ensureScript() throws IOException {
+        if (!installed()) {
             removeOwn(script, 2);
-            return removeOwn(actionLocal, 1);
+            return;
         }
         Path dir = script.getParent();
         if (Files.isSymbolicLink(dir)) throw new IOException(dir + " is a link");
@@ -184,38 +184,35 @@ public final class Fail2banOpenConnections {
             Files.createDirectories(dir);
             Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxr-xr-x"));
         }
-        String oldScript = AcmeKeys.read(script, MAX);
-        boolean scriptOwn = !Files.exists(script, LinkOption.NOFOLLOW_LINKS)
-                || oldScript != null && oldScript.lines().skip(1).findFirst().orElse("").startsWith(marker());
-        if (scriptOwn && !scriptText().equals(oldScript)) {
-            MailCertificate.atomic(script, scriptText(), "rwxr-xr-x");
-            LOGGER.info("[Fail2banOpenConnections] DONE: " + script + " written");
-        }
-        if (foreign) {
-            LOGGER.warning("[Fail2banOpenConnections] " + actionLocal + " is not the panel's: left as it is, and a"
+        String old = AcmeKeys.read(script, MAX);
+        boolean own = !Files.exists(script, LinkOption.NOFOLLOW_LINKS)
+                || old != null && old.lines().skip(1).findFirst().orElse("").startsWith(marker());
+        if (!own || scriptText().equals(old)) return;
+        MailCertificate.atomic(script, scriptText(), "rwxr-xr-x");
+        LOGGER.info("[Fail2banOpenConnections] DONE: " + script + " written");
+    }
+
+    static synchronized boolean ensureAction() throws IOException {
+        if (!installed()) return removeOwn(actionLocal, 1);
+        String old = AcmeKeys.read(actionLocal, MAX);
+        if (Files.exists(actionLocal, LinkOption.NOFOLLOW_LINKS) && (old == null || !old.startsWith(marker()))) {
+            LOGGER.info("[Fail2banOpenConnections] " + actionLocal + " is not the panel's: left as it is, and a"
                     + " banned address's open connections are not closed");
             return false;
         }
-        if (actionText().equals(oldAction)) return false;
+        if (actionText().equals(old)) return false;
         MailCertificate.atomic(actionLocal, actionText(), "rw-r--r--");
         LOGGER.info("[Fail2banOpenConnections] DONE: " + actionLocal + " written");
         return true;
     }
+
+    /** fail2ban is there: without it neither file is wanted. */
+    static boolean installed() { return Files.isDirectory(actionLocal.getParent(), LinkOption.NOFOLLOW_LINKS) && Files.exists(Path.of(Fail2banClient.PATH)); }
 
     /** One of the two files removed while it is the panel's: its marker on that line (1 or 2). */
     private static boolean removeOwn(Path f, int line) throws IOException {
         String text = AcmeKeys.read(f, MAX);
         if (text == null || !text.lines().skip(line - 1).findFirst().orElse("").startsWith(marker())) return false;
         return Files.deleteIfExists(f);
-    }
-
-    /** {@link #ensure}, its failure only in the log: true when fail2ban must reload. */
-    public static boolean ensureQuietly() {
-        try {
-            return ensure();
-        } catch (Exception e) {
-            LOGGER.warning("[Fail2banOpenConnections] Not set up: " + e.getMessage());
-            return false;
-        }
     }
 }

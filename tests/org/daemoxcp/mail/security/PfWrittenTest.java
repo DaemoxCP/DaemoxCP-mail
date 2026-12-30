@@ -34,10 +34,21 @@ public class PfWrittenTest {
         return new PfPolicy.Ports(new TreeSet<>(ssh), new TreeSet<>(services));
     }
 
+    static void others(String mode, String mine, String right) throws Exception {
+        check("others can write it (" + mode + "): not read in, those of before stay", stays(mine, right));
+        check("  and it is said, with how to put it right", PfWritten.localRefused(mine).contains(mode) && PfWritten.localRefused(mine).contains("chmod 644 " + PfWritten.local));
+    }
+
+    /** What pf accepted before is still what pf.conf reads in. */
+    static boolean stays(String mine, String right) throws Exception {
+        PfWritten.Whole w = PfWritten.withLocal(mine);
+        return w.pfConf().endsWith("\n" + PfWritten.include(PfWritten.accepted()) + "\n") && !w.refused().isEmpty() && Files.readString(PfWritten.accepted()).equals(right);
+    }
+
     static boolean newRules(String text, String mine) throws Exception {
         Files.writeString(PfWritten.local, text);
         PfWritten.Whole w = PfWritten.withLocal(mine);
-        return w.news() && w.refused().isEmpty() && w.pfConf().endsWith(PfWritten.include(PfWritten.local) + "\n") && Files.readString(PfWritten.accepted()).equals(text);
+        return w.news() && w.refused().isEmpty() && w.pfConf().endsWith(PfWritten.include(PfWritten.accepted()) + "\n") && Files.readString(PfWritten.accepted()).equals(text);
     }
 
     public static void main(String[] args) throws Exception {
@@ -73,12 +84,43 @@ public class PfWrittenTest {
 
             System.out.println("3. the fingerprints kept");
             for (int port = 3001; port <= 3008; port++) PfWritten.add(PfPolicy.render(ports(List.of(), List.of(port)), null));
-            check("five", Files.readAllLines(PfWritten.file()).size() == 5);
-            check("the oldest went", Boolean.FALSE.equals(PfWritten.is(mine)));
+            check("two: the one before, and the one that takes its place", Files.readAllLines(PfWritten.file()).size() == 2);
+            check("the oldest went: put back by somebody, it is theirs", Boolean.FALSE.equals(PfWritten.is(mine)) && !PfPolicy.panels(mine));
             check("the newest is there", Boolean.TRUE.equals(PfWritten.is(PfPolicy.render(ports(List.of(), List.of(3008)), null))));
+            String newest = PfPolicy.render(ports(List.of(), List.of(3008)), null);
+            PfWritten.settle(mine);
+            check("a text that is not among them settles nothing", Files.readAllLines(PfWritten.file()).size() == 2);
+            PfWritten.settle(newest);
+            check("pf took the newest: it is the only one", Files.readAllLines(PfWritten.file()).equals(List.of(PfWritten.print(newest))));
             PfWritten.add(mine);
             PfWritten.add(mine);
             check("the same one twice is kept once", Files.readAllLines(PfWritten.file()).stream().filter(PfWritten.print(mine)::equals).count() == 1);
+
+            System.out.println("3b. what somebody wrote in its comments");
+            String first = "# the panel's\n# one\nblock in all\n\n# two\npass in proto tcp to port { 22 } keep state\npass in proto tcp to port { 80, 443 } keep state\n";
+            String theirs = "# the panel's\n# one\nblock in all\n\n# my office\npass in proto tcp to port { 22 } keep state\n# the shop\npass in proto tcp to port { 80, 443 } keep state\n# last\n";
+            check("the same text drawn again: theirs, as it was", PfWritten.withComments(first, first, theirs).replace("\n\n", "\n").equals(theirs.replace("\n\n", "\n")));
+            String more = PfWritten.withComments(first.replace("80, 443", "443, 2096").replace("# one\n", "# one, today\n"), first, theirs);
+            check("another list of ports: each comment above the line it was above, the panel's new one with them",
+                    more.contains("# one, today\n") && more.contains("# my office\npass in proto tcp to port { 22 }") && more.contains("# the shop\npass in proto tcp to port { 443, 2096 }") && more.endsWith("# last\n"));
+            check("  the panel's comment they took away stays away", !more.contains("# two\n"));
+            String without = PfWritten.withComments("# the panel's\n# one\nblock in all\n", first, theirs);
+            check("the line it was above is gone: the comment stays, at the end", without.contains("# the shop\n") && without.contains("# my office\n"));
+            check("the rules are never touched", PfWritten.rules(more).equals(PfWritten.rules(first.replace("80, 443", "443, 2096"))));
+            check("no drawing kept: the panel's text", PfWritten.withComments(first, theirs).equals(first));
+            PfWritten.drew(first);
+            check("with one", PfWritten.withComments(first, theirs).contains("# my office\n"));
+            check("the same but for spaces and empty lines", PfWritten.same(first, first.replace("\n\n", "\n").replace("in all", "in  all")) && !PfWritten.same(first, theirs));
+            check("a pf.conf was written here before", PfWritten.wroteOne());
+            PfWritten.forget();
+            check("  and taken back: as if none had been", !PfWritten.wroteOne() && PfWritten.withComments(first, theirs).equals(first));
+            check("a version that kept nothing, and a port the panel opens now taken away: somebody's",
+                    PfWritten.plausible(first, java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)) && !PfWritten.plausible(first.replace("80, 443", "443"), java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)));
+            String limited = "pass in proto tcp to port { 22 } keep state (max-src-conn 5)\n";
+            check("  or a rule on SSH's own port added by hand", !PfWritten.plausible(first + limited, java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)));
+            check("  or the panel's line for SSH twice, once with another port", !PfWritten.plausible(first + "pass in proto tcp to port { 22, 8022 }" + PfPolicy.OPEN_BEFORE + "\n",
+                    java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)));
+            PfWritten.add(mine);
 
             System.out.println("4. the administrator's own rules");
             PfWritten.local = dir.resolve("pf.conf.local");
@@ -87,7 +129,7 @@ public class PfWrittenTest {
             Files.writeString(PfWritten.local, right);
             Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString("rw-r--r--"));
             PfWritten.Whole with = PfWritten.withLocal(mine);
-            check("there: read in, on the last line, and new" + with.refused(), with.pfConf().startsWith(mine) && with.pfConf().endsWith("\n" + PfWritten.include(PfWritten.local) + "\n") && with.news() && with.refused().isEmpty());
+            check("there: read in, on the last line, and new" + with.refused(), with.pfConf().startsWith(mine) && with.pfConf().endsWith("\n" + PfWritten.include(PfWritten.accepted()) + "\n") && with.news() && with.refused().isEmpty());
             check("  kept as pf accepted it, root's alone", Files.readString(PfWritten.accepted()).equals(right) && PosixFilePermissions.toString(Files.getPosixFilePermissions(PfWritten.accepted())).equals("rw-------"));
             check("  the second time it is not new", PfWritten.withLocal(mine).equals(new PfWritten.Whole(with.pfConf(), false, "")));
             check("  the line taken out again: the panel's rules alone", PfWritten.rules(PfWritten.withoutLocal(with.pfConf())).equals(PfWritten.rules(mine)));
@@ -114,21 +156,25 @@ public class PfWrittenTest {
             PfWritten.withLocal(mine);
             for (String mode : List.of("rw-rw-r--", "rw-r--rw-")) {
                 Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString(mode));
-                check("others can write it (" + mode + "): not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
+                others(mode, mine, right);
             }
-            check("  and what was kept of it is gone", !Files.exists(PfWritten.accepted()));
             Files.setPosixFilePermissions(PfWritten.local, PosixFilePermissions.fromString("rw-r--r--"));
             PfWritten.owner = "nobody-" + PfWritten.owner;
-            check("somebody else's: not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
+            check("somebody else's: not read in, those of before stay", stays(mine, right));
             PfWritten.owner = Files.getOwner(dir).getName();
             Path elsewhere = Files.move(PfWritten.local, dir.resolve("elsewhere"));
             Files.createSymbolicLink(PfWritten.local, elsewhere);
-            check("a link: not read in", PfWritten.withLocal(mine).pfConf().equals(mine));
+            check("a link: not read in, those of before stay", stays(mine, right));
             Files.delete(PfWritten.local);
             Files.move(elsewhere, PfWritten.local);
-            PfWritten.withLocal(mine);
+            Files.writeString(PfConfFile.path(), PfWritten.withLocal(mine).pfConf());
             Files.delete(PfWritten.local);
-            check("taken away: gone, what was kept of it too, and pf to be told", PfWritten.withLocal(mine).equals(new PfWritten.Whole(mine, true, "")) && !Files.exists(PfWritten.accepted()));
+            check("taken away: no more in pf.conf", PfWritten.withLocal(mine).equals(new PfWritten.Whole(mine, false, "")));
+            check("  the copy stays while the pf.conf on the disk reads it: pf refuses one that reads a file that is not there", Files.exists(PfWritten.accepted())
+                    && PfConfFile.refused(Files.readString(PfConfFile.path())).isEmpty());
+            Files.writeString(PfConfFile.path(), mine);
+            PfWritten.withLocal(mine);
+            check("  then it goes", !Files.exists(PfWritten.accepted()));
         } finally {
             PfConfFile.conf = realConf;
             PfWritten.local = realLocal;

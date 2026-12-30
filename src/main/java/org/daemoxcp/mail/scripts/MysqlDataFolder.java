@@ -22,6 +22,9 @@ public final class MysqlDataFolder {
 # the next attempt goes on from there or begins again. root has its password ($MYSQL_ROOT_PASSWORD) from the start.
 make_mysql_data() {
     mysql_new="$MYSQL_DATA/.being-made"
+    mysql_say="$MYSQL_DATA.first"
+    # Left there only by a cut: the power, a kill
+    rm -rf "$mysql_say"
     [ -d "$MYSQL_DATA/mysql" ] && return 0
     [ -d "$MYSQL_DATA" ] || install -d -o mysql -g mysql -m 750 "$MYSQL_DATA" || return 1
     if [ ! -e "$mysql_new/.whole" ]; then
@@ -33,14 +36,17 @@ make_mysql_data() {
             return 1
         fi
         echo "Making MySQL's data folder..."
-        install -d -o mysql -g mysql -m 750 "$mysql_new" || return 1
-        # root's password in a file that only mysql reads, never among a program's arguments, and gone however this ends
+        # mkdir and chown -h follow no link that the user mysql, whose folder this is, could have put there
+        mkdir -m 750 "$mysql_new" && chown -h mysql:mysql "$mysql_new" || return 1
+        # root's password in a file that only root writes and mysql reads, beside MySQL's folder, where only root writes:
+        # never among a program's arguments, and gone however this ends
         (
-            trap 'rm -f "$mysql_new/.root.sql"' EXIT
+            mkdir -m 710 "$mysql_say" || exit 1
+            trap 'rm -rf "$mysql_say"' EXIT
             trap 'exit 1' HUP INT TERM
-            ( umask 077; printf "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '%s';\\n" "$MYSQL_ROOT_PASSWORD" > "$mysql_new/.root.sql" ) || exit 1
-            chown mysql:mysql "$mysql_new/.root.sql" || exit 1
-            /usr/local/libexec/mysqld --initialize-insecure --init-file="$mysql_new/.root.sql" --user=mysql --basedir=/usr/local \\
+            ( umask 027; printf "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '%s';\\n" "$MYSQL_ROOT_PASSWORD" > "$mysql_say/root.sql" ) || exit 1
+            chgrp mysql "$mysql_say" "$mysql_say/root.sql" || exit 1
+            /usr/local/libexec/mysqld --initialize-insecure --init-file="$mysql_say/root.sql" --user=mysql --basedir=/usr/local \\
                 --datadir="$mysql_new" --innodb-data-home-dir="$mysql_new" --innodb-log-group-home-dir="$mysql_new"
         )
         mysql_made=$?
@@ -50,7 +56,7 @@ make_mysql_data() {
             return 1
         fi
         sync
-        touch "$mysql_new/.whole" || return 1
+        mkdir "$mysql_new/.whole" || return 1
     fi
     for mysql_file in "$mysql_new"/*; do
         [ "${mysql_file##*/}" = mysql ] && continue
@@ -60,6 +66,23 @@ make_mysql_data() {
     mv "$mysql_new/mysql" "$MYSQL_DATA/" || return 1
     rm -rf "$mysql_new"
     chmod 750 "$MYSQL_DATA"
+}
+
+# mysql_answers: 0 once MySQL answers; 1 once its process has been gone for five seconds. As long as it lives it is waited
+# for, up to ten minutes: stopped by a power cut it puts its databases right before it answers and before it writes its
+# number, and "service mysql-server status" calls it "not running" all that time (measured, 29/12/2026).
+mysql_answers() {
+    mysql_waited=0
+    mysql_gone=0
+    while [ "$mysql_waited" -lt 600 ]; do
+        /usr/local/bin/mysqladmin --no-defaults ping >/dev/null 2>&1 && return 0
+        if pgrep -j none -x mysqld >/dev/null; then mysql_gone=0; else mysql_gone=$((mysql_gone + 1)); fi
+        [ "$mysql_gone" -lt 5 ] || return 1
+        mysql_waited=$((mysql_waited + 1))
+        [ "$mysql_waited" -ne 20 ] || echo "MySQL is still starting: after a sudden stop it puts its databases right first, and that can take minutes..."
+        sleep 1
+    done
+    return 1
 }
 
 # mysql_words: why MySQL does not start: the first two errors of its last start, the ones the others come from. A folder with no database but MySQL's own, left

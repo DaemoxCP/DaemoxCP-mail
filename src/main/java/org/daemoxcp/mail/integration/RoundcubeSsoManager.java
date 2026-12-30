@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.integration;
 
+import org.daemoxcp.mail.util.FileText;
+
 import javax.crypto.*;
 import javax.crypto.spec.*;
 import java.io.*;
@@ -239,7 +241,10 @@ public class RoundcubeSsoManager {
      * Install SSO plugin in Roundcube
      * Always overwrites existing plugin to ensure it's up-to-date
      */
-    public InstallResult installPlugin() {
+    public InstallResult installPlugin() { return installPlugin(this::configure); }
+
+    /** The same, with what brings Roundcube's own configuration up to date: at a start, only while nobody changed it by hand. */
+    public InstallResult installPlugin(Runnable configuration) {
         InstallResult result = new InstallResult();
 
         try {
@@ -256,17 +261,13 @@ public class RoundcubeSsoManager {
             // (its class has that name) it goes away, and in Roundcube's configuration it takes the current name.
             for (String old : org.daemoxcp.mail.system.LegacyNames.oldNamesOf("roundcubePlugin", PLUGIN)) {
                 Path oldPhp = Paths.get(ROUNDCUBE_PLUGINS, old, old + ".php");
-                if (Files.isRegularFile(oldPhp, LinkOption.NOFOLLOW_LINKS) && Files.readString(oldPhp).contains("class " + old + " extends rcube_plugin"))
+                if (Files.isRegularFile(oldPhp, LinkOption.NOFOLLOW_LINKS) && FileText.read(oldPhp).contains("class " + old + " extends rcube_plugin"))
                     org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), "rm", "-rf", "--", ROUNDCUBE_PLUGINS + "/" + old);
             }
 
             writePluginFiles(Paths.get(ROUNDCUBE_PLUGINS), generatePluginPhp(), generatePluginConfig(),
                     org.daemoxcp.mail.system.RoundcubeUser.runtimeGroup());
             LOGGER.fine("[SSO] Plugin files written");
-
-            // Enable plugin in Roundcube config
-            enablePluginInConfig();
-            LOGGER.fine("[SSO] Plugin enabled in Roundcube config");
 
             // The automatic emptying in the webmail settings: first the plugin's files, then the block that turns it on
             boolean cleanupChanged = false;
@@ -276,14 +277,9 @@ public class RoundcubeSsoManager {
                 LOGGER.warning("[SSO] The automatic emptying plugin could not be written: " + e.getMessage());
             }
 
-            // Webmail password changes go through the panel (hash + encrypted copy together)
-            if (panelPort > 0) {
-                boolean changed = WebmailPasswordConfig.ensure(Paths.get(ROUNDCUBE_CONFIG), panelPort,
-                        org.daemoxcp.mail.security.PanelSecrets.webmailKey());
-                LOGGER.fine("[SSO] Webmail password changes routed through the panel" + (changed ? " (config updated)" : ""));
-                // With opcache.validate_timestamps=0 PHP-FPM would keep the previous configuration
-                if (changed || cleanupChanged) org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), "service", "php_fpm", "reload");
-            }
+            configuration.run();
+            // With opcache.validate_timestamps=0 PHP-FPM would keep the previous files
+            if (cleanupChanged) reloadPhp();
 
             result.success = true;
             result.message = org.daemoxcp.mail.i18n.I18n.tr("server.sso.installed");
@@ -578,7 +574,7 @@ class daemoxcp_mail_sso extends rcube_plugin
         return String.format("""
 <?php
 // DaemoxCP Mail SSO Configuration
-// DO NOT EDIT - Generated automatically
+// Part of DaemoxCP Mail, like its own program: it is put back as it was at each start.
 
 $config['daemoxcp_mail_sso_secret'] = '%s';
 $config['daemoxcp_mail_sso_enabled'] = true;
@@ -586,59 +582,57 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
 """, base64Secret, TOKEN_EXPIRY_SECONDS) + vault;
     }
 
-    /**
-     * Enable plugin in Roundcube config
-     */
+    /** config.inc.php with the plugins turned on, and the change of the password that goes through the panel; the same text when it is so. */
+    public String configured(String config) {
+        String next = withPlugin(config);
+        return panelPort > 0 ? WebmailPasswordConfig.apply(next, panelPort, org.daemoxcp.mail.security.PanelSecrets.webmailKey()) : next;
+    }
+
+    /** What a way back to a panel of before 1.1.0 left of the panel's lines there: taken away before anybody asks who wrote them. */
+    public static void withoutLeftover() {
+        try {
+            WebmailPasswordConfig.withoutLeftover(Paths.get(ROUNDCUBE_CONFIG));
+        } catch (Exception e) {
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[SSO] the lines an older panel left were not taken away: " + e.getMessage());
+        }
+    }
+
+    /** The same, written. Never an error of its own: said in the log. */
+    public void configure() {
+        try {
+            enablePluginInConfig();
+            if (panelPort > 0 && WebmailPasswordConfig.ensure(Paths.get(ROUNDCUBE_CONFIG), panelPort, org.daemoxcp.mail.security.PanelSecrets.webmailKey())) reloadPhp();
+        } catch (Exception e) {
+            LOGGER.warning("[SSO] Roundcube's configuration was not brought up to date: " + e.getMessage());
+        }
+    }
+
+    private static void reloadPhp() { org.daemoxcp.mail.util.Shell.run(Duration.ofSeconds(60), "service", "php_fpm", "reload"); }
+
     private void enablePluginInConfig() throws Exception {
         Path configPath = Paths.get(ROUNDCUBE_CONFIG);
         if (!Files.exists(configPath)) {
             throw new Exception("Roundcube config not found");
         }
+        String before = FileText.read(configPath), config = withPlugin(before);
+        if (config.equals(before)) LOGGER.fine("[SSO] Plugin already enabled in config");
+        else replaceKeepingRights(configPath, config);
+    }
 
-        String before = Files.readString(configPath);
-        String config = before;
+    /** config.inc.php with the panel's plugin in the list of plugins; the same text when it is there. Pure. */
+    static String withPlugin(String config) {
         // The plugin with the previous name in the plugin list: it becomes the current one, in the same place.
         for (String old : org.daemoxcp.mail.system.LegacyNames.oldNamesOf("roundcubePlugin", PLUGIN))
             config = config.replace("'" + old + "'", "'" + PLUGIN + "'");
-
-        // Check if plugin already enabled
-        if (config.contains("daemoxcp_mail_sso")) {
-            LOGGER.fine("[SSO] Plugin already enabled in config");
-            if (!config.equals(before)) replaceKeepingRights(configPath, config);
-            return; // Already enabled
-        }
-
-        // Find plugins array and add our plugin
-        // Handle both syntaxes: array('...') and ['...']
-        if (config.contains("$config['plugins']")) {
-            // Try modern syntax first: $config['plugins'] = [
-            if (config.contains("['plugins'] = [")) {
-                config = config.replaceFirst(
-                    "(\\$config\\['plugins'\\]\\s*=\\s*\\[)",
-                    "$1\n    'daemoxcp_mail_sso',"
-                );
-            }
-            // Try array() syntax: $config['plugins'] = array('
-            else if (config.contains("['plugins'] = array(")) {
-                // Handle: array('first' -> array('daemoxcp_mail_sso', 'first'
-                config = config.replaceFirst(
-                    "(\\$config\\['plugins'\\]\\s*=\\s*array\\()'",
-                    "$1'daemoxcp_mail_sso', '"
-                );
-                // Handle: array( with newline
-                if (!config.contains("daemoxcp_mail_sso")) {
-                    config = config.replaceFirst(
-                        "(\\$config\\['plugins'\\]\\s*=\\s*array\\()",
-                        "$1'daemoxcp_mail_sso', "
-                    );
-                }
-            }
-        } else {
-            // Add plugins config
-            config += "\n\n// DaemoxCP Mail SSO Plugin\n$config['plugins'] = ['daemoxcp_mail_sso'];\n";
-        }
-
-        replaceKeepingRights(configPath, config);
+        if (config.contains(PLUGIN)) return config;
+        if (!config.contains("$config['plugins']"))
+            return config + "\n\n// DaemoxCP Mail SSO Plugin\n$config['plugins'] = ['" + PLUGIN + "'];\n";
+        // Both forms: $config['plugins'] = [ ... and = array( ..., with the first name on the same line or on the next one
+        if (config.contains("['plugins'] = ["))
+            return config.replaceFirst("(\\$config\\['plugins'\\]\\s*=\\s*\\[)", "$1\n    '" + PLUGIN + "',");
+        String next = config.replaceFirst("(\\$config\\['plugins'\\]\\s*=\\s*array\\()'", "$1'" + PLUGIN + "', '");
+        return next.contains(PLUGIN) ? next
+                : next.replaceFirst("(\\$config\\['plugins'\\]\\s*=\\s*array\\()", "$1'" + PLUGIN + "', ");
     }
 
     /**
@@ -651,7 +645,7 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
                 java.nio.file.attribute.PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!now.isRegularFile()) throw new IOException(file + " is not a file");
         org.daemoxcp.mail.security.RootOnlyPath.replace(file.getParent(), file.getFileName().toString(),
-                text.getBytes(StandardCharsets.UTF_8), now.owner(), now.group(), now.permissions());
+                FileText.bytes(text), now.owner(), now.group(), now.permissions());
     }
 
     /**
@@ -674,7 +668,7 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
 
             // Check if plugin enabled in config
             if (Files.exists(Paths.get(ROUNDCUBE_CONFIG))) {
-                String config = Files.readString(Paths.get(ROUNDCUBE_CONFIG));
+                String config = FileText.read(Paths.get(ROUNDCUBE_CONFIG));
                 status.pluginEnabled = config.contains("daemoxcp_mail_sso");
             }
 

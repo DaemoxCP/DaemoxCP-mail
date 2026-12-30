@@ -513,11 +513,6 @@
         }
 
         // Date and time in the page's language, in the viewer's time zone: `15 mag 2026, 16:08`
-        function formatPanelDate(date) {
-            if (!date) return '';
-            return date.toLocaleString(window.I18N_LANG, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-        }
-
         // Updates the two prominent boxes "Last/Next rotation"
         // The scheduler lives inside the panel's web server. Saying "it runs while the panel
         // is on" is a generic warning that hands the reader the task of going to check
@@ -586,7 +581,7 @@
                     const fakeDate = new Date(lastTs.getTime() - (Date.now() - referenceNowMs));
                     relText = formatRelativeTime(fakeDate);
                 }
-                let html = '<strong>' + formatPanelDate(lastTs) + '</strong>' +
+                let html = '<strong>' + panelDateTime(lastTs) + '</strong>' +
                     '<div class="small text-muted">' + relText + '</div>';
                 if (showFixButtons) {
                     html += '<div class="mt-2 d-flex gap-1 flex-wrap">';
@@ -634,10 +629,10 @@
                     // the first check. What was missing was not the mechanism, it was saying so.
                     nextEl.innerHTML = '<strong>' + escHtml(t('dns.due')) + '</strong> '
                         + '<span class="badge bg-warning text-dark ms-1">' + escHtml(t('dns.nextCheck')) + '</span>'
-                        + '<div class="small text-muted">' + escHtml(t('dns.dueWas', { date: formatPanelDate(nextTs), rel: formatRelativeTime(nextTs), days: interval })) + ' '
+                        + '<div class="small text-muted">' + escHtml(t('dns.dueWas', { date: panelDateTime(nextTs), rel: formatRelativeTime(nextTs), days: interval })) + ' '
                         + escHtml(t('dns.dueHow')) + ' ' + autoStartSentence(data) + '</div>';
                 } else {
-                    nextEl.innerHTML = '<strong>' + formatPanelDate(nextTs) + '</strong>' +
+                    nextEl.innerHTML = '<strong>' + panelDateTime(nextTs) + '</strong>' +
                         '<div class="small text-muted">' + escHtml(t('dns.relEvery', { rel: formatRelativeTime(nextTs), days: interval })) + '</div>';
                 }
             } else {
@@ -701,7 +696,7 @@
                     const lastHere = pickTs(data, 'last_rotation_at');
                     const nextHere = pickTs(data, 'next_rotation_at');
                     if (lastHere) {
-                        html += escHtml(t('dns.lastWas', { date: formatPanelDate(lastHere) })) + ' ';
+                        html += escHtml(t('dns.lastWas', { date: panelDateTime(lastHere) })) + ' ';
                     } else if (data.last_rotation_at) {
                         html += escHtml(t('dns.lastWas', { date: data.last_rotation_at })) + ' ';
                     } else {
@@ -715,9 +710,9 @@
                                  ? ' (' + escHtml(t('dns.newSelector')) + ' <code>' + escHtml(data.rotation_pending_selector) + '</code>)' : '')
                              + ': ' + escHtml(t('dns.nextAfter'));
                     } else if (whenHere === 'due') {
-                        html += escHtml(t('dns.dueAt', { date: nextHere ? formatPanelDate(nextHere) : data.next_rotation_at }));
+                        html += escHtml(t('dns.dueAt', { date: nextHere ? panelDateTime(nextHere) : data.next_rotation_at }));
                     } else if (data.next_rotation_at) {
-                        html += escHtml(t('dns.nextAt', { date: nextHere ? formatPanelDate(nextHere) : data.next_rotation_at }));
+                        html += escHtml(t('dns.nextAt', { date: nextHere ? panelDateTime(nextHere) : data.next_rotation_at }));
                     }
                     // The flag arrives with the response; the global remains only as a fallback so as
                     // not to change behavior if the field were missing.

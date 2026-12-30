@@ -161,7 +161,9 @@ public final class AcmeUser {
             Report r = migrate(Places.real(), new RealServices());
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[AcmeUser] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+            if (r.outcome() == Outcome.BOTH_PLACES) LOGGER.info(org.daemoxcp.mail.system.AsItIs.line("AcmeUser", r.detail()));
+            else if (r.outcome() == Outcome.DONE) LOGGER.info(line);
+            else LOGGER.warning(line);
         } catch (Throwable t) {
             LOGGER.warning("[AcmeUser] failed: " + t);
         }
@@ -219,7 +221,7 @@ public final class AcmeUser {
         try {
             Path dir = at.backupDir().resolve("acme-" + LocalDate.now(ZoneOffset.UTC));
             Files.createDirectories(dir);
-            Files.writeString(dir.resolve(name), content, StandardCharsets.UTF_8);
+            Files.write(dir.resolve(name), org.daemoxcp.mail.util.FileText.bytes(content));
         } catch (IOException e) {
             LOGGER.warning("[AcmeUser] cannot keep a copy of " + name + ": " + e.getMessage());
         }
@@ -239,17 +241,27 @@ public final class AcmeUser {
         }
 
         @Override public String rootCrontab() {
-            Shell.Result r = Shell.run(SHORT, "crontab", "-l", "-u", "root");
-            if (r.success()) return r.output();
-            // Without a cron for root, crontab exits 1 and says so.
-            return r.output().contains("no crontab") ? "" : null;
+            try {
+                // Through a file: what a program writes is read as UTF-8, and a letter of another kind in somebody's own line would be lost.
+                Path tmp = TemporaryFiles.file(TemporaryFiles.system(), "daemoxcp-mail-crontab", "");
+                try {
+                    Shell.Result r = Shell.run(SHORT, "/bin/sh", "-c", "exec crontab -l -u root > \"$1\"", "sh", tmp.toString());
+                    if (r.success()) return org.daemoxcp.mail.util.FileText.read(tmp);
+                    // Without a cron for root, crontab exits 1 and says so.
+                    return r.output().contains("no crontab") ? "" : null;
+                } finally {
+                    Files.deleteIfExists(tmp);
+                }
+            } catch (IOException e) {
+                return null;
+            }
         }
 
         @Override public boolean writeRootCrontab(String content) {
             try {
                 Path tmp = TemporaryFiles.file(TemporaryFiles.system(), "daemoxcp-mail-crontab", "");
                 try {
-                    Files.writeString(tmp, content.endsWith("\n") || content.isEmpty() ? content : content + "\n", StandardCharsets.UTF_8);
+                    Files.write(tmp, org.daemoxcp.mail.util.FileText.bytes(content.endsWith("\n") || content.isEmpty() ? content : content + "\n"));
                     return Shell.run(SHORT, "crontab", "-u", "root", tmp.toString()).success();
                 } finally {
                     Files.deleteIfExists(tmp);

@@ -54,6 +54,30 @@ public final class RspamdUser {
         return null;
     }
 
+    /**
+     * Whether the line of rc.conf is the panel's matter, by what it says ("" when it is not there) and by who runs the main
+     * process (null: nobody). Without the line and with a user that is neither root nor Rspamd's, somebody gave it another way.
+     */
+    static boolean looksAfter(String line, String main) {
+        return !line.isEmpty() || "root".equals(main) || USER.equals(main);
+    }
+
+    /**
+     * For the page's button, before {@link #ensureAtBoot()}: another value, or the line taken away. Rspamd may still run with the
+     * value of before, and then the line is all that is missing: without it the next restart would be root's.
+     */
+    static void takeOver() throws Exception {
+        String main = mainUser();
+        if (USER.equals(main)) {
+            Shell.run(Duration.ofSeconds(10), "sysrc", "rspamd_user=" + USER);
+            return;
+        }
+        boolean another = !"root".equals(main);
+        if (another && !stop()) throw new java.io.IOException("rspamd, running as " + main + ", did not stop");   // with the setting it started with
+        Shell.run(Duration.ofSeconds(10), "sysrc", "-x", "rspamd_user");
+        if (another) restart();
+    }
+
     public static void ensureAtBoot() {
         try {
             if (!Files.isExecutable(Path.of("/usr/local/bin/rspamd"))) return;

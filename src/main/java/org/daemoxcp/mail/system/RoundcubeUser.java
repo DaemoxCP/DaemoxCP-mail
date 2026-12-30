@@ -1,10 +1,10 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -160,9 +160,9 @@ public final class RoundcubeUser {
              + "pw usershow " + USER + " >/dev/null 2>&1 || pw useradd " + USER + " -g " + GROUP
              + " -d /nonexistent -s /usr/sbin/nologin -c \"Roundcube webmail\"\n"
              + "mkdir -p " + FPM_DIR + "\n"
-             + "# The socket's group: roundcube and nginx's www, nobody else; the socket's folder, roundcube's.\n"
+             + "# The socket's group: roundcube and nginx's www; the socket's folder, roundcube's.\n"
              + "pw groupshow " + SOCKET_GROUP + " >/dev/null 2>&1 || pw groupadd " + SOCKET_GROUP + "\n"
-             + "pw groupmod " + SOCKET_GROUP + " -M " + USER + "," + WEB_GROUP + "\n"
+             + "pw groupmod " + SOCKET_GROUP + " -m " + USER + "," + WEB_GROUP + "\n"
              + "install -d -o " + USER + " -g " + SOCKET_GROUP + " -m 750 " + FPM_RUN_DIR + "\n"
              + "cat > " + FPM_DIR + "/" + POOL + ".conf << 'ROUNDCUBE_POOL'\n" + poolConf(null) + "ROUNDCUBE_POOL\n"
              + "chown root:" + GROUP + " " + FPM_DIR + "/" + POOL + ".conf\n"
@@ -228,8 +228,8 @@ public final class RoundcubeUser {
     static boolean migrated(Places at) {
         try {
             Path pool = at.fpmDir().resolve(POOL + ".conf");
-            return Files.isRegularFile(pool, LinkOption.NOFOLLOW_LINKS)
-                    && PanelMarker.writtenByPanel(Files.readString(pool, StandardCharsets.UTF_8));
+            return Files.isRegularFile(pool)
+                    && PanelMarker.writtenByPanel(FileText.read(pool));
         } catch (IOException e) {
             return false;
         }
@@ -389,7 +389,7 @@ public final class RoundcubeUser {
         List<FileEdit> l = new ArrayList<>();
         Path php = at.newsyslogDir().resolve("php-errors.conf");
         if (Files.isRegularFile(php, LinkOption.NOFOLLOW_LINKS)) {
-            String before = Files.readString(php, StandardCharsets.UTF_8);
+            String before = FileText.read(php);
             String after = before.replaceAll("(?m)^(" + Pattern.quote(at.phpErrorsLog().toString()) + "\\s+)www:www(\\s)",
                     "$1" + USER + ":" + GROUP + "$2")
                     // The flags of the line as the panel wrote it until 16/12/2026 (phpErrorsRotationLine says why);
@@ -400,8 +400,8 @@ public final class RoundcubeUser {
         }
         Path rc = at.newsyslogDir().resolve("roundcube.conf");
         if (Files.isRegularFile(rc, LinkOption.NOFOLLOW_LINKS) && Files.isRegularFile(at.rotationSample())) {
-            String before = Files.readString(rc, StandardCharsets.UTF_8);
-            if (before.equals(Files.readString(at.rotationSample(), StandardCharsets.UTF_8)))
+            String before = FileText.read(rc);
+            if (before.equals(FileText.read(at.rotationSample())))
                 l.add(new FileEdit(rc, before, roundcubeRotation().replace(ROUNDCUBE_DIR, at.roundcubeDir().toString())));
         }
         return l;
@@ -555,8 +555,11 @@ public final class RoundcubeUser {
             Report r = migrate(Places.real(), new RealServices());
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[RoundcubeUser] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE || r.outcome() == Outcome.REPAIRED) LOGGER.info(line);
-            else LOGGER.warning(line);
+            switch (r.outcome()) {
+                case NGINX_UNREADABLE, NOT_ANSWERING, ROLLED_BACK -> LOGGER.warning(line);
+                case DONE, REPAIRED -> LOGGER.info(line);
+                default -> LOGGER.info(AsItIs.line("RoundcubeUser", r.detail()));   // somebody's pool, or no webmail of the panel's
+            }
         } catch (Throwable t) {
             LOGGER.warning("[RoundcubeUser] failed: " + t);
         }
@@ -584,7 +587,7 @@ public final class RoundcubeUser {
 
         if (!Files.isRegularFile(wwwFile, LinkOption.NOFOLLOW_LINKS))
             return new Report(Outcome.NOT_INSTALLED, wwwFile + " is missing: no php-fpm pool for the webmail, nothing changed");
-        String wwwBefore = Files.readString(wwwFile, StandardCharsets.UTF_8);
+        String wwwBefore = FileText.read(wwwFile);
         List<Pool> pools = pools(wwwBefore);
         if (pools.size() != 1 || !"www".equals(pools.get(0).name()) || !"www".equals(pools.get(0).get("user"))
                 || pools.get(0).get("listen") == null)
@@ -638,7 +641,7 @@ public final class RoundcubeUser {
             Map<Path, String> touched = new LinkedHashMap<>();
             for (Site s : webmail) touched.putIfAbsent(s.file(), null);
             for (Path f : touched.keySet()) {
-                String before = Files.readString(f, StandardCharsets.UTF_8);
+                String before = FileText.read(f);
                 FileEdit e = new FileEdit(f, before, repointed(before, oldPass));
                 e.apply(); edits.push(e);
             }
@@ -678,14 +681,16 @@ public final class RoundcubeUser {
      * If it is different someone wrote it, and it is not touched. null: nothing to report.
      */
     private static String wwwPoolBack(Places at, Path wwwFile, Services sv) throws IOException {
-        if (!Files.isRegularFile(wwwFile, LinkOption.NOFOLLOW_LINKS)) {
+        if (!Files.exists(wwwFile, LinkOption.NOFOLLOW_LINKS)) {
             new FileEdit(wwwFile, null, wwwPlaceholder()).apply();
             return "replaced: it was missing";
         }
-        String w = Files.readString(wwwFile, StandardCharsets.UTF_8);
+        if (!Files.isRegularFile(wwwFile)) return wwwFile + " is not a file: left as it is";
+        String w = FileText.read(wwwFile);
         if (pools(w).isEmpty()) return null;
+        if (Files.isSymbolicLink(wwwFile)) return wwwFile + " is a link to a file with a pool of its own: left as it is, php-fpm runs it";
         Path sample = at.fpmDir().resolve("www.conf.default");
-        if (!Files.isRegularFile(sample) || !w.equals(Files.readString(sample, StandardCharsets.UTF_8)))
+        if (!Files.isRegularFile(sample) || !w.equals(FileText.read(sample)))
             return wwwFile + " defines a pool again and is not the package's www.conf.default: left as it is, php-fpm runs it";
         FileEdit e = new FileEdit(wwwFile, w, wwwPlaceholder());
         e.apply();

@@ -126,7 +126,7 @@
         // The time of a check, in the panel's language, with seconds: two checks in the same minute can be
         // told apart, and the screen reader reads again a sentence that has changed.
         function addrTime() {
-            return new Date().toLocaleTimeString(window.I18N_LANG, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            return panelTime();
         }
 
         function addrSetLast(text, cls) {
@@ -209,7 +209,7 @@
         function addrCopy(btn) {
             const value = btn.dataset.copy || '';
             const done = () => { panelIconText(btn, 'fa-check', t('addr.copied')); setTimeout(() => { panelIconText(btn, 'fa-copy', t('addr.copy')); }, 2000); };
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(done).catch(() => {});
+            panelCopy(value, done);
         }
 
         // The panel of the current step: the explanation and ONE button.

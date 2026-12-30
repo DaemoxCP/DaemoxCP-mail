@@ -232,7 +232,7 @@ public final class ReportSender {
             if (id <= 0) return r.put("success", false).put("error", I18n.tr("server.rp.createFailed"));
             PeriodicReport.storeSetting("report_from", address);
             return r.put("success", true).put("alreadyExisted", false).put("id", id)
-                    .put("note", I18n.tr("server.rp.created"));
+                    .put("note", I18n.tr(org.daemoxcp.mail.security.PasswordCopies.kept() ? "server.rp.created" : "server.rp.createdNoCopy"));
         } catch (Exception e) {
             return r.put("success", false).put("error", I18n.tr("server.rp.createError", java.util.Map.of("m", org.daemoxcp.mail.util.ErrorText.detail("ReportSender", e))));
         }

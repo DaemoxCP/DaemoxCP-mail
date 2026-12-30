@@ -1,8 +1,8 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -44,7 +44,7 @@ public final class PostfixDane {
     enum Action { NOTHING, APPLY, LEFT_ALONE, NO_RESOLVER }
 
     /**
-     * What to do. level, dns: Postfix's values (postconf -h); localResolver: the first nameserver of
+     * What to do. level, dns: Postfix's values (postconf -x -h); localResolver: the first nameserver of
      * /etc/resolv.conf is 127.0.0.1 or ::1; validates: that resolver validates DNSSEC. Pure function.
      */
     static Action decide(String level, String dns, boolean localResolver, boolean validates) {
@@ -80,11 +80,12 @@ public final class PostfixDane {
     public static void ensureAtBoot() {
         try {
             if (!Files.isExecutable(Path.of(POSTCONF))) return;
-            Shell.Result level = Shell.run(Duration.ofSeconds(15), POSTCONF, "-h", LEVEL);
+            // -x: since Postfix 3.11 the value nobody set is an expression on compatibility_level, that means nothing or "may"
+            Shell.Result level = Shell.run(Duration.ofSeconds(15), POSTCONF, "-x", "-h", LEVEL);
             Shell.Result dns = Shell.run(Duration.ofSeconds(15), POSTCONF, "-h", DNS);
             if (!level.success() || !dns.success()) return;
             Path resolv = Path.of("/etc/resolv.conf");
-            boolean local = Files.isRegularFile(resolv) && localResolver(Files.readString(resolv, StandardCharsets.UTF_8));
+            boolean local = Files.isRegularFile(resolv) && localResolver(FileText.read(resolv));
             Action a = decide(level.outputTrim(), dns.outputTrim(), local, local && validates());
             switch (a) {
                 case NOTHING -> { }

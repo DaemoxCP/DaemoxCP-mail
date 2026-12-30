@@ -33,7 +33,7 @@ final class RequestFilters {
     static final String CONFIRMATION_HEADER = "X-Panel-Confirmation";
 
     /** Where accessAllowed leaves the action of the request it has read (from the body, for a POST). */
-    private static final String ACTION_ATTRIBUTE = "daemoxcp.mail.action";
+    static final String ACTION_ATTRIBUTE = "daemoxcp.mail.action";
 
     /** The header of the response that refuses a change during a scheduled restart: the pages reread the banner. */
     static final String RESTART_HEADER = "X-Panel-Restart";

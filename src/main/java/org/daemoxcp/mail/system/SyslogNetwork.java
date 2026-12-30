@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -34,7 +35,7 @@ public final class SyslogNetwork {
     static final String MESSAGES = "/var/log/messages";
 
     /** An active line that sends the logs to another machine: "selector @host". */
-    private static final Pattern FORWARD = Pattern.compile("^[^#]*\\s@\\S");
+    static final Pattern FORWARD = Pattern.compile("^[^#]*\\s@\\S");
 
     private SyslogNetwork() {}
 
@@ -45,7 +46,7 @@ public final class SyslogNetwork {
     /** Pure function: the current flags (sysrc -n) and the lines of syslog.conf. */
     static Decision decide(String flags, List<String> confLines) {
         String f = flags == null ? "" : flags.trim().replaceAll("\\s+", " ");
-        if (f.equals("-ss") || f.matches("(.* )?-s( .*)? -s( .*)?") || f.matches("(.* )?-ss( .*)?"))
+        if (closed(f))
             return new Decision(Action.NOTHING, "syslogd already opens no network socket");
         if (!f.equals("-s"))
             return new Decision(Action.LEFT_ALONE, "syslogd_flags is '" + f + "', not FreeBSD's default: left as it is");
@@ -55,13 +56,18 @@ public final class SyslogNetwork {
         return new Decision(Action.APPLY, "syslogd listens on UDP 514 without needing it");
     }
 
+    /** These flags open no network socket. */
+    static boolean closed(String flags) {
+        return flags.equals("-ss") || flags.matches("(.* )?-s( .*)? -s( .*)?") || flags.matches("(.* )?-ss( .*)?");
+    }
+
     static List<String> confLines() throws Exception {
         List<String> out = new ArrayList<>();
-        for (String f : CONF_FILES) if (Files.isRegularFile(Path.of(f))) out.addAll(Files.readAllLines(Path.of(f)));
+        for (String f : CONF_FILES) if (Files.isRegularFile(Path.of(f))) out.addAll(FileText.lines(Path.of(f)));
         for (String d : CONF_DIRS) {
             if (!Files.isDirectory(Path.of(d))) continue;
             try (var s = Files.list(Path.of(d))) {
-                for (Path p : s.filter(x -> x.toString().endsWith(".conf")).sorted().toList()) out.addAll(Files.readAllLines(p));
+                for (Path p : s.filter(x -> x.toString().endsWith(".conf")).sorted().toList()) out.addAll(FileText.lines(p));
             }
         }
         return out;

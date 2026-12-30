@@ -94,7 +94,6 @@ public final class SoftwareVersions {
     private static final Pattern VALID_VERSION = Pattern.compile("[0-9A-Za-z.+_,:~-]{1,40}");
     private static final Pattern VALID_PATH = Pattern.compile("/[0-9A-Za-z._/+-]{1,200}");
     private static final String V = "(\\d[0-9A-Za-z.+_~-]*)";
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     /** Always with the seconds: toString() omits them when they are zero, and the page cuts them by position. */
     private static final DateTimeFormatter INSTANT = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ssXXX");
 
@@ -350,7 +349,7 @@ public final class SoftwareVersions {
                 if (m.group(2) != null) {
                     try {
                         LocalDate d = LocalDate.parse(m.group(2), DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH));
-                        r.put("detail", I18n.tr("server.ver.released", java.util.Map.of("date", String.valueOf(d.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))))));
+                        r.put("detail", I18n.tr("server.ver.released", java.util.Map.of("date", I18n.date(d))));
                     } catch (Exception ignored) { /* the date is an extra */ }
                 }
             } else if (!pkg.isEmpty()) {
@@ -359,7 +358,7 @@ public final class SoftwareVersions {
             return r;
         }
 
-        String data(Instant i) { return i.atZone(s.zone()).format(DATE_TIME); }
+        String data(Instant i) { return I18n.dateTime(i.atZone(s.zone()), false); }
     }
 
     private static JSONObject entry(String key, String name, String role) {

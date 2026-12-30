@@ -10,6 +10,7 @@ import org.daemoxcp.mail.security.AcmeManager;
 import org.daemoxcp.mail.security.AuthStore;
 import org.daemoxcp.mail.security.DnsRecordsGenerator;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -42,6 +43,7 @@ final class SettingsHandlers {
         try {
             String method = exchange.getRequestMethod();
             if ("GET".equals(method)) {
+                org.daemoxcp.mail.system.HandPlaces.follow("pop3");
                 response.put("success", true).put("enabled", org.daemoxcp.mail.system.Pop3.wanted());
             } else if ("POST".equals(method)) {
                 JSONObject req = new JSONObject(server.readRequestBodyWithLimit(exchange));
@@ -76,6 +78,41 @@ final class SettingsHandlers {
     }
 
     /**
+     * GET: what Postfix does with the mail while Rspamd is stopped, as main.cf says now (SpamFilterStopped).
+     * POST {"waits": bool}: the administrator's choice.
+     */
+    void handleApiFilterStopped(HttpExchange exchange) throws IOException {
+        JSONObject response = new JSONObject();
+        try {
+            String method = exchange.getRequestMethod();
+            if ("POST".equals(method)) {
+                JSONObject req = new JSONObject(server.readRequestBodyWithLimit(exchange));
+                if (!(req.opt("waits") instanceof Boolean waits)) {
+                    server.sendJsonError(exchange, 400, I18n.tr("server.badRequest"));
+                    return;
+                }
+                String problem = org.daemoxcp.mail.system.SpamFilterStopped.choose(waits);
+                server.audit.logAudit(problem == null ? "FILTER_STOPPED_CHOICE" : "FILTER_STOPPED_CHOICE_FAILED", server.getClientIp(exchange),
+                        waits ? "mail=waits" : "mail=passes_unchecked");
+                if (problem != null) {
+                    SSLMailServer.LOGGER.warning("[SpamFilterStopped] the administrator's choice was not applied: " + problem);
+                    response.put("error", org.daemoxcp.mail.system.SpamFilterStopped.notApplied());
+                }
+            } else if (!"GET".equals(method)) {
+                exchange.getResponseHeaders().set("Allow", "GET, POST");
+                server.sendJsonError(exchange, 405, I18n.tr("server.methodNotAllowed"));
+                return;
+            }
+            response.put("success", !response.has("error"))
+                    .put("now", org.daemoxcp.mail.system.SpamFilterStopped.status(server.rspamdManager.isRunning()));
+        } catch (Exception e) {
+            SSLMailServer.LOGGER.warning("[SpamFilterStopped] request failed: " + e.getMessage());
+            response = new JSONObject().put("success", false).put("error", I18n.tr("server.filterStopped.notRead"));
+        }
+        server.sendJsonResponse(exchange, response);
+    }
+
+    /**
      * GET: the chosen family (or null) and the one in use. POST {"family": "both"|"ipv4"|"ipv6", "confirmed": bool}:
      * applies it (IpFamily.choose). Without confirmation, if there are warnings, it returns them and changes nothing.
      */
@@ -89,7 +126,8 @@ final class SettingsHandlers {
                     ? null : exchange.getRemoteAddress().getAddress().getHostAddress();
             if ("GET".equals(method)) {
                 org.daemoxcp.mail.system.IpFamily.Family c = org.daemoxcp.mail.system.IpFamily.chosen();
-                response.put("success", true).put("chosen", c == null ? JSONObject.NULL : c.key)
+                response.put("success", true).put("byHand", c != null && org.daemoxcp.mail.system.HandPlaces.theirs("families"))
+                        .put("chosen", c == null ? JSONObject.NULL : c.key)
                         .put("effective", org.daemoxcp.mail.system.IpFamily.effective().key);
                 // ?family=...: the warnings that choice would give, without making it. The guide's checkbox "Mail
                 // also comes in over IPv6" puts them in its single confirmation, before applying.
@@ -580,6 +618,12 @@ final class SettingsHandlers {
                             .put("step", "Postfix main.cf (myhostname)")
                             .put("success", postfixOk)
                             .put("detail", postfixOk ? I18n.tr("server.hostname.postfixUpdated", Map.of("name", newHostname)) : I18n.tr("server.hostname.fileWriteFailed")));
+                    // The MTA-STS policy names this server: with the old name, senders that keep to it would not deliver.
+                    JSONObject policy = org.daemoxcp.mail.system.WebProtection.policyRenamed(oldHostname);
+                    if (policy != null) steps.put(new JSONObject()
+                            .put("step", "MTA-STS policy (mx)")
+                            .put("success", policy.optBoolean("success", false))
+                            .put("detail", policy.optBoolean("success", false) ? I18n.tr("server.hostname.policyUpdated", Map.of("name", newHostname)) : policy.optString("error")));
 
                     // Step 4: Clean stale MySQL settings
                     boolean cleanOk = false;
@@ -769,7 +813,7 @@ final class SettingsHandlers {
         try {
             Path mainCf = Path.of("/usr/local/etc/postfix/main.cf");
             if (!Files.exists(mainCf)) return "";
-            List<String> lines = Files.readAllLines(mainCf);
+            List<String> lines = FileText.lines(mainCf);
             for (String line : lines) {
                 String trimmed = line.trim();
                 if (trimmed.startsWith("myhostname") && trimmed.contains("=")) {
@@ -795,7 +839,7 @@ final class SettingsHandlers {
             Path mainCf = Path.of("/usr/local/etc/postfix/main.cf");
             if (!Files.exists(mainCf)) return false;
 
-            List<String> lines = Files.readAllLines(mainCf);
+            List<String> lines = FileText.lines(mainCf);
             List<String> updated = new ArrayList<>();
             boolean foundMyhostname = false;
             boolean foundMydomain = false;

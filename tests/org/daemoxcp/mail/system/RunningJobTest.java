@@ -54,6 +54,8 @@ public class RunningJobTest {
             check("the refused one still has no log", logs(dir).size() == 1 && refused.finishedAt == 0);
 
             System.out.println("\n== Who holds the turn ==");
+            // The name of a job is shown in the reader's language: said here which one
+            org.daemoxcp.mail.i18n.I18n.setProcessLanguage("en");
             JSONObject free = UpdateManager.packageTurn();
             check("free: nothing running", free.optBoolean("success") && !free.optBoolean("running") && !free.has("who"));
             check("a job takes the turn", PackageQueue.take("srch-2", "check for updates") == null);

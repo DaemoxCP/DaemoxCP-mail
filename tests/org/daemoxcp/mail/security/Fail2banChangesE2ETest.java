@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.system.JailSection;
 import org.daemoxcp.mail.util.Shell;
 
 import java.nio.file.Files;
@@ -81,6 +82,17 @@ public class Fail2banChangesE2ETest {
             check("  and every one of before", before.stream().allMatch(b -> after.stream().anyMatch(x -> Fail2banJailSettings.sameAddress(x, b))));
             check("  one of them never banned", m.settings.removeIgnoreIp(jail, "203.0.113.1").success && reload()
                     && !m.settings.getIgnoreIps(jail).contains("203.0.113.1") && m.settings.getIgnoreIps(jail).contains("203.0.113.10"));
+
+            // A name somebody has written in the jail's own list, by hand: fail2ban takes it, the page adds addresses only.
+            String name = "friend.example.net";
+            Path own = files.stream().filter(f -> { try { return JailSection.value(Files.readString(f), jail, "ignoreip") != null; } catch (Exception e) { return false; } }).reduce((x, y) -> y).orElseThrow();
+            String said = Files.readString(own);
+            Files.writeString(own, JailSection.with(said, jail, "ignoreip", List.of(String.join(" ", JailSection.value(said, jail, "ignoreip")).trim() + " " + name)));
+            check("a name somebody has put there: read", reload() && m.settings.getIgnoreIps(jail).containsAll(List.of(name, "203.0.113.10")));
+            check("  an address added beside it: both stay, after fail2ban has read its files again", m.settings.addIgnoreIp(jail, "203.0.113.20").success && reload()
+                    && m.settings.getIgnoreIps(jail).containsAll(List.of(name, "203.0.113.20")));
+            check("  a name that is not there: refused", !m.settings.removeIgnoreIp(jail, "other.example.net").success && !m.settings.removeIgnoreIp(jail, name + ";id").success);
+            check("  this one taken away", m.settings.removeIgnoreIp(jail, name).success && reload() && !m.settings.getIgnoreIps(jail).contains(name) && m.settings.getIgnoreIps(jail).contains("203.0.113.20"));
 
             System.out.println("\n== 2. A filter ==");
             Path file = files.stream().filter(f -> { try { return Files.readString(f).contains("[" + jail + "]"); } catch (Exception e) { return false; } }).findFirst().orElseThrow();

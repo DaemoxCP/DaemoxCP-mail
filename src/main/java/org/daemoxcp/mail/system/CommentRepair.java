@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.AddressBans;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -111,7 +111,7 @@ public final class CommentRepair {
                 if (!Files.isRegularFile(p)) continue;
                 // A link is followed: the file to fix is the one it points to.
                 Path real = p.toRealPath();
-                String before = Files.readString(real, StandardCharsets.UTF_8);
+                String before = FileText.read(real);
                 String after = repaired(before, pairs);
                 if (after.equals(before)) continue;
                 PanelMarker.replaceKeeping(real, after);

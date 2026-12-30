@@ -2,6 +2,8 @@ package org.daemoxcp.mail.system;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.daemoxcp.mail.webserver.Access;
 
@@ -84,6 +86,19 @@ public class RestartLockTest {
             Files.deleteIfExists(dir);
         }
 
+        // Every reading of the processes in the code says whose they are, root's or the server's own: by its name alone, a
+        // program of any user or jail is taken for the system's (29/12/2026), but the start script's, which only
+                // decides whether the Java of before is put back.
+        List<String> byName = new ArrayList<>();
+        java.util.regex.Pattern reading = java.util.regex.Pattern.compile("pgrep(?:\", \"| )-[^\n]{0,60}"), says = java.util.regex.Pattern.compile("U(?:\", \"| )0|j(?:\", \"| )none|-F");
+        try (java.util.stream.Stream<Path> all = Files.walk(Path.of("src/main/java"))) {
+            for (Path f : all.filter(x -> x.toString().endsWith(".java") && !x.endsWith("PanelRcScript.java")).toList())
+                for (String l : Files.readString(f).split("\n")) {
+                    java.util.regex.Matcher m = reading.matcher(l);
+                    if (!l.strip().startsWith("*") && !l.strip().startsWith("//") && !l.strip().startsWith("/*") && m.find() && !says.matcher(m.group()).find()) byName.add(f.getFileName() + ": " + m.group());
+                }
+        }
+        check("no process is looked for by its name alone" + (byName.isEmpty() ? "" : ": " + byName), byName.isEmpty());
         check("the state's two constants: none is known, unknown is not", RestartLock.State.NONE.known() && !RestartLock.State.NONE.scheduled()
                 && !RestartLock.State.UNKNOWN.known());
         System.out.println(failed == 0 ? "\nAll checks passed." : "\n" + failed + " checks FAILED.");

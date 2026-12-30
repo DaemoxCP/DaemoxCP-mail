@@ -3,11 +3,11 @@ package org.daemoxcp.mail.system;
 import org.daemoxcp.mail.security.Fail2banClient;
 import org.daemoxcp.mail.database.SqlCatalog;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -119,7 +119,8 @@ public final class PublicSurfaceRename {
                 Report r = migrate(at, new RealServices());
                 if (r.outcome() == Outcome.NOTHING) continue;
                 String line = "[PublicSurfaceRename] " + r.outcome() + ": " + r.detail();
-                if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+                if (r.outcome() == Outcome.NGINX_UNREADABLE || r.outcome() == Outcome.ROLLED_BACK) LOGGER.warning(line);
+                else LOGGER.info(r.outcome() == Outcome.DONE ? line : AsItIs.line("PublicSurfaceRename", r.detail()));
             }
         } catch (Throwable t) {
             LOGGER.warning("[PublicSurfaceRename] failed: " + t);
@@ -142,7 +143,7 @@ public final class PublicSurfaceRename {
         boolean folderMoves = oldFolder != null && exists(oldFolder);
         Path defaultNewConf = at.defaultNginxFolder().resolve(NEW_NAME + ".conf");
         boolean staleDefault = oldFolder != null && exists(defaultNewConf)
-                && citesFolder(Files.readString(defaultNewConf, StandardCharsets.UTF_8), oldFolder);
+                && citesFolder(FileText.read(defaultNewConf), oldFolder);
         if (!exists(oldJail) && !exists(oldFilter) && oldLogs.isEmpty() && !exists(defaultConf) && !folderMoves && !staleDefault)
             return new Report(Outcome.NOTHING, "");
 
@@ -165,7 +166,7 @@ public final class PublicSurfaceRename {
             Set<Path> stale = new LinkedHashSet<>();
             for (String f : folders) {
                 Path c = Path.of(f).resolve(NEW_NAME + ".conf");
-                if (exists(c) && citesFolder(Files.readString(c, StandardCharsets.UTF_8), oldFolder)) stale.add(c);
+                if (exists(c) && citesFolder(FileText.read(c), oldFolder)) stale.add(c);
             }
             if (staleDefault) stale.add(defaultNewConf);
             if (stale.size() > 1)
@@ -190,7 +191,7 @@ public final class PublicSurfaceRename {
         for (Move m : moves) {
             if (!m.from().equals(m.to()) && exists(m.to()))
                 return new Report(Outcome.BOTH_NAMES, "both " + m.from() + " and " + m.to() + " exist: nothing moved");
-            if (m.rewrites() && !PanelMarker.writtenByPanel(Files.readString(m.from(), StandardCharsets.UTF_8)))
+            if (m.rewrites() && !PanelMarker.writtenByPanel(FileText.read(m.from())))
                 return new Report(Outcome.NOT_OURS, m.from() + " was not written by the panel: nothing moved, rename it by hand");
         }
 
@@ -294,7 +295,7 @@ public final class PublicSurfaceRename {
         boolean rewrites() { return rewrite != null; }
 
         void apply() throws IOException {
-            if (rewrite != null) before = Files.readString(from, StandardCharsets.UTF_8);
+            if (rewrite != null) before = FileText.read(from);
             // The file is moved instead of writing a new one: owner and permissions stay.
             if (!from.equals(to)) Files.move(from, to);
             if (rewrite != null) WholeFile.write(to, rewrite.apply(before));

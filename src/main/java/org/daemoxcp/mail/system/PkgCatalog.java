@@ -12,7 +12,6 @@ import java.nio.file.Paths;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -139,7 +138,7 @@ public final class PkgCatalog {
             // A clock slightly behind the server's would give a negative age: it is "today".
             long seconds = Math.max(0, now - published);
             o.put("found", true).put("file", file.toString()).put("published", published)
-             .put("data", DateTimeFormatter.ofPattern(I18n.tr("server.catalog.dateTime")).format(Instant.ofEpochSecond(published).atZone(ZoneId.systemDefault())))
+             .put("data", I18n.dateTime(Instant.ofEpochSecond(published).atZone(ZoneId.systemDefault()), false))
              .put("hours", seconds / 3600).put("days", seconds / 86400);
             if (oldest == null || seconds / 3600 > oldest.getLong("hours")) oldest = o;
         }

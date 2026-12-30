@@ -301,6 +301,18 @@ function panelRefused(data) {
     return true;
 }
 
+// Something copied for whoever asks; done once it is. A browser that does not let it be copied is said: until 29/12/2026 it was
+// silence, and what was pasted afterwards was whatever had been copied before (tests/silent-copies.js looks for it).
+async function panelCopy(text, done) {
+    try {
+        await navigator.clipboard.writeText(text);
+    } catch (e) {
+        panelSay('warning', t('common.notCopied'));
+        return;
+    }
+    if (done) done();
+}
+
 // The outcome of a request, said as what it is: green when the server answered success, red when it did not, with the
 // server's own words (a refusal's summary and its reason, when it gives both). For whoever only says how it went: the
 // kind comes from the answer, never written beside the words. Until 25/12/2026 a service started from Home, the reload

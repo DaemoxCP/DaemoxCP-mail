@@ -154,14 +154,33 @@ public final class BanList {
         Network b = covered(banned);
         int slash = other.indexOf('/');
         byte[] o;
+        int wide;
         try {
             o = InetAddress.ofLiteral(slash < 0 ? other : other.substring(0, slash)).getAddress();
+            wide = slash < 0 ? o.length * 8 : prefix(other.substring(slash + 1), o.length * 8);
         } catch (IllegalArgumentException e) {
             return false;
         }
         if (b == null || o.length != b.address().length) return false;
-        int prefix = Math.min(b.prefix(), slash < 0 ? o.length * 8 : Integer.parseInt(other.substring(slash + 1)));
+        int prefix = Math.min(b.prefix(), wide);
         return java.util.Arrays.equals(network(b.address(), prefix), network(o, prefix));
+    }
+
+    /**
+     * How wide a network of fail2ban's files is: 24, or 255.255.255.0, which fail2ban takes too. Until 29/12/2026 the second
+     * one stopped every ban by hand with an error.
+     */
+    private static int prefix(String written, int all) {
+        if (written.matches("[0-9]{1,3}")) {
+            int n = Integer.parseInt(written);
+            if (n <= all) return n;
+            throw new IllegalArgumentException(written);
+        }
+        byte[] mask = InetAddress.ofLiteral(written).getAddress();
+        int n = 0;
+        while (n < mask.length * 8 && (mask[n / 8] & 0x80 >>> n % 8) != 0) n++;
+        if (mask.length * 8 != all || !java.util.Arrays.equals(network(mask, n), mask)) throw new IllegalArgumentException(written);
+        return n;
     }
 
     /** Addresses that are nobody's to ban: the machine itself, the link, the ones for many. */
@@ -298,10 +317,14 @@ public final class BanList {
         return changed(text, (line, b) -> b != null && b.address().equals(address) ? null : line);
     }
 
-    /** The text as it must be at this moment: the bans that ended taken away, a line that is no ban made a comment. */
+    /**
+     * The text as it must be at this moment: the bans that ended taken away, a line that is no ban made a comment, an
+     * address in the one form the list has. An IPv6 address alone stands for its /64, and pf, which reads the file by
+     * itself at the machine's start, takes a line for what it says.
+     */
     public static String tidy(String text, Instant now) {
         return changed(text, (line, b) -> {
-            if (b != null) return b.endedAt(now) ? null : line;
+            if (b != null) return b.endedAt(now) ? null : line.replaceFirst("[^\\s#]+", Matcher.quoteReplacement(b.address()));
             if (!isStrange(line)) return line;
             String kept = bare(line).replaceAll("[^\\x20-\\x7E]", "?");
             return LEFT_OUT + (kept.length() > 100 ? kept.substring(0, 100) : kept);

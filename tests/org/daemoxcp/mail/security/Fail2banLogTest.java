@@ -183,8 +183,8 @@ public class Fail2banLogTest {
         Path log = Path.of(Fail2banLog.LOG);
         Path copy = Path.of(Fail2banLog.LOG + ".0");
         Fail2banManager manager = new Fail2banManager();
-        String before = String.join(" ", manager.bans.getRecentBans(20).stream()
-                .map(e -> e.timestamp() + "/" + e.action() + "/" + e.jail() + "/" + e.ip()).toList());
+        List<String> before = manager.bans.getRecentBans(20).stream()
+                .map(e -> e.timestamp() + "/" + e.action() + "/" + e.jail() + "/" + e.ip()).toList();
         List<String> old = Files.readAllLines(log, java.nio.charset.StandardCharsets.ISO_8859_1);
         String last = old.isEmpty() ? "" : old.get(old.size() - 1);
         Shell.Result r = Shell.run(Duration.ofSeconds(60), "/usr/sbin/newsyslog", "-F", "-f",
@@ -211,8 +211,11 @@ public class Fail2banLogTest {
                 .filter(l -> l.contains("rollover performed on /var/log/fail2ban.log")).count();
         check("  a line more of fail2ban's goes to the new log (" + rollovers + " rollovers there), none to the copy",
                 rollovers >= 2 && Files.size(copy) == size);
-        String after = String.join(" ", manager.bans.getRecentBans(20).stream()
-                .map(e -> e.timestamp() + "/" + e.action() + "/" + e.jail() + "/" + e.ip()).toList());
-        check("the page's latest bans the same as before, read from the copy", after.equals(before));
+        List<String> after = manager.bans.getRecentBans(20).stream()
+                .map(e -> e.timestamp() + "/" + e.action() + "/" + e.jail() + "/" + e.ip()).toList();
+        int since = 0;   // bans that came during the test, somebody else's
+        while (!before.isEmpty() && since < after.size() && !after.get(since).equals(before.getFirst())) since++;
+        check("the page's latest bans the same as before, read from the copy (" + since + " came meanwhile)",
+                since < 20 && after.subList(since, after.size()).equals(before.subList(0, Math.min(before.size(), 20 - since))));
     }
 }

@@ -118,10 +118,35 @@ migration_lines() {
     grep -nE "^(INFO|WARNING|SEVERE): (\[[A-Za-z0-9]+\] [A-Z_]+: |Renamed |\[CommentRepair\] comments repaired|\[LocalMta\] Postfix is now|\[PostfixAliases\] Auto-fix|Mail stack packages locked at startup)|${LOCAL_MTA_NOTICE}" "$1"
 }
 
+# What the running panel wrote at its last start in the same words is a state of this server: the update did not make it,
+# and going back would not take it away. Its last start begins at the first line below, without which nothing counts as said, and
+# ends when both the web part answers and the thread of the certificates has got to them (boot() reads up to there too).
+said_before() {
+    awk '/^Starting in web-only mode/ { split("", said); on = 1; web = 0; acme = 0; next }
+         /started: the web part answers on port/ { web = 1 }
+         /\[ACME\] Checking certificate status at startup/ { acme = 1 }
+         web && acme { on = 0 }
+         on && /^(WARNING|SEVERE): \[[A-Za-z0-9]+\] / { said[$0] = 1 }
+         END { for (l in said) print l }' "$1"
+}
+
+# The lines of a start (each after its number, and its log's name if there is one) that the file $1 of said_before lacks.
+not_said() {
+    awk -v f="$1" 'BEGIN { while ((getline l < f) > 0) said[l] = 1 }
+                   { t = $0; sub(/^([a-z.-]+:)?[0-9]+:/, "", t) } !(t in said)'
+}
+
+# "--check-log LOG first|second [LOG OF BEFORE]": only the reading, for the tests and to read a start again by hand.
 if [ "${1:-}" = "--check-log" ]; then
-    [ $# -eq 3 ] && [ -f "$2" ] || usage
+    { [ $# -eq 3 ] || { [ $# -eq 4 ] && [ -f "$4" ]; }; } && [ -f "$2" ] || usage
     case $3 in first|second) ;; *) usage ;; esac
     m=$(migration_lines "$2"); b=$(bad_lines "$2")
+    if [ $# -eq 4 ]; then
+        known=$(mktemp /var/tmp/daemoxcp-mail-check.XXXXXXXX) || exit 1
+        said_before "$4" > "$known"
+        m=$(migration_lines "$2" | not_said "$known"); b=$(bad_lines "$2" | not_said "$known")
+        rm -f "$known"
+    fi
     [ -n "$m" ] && printf 'migrations:\n%s\n' "$m"
     [ -n "$b" ] && printf 'lines that stop:\n%s\n' "$b"
     [ -z "$b" ] && { [ "$3" = first ] || [ -z "$m" ]; } && { echo "outcome: go"; exit 0; }
@@ -224,6 +249,27 @@ jar_value() { unzip -p "$1" build-info.properties 2>/dev/null | tr -d '\r' | sed
 # skips its command: never "/dev/null/service.txt".)
 svc_log() { if [ -n "$WORK" ] && [ -d "$WORK" ]; then echo "$WORK/service.txt"; else echo /dev/null; fi; }
 
+# A program of the panel's at work with the jar $1: root's or its web part's user's, on the server itself. Whoever has a user here, or a
+# jail, can start a program with these same words: it is not the panel's, and no update waits for it.
+panel_runs() {
+    for p in $(pgrep -j none -f -- "-jar $1" 2>/dev/null); do
+        case $(ps -o user= -p "$p" 2>/dev/null | tr -d ' ') in root|daemoxcp_mail|mailpanel) return 0 ;; esac
+    done
+    return 1
+}
+
+# A pkg that only reads (the panel's pages and periodic(8) ask it) is over in moments: it is waited for, two minutes at
+# most. One that goes on is somebody's work, and no update starts beside it. Root's only: a user's can have any name.
+PKG_WAIT=120
+pkg_over() {
+    waited=0
+    while pgrep -qU 0 -x 'pkg|pkg-static' 2>/dev/null; do
+        [ $waited -lt $PKG_WAIT ] || return 1
+        [ $waited -gt 0 ] || say "A pkg is running: I wait for it to finish, two minutes at most."
+        sleep 1; waited=$((waited + 1))
+    done
+}
+
 # Stops the panel, with either name, and waits for its java to end.
 stop_panel() {
     for s in daemoxcp_mail mailpanel; do
@@ -231,14 +277,14 @@ stop_panel() {
         service "$s" status >/dev/null 2>&1 && service "$s" stop >> "$(svc_log)" 2>&1
     done
     i=0
-    while [ $i -lt $STOP_TIMEOUT ] && pgrep -qf -- "-jar $JAR"; do
+    while [ $i -lt $STOP_TIMEOUT ] && panel_runs "$JAR"; do
         # A panel stopped during its start could leave its web part running alone (before 1.0.3 the root part
         # stopped it only once it answered), restarted by its daemon(8): after a few seconds its supervisor is
         # stopped too, recognised as the panel does, by its pidfile, its owner and its title.
         [ $i -eq 10 ] && stop_web_leftover
         sleep 1; i=$((i + 1))
     done
-    ! pgrep -qf -- "-jar $JAR"
+    ! panel_runs "$JAR"
 }
 
 stop_web_leftover() {
@@ -337,10 +383,12 @@ light_back() {
 back_folder() {
     BACK_ERROR=
     # The addresses the webmail and the panel refuse, and the program fail2ban keeps them with: a version before 1.0.9 does
-    # not know them, and an address banned now would stay out of the webmail after its ban. One that does makes them again
-    # at its start, from what fail2ban bans then.
-    rm -f /usr/local/libexec/daemoxcp-mail/banned-visitors
-    rm -rf /var/db/daemoxcp-mail/banned
+    # not know them, and an address banned now would stay out of the webmail after its ban. One that does goes on with them:
+    # a file it finds missing would be, for it, one the administrator took away.
+    if ! unzip -l "$WORK/previous.jar" 2>/dev/null | grep -q '/security/BannedVisitors\.class$'; then
+        rm -f /usr/local/libexec/daemoxcp-mail/banned-visitors
+        rm -rf /var/db/daemoxcp-mail/banned
+    fi
     if [ -d "$PANEL_DIR" ]; then
         mv "$PANEL_DIR" "$PANEL_DIR.$1-$STAMP" \
             || { BACK_ERROR="cannot set aside $PANEL_DIR"; return 1; }
@@ -747,10 +795,10 @@ ROOT_DS=$(mount -p | awk '$2 == "/" {print $1}')
 POOL=${ROOT_DS%%/*}
 FREE_KB=$(( $(zfs get -Hp -o value available "$POOL") / 1024 ))
 [ "$FREE_KB" -ge "$MIN_FREE_KB" ] || fail "the pool $POOL has $FREE_KB KiB left, at least $MIN_FREE_KB are needed"
-pgrep -x pkg >/dev/null 2>&1 && fail "a pkg is running: wait for it to finish"
-pgrep -x pkg-static >/dev/null 2>&1 && fail "a pkg-static is running: wait for it to finish"
+# Root's only, the jails' too: a user's program can have any name.
+pkg_over || fail "a pkg is still running: wait for it to finish"
 # Not its "updatesready", which only reads: a page of the panel left on the updates asks it.
-pgrep -lf -- '/usr/sbin/freebsd-update( |$)' 2>/dev/null | grep -qv ' updatesready' && fail "freebsd-update is running: wait for it to finish"
+pgrep -U 0 -lf -- '/usr/sbin/freebsd-update( |$)' 2>/dev/null | grep -qv ' updatesready' && fail "freebsd-update is running: wait for it to finish"
 # A version jump at work, or waiting for its restart: a boot environment made now would hold a system half way between
 # two versions.
 JUMP_STATE=/var/db/daemoxcp-mail/system/version-jump.json
@@ -774,6 +822,8 @@ mkdir -m 700 "$WORK" || fail "cannot create $WORK"
     say "panel folder: $PANEL_DIR"
     say "panel log before: $LOG_BEFORE"
 ) > "$WORK/summary.txt"
+: > "$WORK/said-before.txt"
+[ -f "$LOG_BEFORE" ] && ( said_before "$LOG_BEFORE" ) > "$WORK/said-before.txt"
 say "Panel upgrade from $FROM to $TARGET: everything I see goes into $WORK"
 
 # ------------------------------------------------------------------------------------------------
@@ -814,7 +864,7 @@ state() {
     for s in $(enabled_local | grep -vxE 'mailpanel|daemoxcp_mail' | sort); do
         printf 'service %s: %s\n' "$s" "$(service "$s" status >/dev/null 2>&1 && echo up || echo DOWN)"
     done
-    printf 'mysqld: %s\n' "$(pgrep -q mysqld && echo up || echo DOWN)"
+    printf 'mysqld: %s\n' "$(pgrep -qj none -x mysqld && echo up || echo DOWN)"
     sockstat -46l -P tcp 2>/dev/null | awk 'NR > 1 {a = $6; if (a ~ /:(33060|110|995)$/) next; if (a ~ /^(127\.0\.0\.1|\[::1\]):(24|6379)$/) next; if (a ~ /:3306$/) a = "MySQL 3306"; if (a ~ /:4190$/) a = "ManageSieve 4190"; print "listening port: " a}' | sort -u
     printf 'nginx -t: %s\n' "$(nginx -t >/dev/null 2>&1 && echo ok || echo ERROR)"
     printf 'postfix check: %s\n' "$(postfix check >/dev/null 2>&1 && echo ok || echo ERROR)"
@@ -896,15 +946,15 @@ mailbox_state() {
 # running yet is not down. rc is the /etc/rc that init started, the leader of its session (an "s" in the state): what a
 # script of its leaves in the background keeps the same command and leads nothing. ps's lines on the standard input.
 rc_at_work() {
-    grep -Eq '^ *1 +[A-Za-z][^ ]*s[^ ]* .* /etc/rc autoboot$'
+    grep -Eq '^ *0 +root +1 +[A-Za-z][^ ]*s[^ ]* .* /etc/rc autoboot$'
 }
 
 wait_for_services() {
-    ps -axww -o ppid= -o stat= -o command= | rc_at_work || return 0
+    ps -axww -o jid= -o user= -o ppid= -o stat= -o command= | rc_at_work || return 0
     say "The server is still starting its services: I wait for them, fifteen minutes at most"
     status running snapshot "the server is still starting its services"
     i=0
-    while [ $i -lt 450 ] && ps -axww -o ppid= -o stat= -o command= | rc_at_work; do sleep 2; i=$((i + 1)); done
+    while [ $i -lt 450 ] && ps -axww -o jid= -o user= -o ppid= -o stat= -o command= | rc_at_work; do sleep 2; i=$((i + 1)); done
 }
 
 STEP=snapshot
@@ -972,7 +1022,7 @@ boot first-start start; r=$?
 ( migration_lines "$WORK/first-start.log" ) > "$WORK/first-start-migrations.txt"
 say "First start finished. The migrations:"
 sed 's/^/  /' "$WORK/first-start-migrations.txt"
-( bad_lines "$WORK/first-start.log" ) > "$WORK/first-start-bad.txt"
+( bad_lines "$WORK/first-start.log" | not_said "$WORK/said-before.txt" ) > "$WORK/first-start-bad.txt"
 if [ -s "$WORK/first-start-bad.txt" ]; then
     cat "$WORK/first-start-bad.txt"
     fail "the first start wrote warnings: $(head -2 "$WORK/first-start-bad.txt" | cut -c1-200 | tr '\n' ' ')"
@@ -996,8 +1046,8 @@ status running second_start "a second start, which must find nothing to do"
 boot second-start restart; r=$?
 [ $r -eq 1 ] && fail "the new panel stopped during its second start: $WORK/second-start.log"
 [ $r -eq 2 ] && fail "the new panel's second start did not finish within $BOOT_TIMEOUT s: $WORK/second-start.log"
-( migration_lines "$WORK/second-start.log" ) > "$WORK/second-start-migrations.txt"
-( bad_lines "$WORK/second-start.log" ) > "$WORK/second-start-bad.txt"
+( migration_lines "$WORK/second-start.log" | not_said "$WORK/said-before.txt" ) > "$WORK/second-start-migrations.txt"
+( bad_lines "$WORK/second-start.log" | not_said "$WORK/said-before.txt" ) > "$WORK/second-start-bad.txt"
 if [ -s "$WORK/second-start-migrations.txt" ] || [ -s "$WORK/second-start-bad.txt" ]; then
     cat "$WORK/second-start-migrations.txt" "$WORK/second-start-bad.txt"
     fail "the second start had to be silent: $(cat "$WORK/second-start-migrations.txt" "$WORK/second-start-bad.txt" | head -2 | cut -c1-200 | tr '\n' ' ')"

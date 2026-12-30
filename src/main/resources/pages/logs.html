@@ -135,6 +135,8 @@
                 opt.textContent = log.description;
                 select.appendChild(opt);
             });
+            // The first of the list is the one chosen: its lines are shown at once, not after the first half minute
+            if (!logsAsked) loadLogs();
         });
 
         // ===== Preset filters =====
@@ -197,7 +199,10 @@
             if (event.key === 'Enter') searchLogs();
         }
 
-        function loadLogs() {
+        // An answer that comes after a later question is not shown: the log and the filter are other ones by then
+        let logsAsked = 0;
+
+        function loadLogs(again) {
             const logId = document.getElementById('logSelect').value;
             const filter = document.getElementById('logFilter').value;
             if (!logId) return;
@@ -205,8 +210,12 @@
             let url = '/api/logs?log=' + encodeURIComponent(logId) + '&lines=200';
             if (filter) url += '&filter=' + encodeURIComponent(filter);
 
+            const mine = ++logsAsked;
             fetch(url).then(r => r.json()).then(data => {
+                if (mine !== logsAsked) return;
                 const viewer = document.getElementById('logViewer');
+                // Read again by itself, it stays where the reader is, unless that is the end
+                const stay = again && viewer.scrollTop + viewer.clientHeight < viewer.scrollHeight - 5;
                 // Read again every half minute: a refusal is said in the log's own place, not in a notice each time
                 if (data.success === false) {
                     viewer.innerHTML = '<div class="log-entry log-ERROR">' + escHtml(t('common.error', { message: data.error || data.message || t('common.unknown') })) + '</div>';
@@ -227,7 +236,7 @@
                     return '<div class="log-entry ' + levelClass + '">' + ts + ' ' + proc + escHtml(e.message) + '</div>';
                 }).join('');
 
-                viewer.scrollTop = viewer.scrollHeight;
+                if (!stay) viewer.scrollTop = viewer.scrollHeight;
             });
         }
 
@@ -254,7 +263,7 @@
         }
 
         // Auto-refresh every 30 seconds
-        panelRepeat(loadLogs, 30000);
+        panelRepeat(() => loadLogs(true), 30000);
 
         let csrfToken = document.getElementById('csrf_token').value;
     </script>

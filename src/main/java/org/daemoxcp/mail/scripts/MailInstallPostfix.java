@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.scripts;
 
+import org.daemoxcp.mail.system.SpamFilterStopped;
+
 /**
  * Phase 6 of the mail server's installation script: Postfix, its main.cf and master.cf, its MySQL maps and its
  * compatibility level.
@@ -126,11 +128,13 @@ smtpd_recipient_restrictions =
     reject_non_fqdn_recipient,
     reject_unknown_recipient_domain
 
-# Milter (Rspamd)
-smtpd_milters = inet:127.0.0.1:11332
-non_smtpd_milters = inet:127.0.0.1:11332
+# Milter (Rspamd). While it does not answer the mail waits: "tempfail". The administrator chooses in the panel's Settings,
+# "If the spam filter stops", which writes only this value (SpamFilterStopped). What the server itself writes, the sign-in
+# codes among it, leaves anyway.
+smtpd_milters =\s""" + SpamFilterStopped.MILTER + "\n" + """
+non_smtpd_milters =\s""" + SpamFilterStopped.OWN_LEAVES + "\n" + """
 milter_protocol = 6
-milter_default_action = accept
+milter_default_action =\s""" + SpamFilterStopped.WAITS + "\n" + """
 
 # Limits
 message_size_limit = 52428800

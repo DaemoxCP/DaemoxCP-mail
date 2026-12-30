@@ -58,6 +58,9 @@ public class TerminalPrintsTest {
      */
     static final Pattern PRINT = Pattern.compile("System\\s*\\.\\s*(out|err)\\s*\\.\\s*(print|println|printf|format)\\s*\\(|\\.printStackTrace\\s*\\(\\s*(\\)|System\\s*\\.)");
 
+    /** Lanterna's own wait looks for a key a thousand times a second: 6 % of a processor for a menu left open (29/12/2026). */
+    static final Pattern WAIT = Pattern.compile("\\.(addWindowAndWait|waitUntilClosed|waitForWindowToClose)\\(");
+
     /** The lines of a source that print, each as "line: text". */
     static List<String> prints(String source) {
         List<String> out = new ArrayList<>();
@@ -98,12 +101,14 @@ public class TerminalPrintsTest {
             System.out.println("  run it from the repository's folder");
             System.exit(2);
         }
+        List<String> waits = new ArrayList<>();
         List<String> found = new ArrayList<>();
         java.util.Set<String> keptSeen = new java.util.HashSet<>();
         int read = 0;
         try (Stream<Path> files = Files.walk(root)) {
             for (Path p : files.filter(x -> x.toString().endsWith(".java")).sorted().toList()) {
                 read++;
+                if (WAIT.matcher(Files.readString(p, StandardCharsets.UTF_8)).find()) waits.add(root.relativize(p).toString());
                 if (terminal(p)) continue;
                 String name = root.relativize(p).toString().replace('\\', '/');
                 List<String> kept = KEPT.getOrDefault(name, List.of());
@@ -116,6 +121,8 @@ public class TerminalPrintsTest {
         }
         found.forEach(f -> System.out.println("    " + f));
         check(read + " sources read, outside the terminal's classes no print (" + found.size() + ")", read > 200 && found.isEmpty());
+        check("  every window waits with Page.open: Lanterna's own wait keeps the processor busy " + waits,
+                waits.isEmpty() && WAIT.matcher("gui.addWindowAndWait(w);").find() && WAIT.matcher("w.waitUntilClosed();").find());
         int keptCount = KEPT.values().stream().mapToInt(List::size).sum();
         check("  the prints kept on purpose are still there (" + keptSeen.size() + " of " + keptCount + ")", keptSeen.size() == keptCount);
 

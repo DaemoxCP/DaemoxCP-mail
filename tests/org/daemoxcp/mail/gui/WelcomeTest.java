@@ -71,6 +71,15 @@ public class WelcomeTest {
         check("  Esc is not", new Welcome("T", "Sure?", no, ok).show(gui) == null);
         press(terminal, "", KeyType.ArrowDown, enter);
         check("one of some answers: the second", MenuPages.pick(gui, "T", "Which?", "a", "b", "c") == 1);
+        for (int tabs = 1; tabs <= 4; tabs++) {
+            KeyType[] keys = new KeyType[tabs + 1];
+            java.util.Arrays.fill(keys, tab);
+            keys[tabs] = enter;
+            press(terminal, "", keys);
+            check("  Tab " + tabs + " times: the next one each time, then the first again", MenuPages.pick(gui, "T", "Which?", "a", "b", "c") == tabs % 3);
+        }
+        press(terminal, "", KeyType.ReverseTab, enter);
+        check("  Tab backwards: the last", MenuPages.pick(gui, "T", "Which?", "a", "b", "c") == 2);
         press(terminal, "", esc);
         check("  Esc: none", MenuPages.pick(gui, "T", "Which?", "a", "b", "c") == -1);
         screen.stopScreen();

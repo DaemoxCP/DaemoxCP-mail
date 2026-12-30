@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -85,7 +85,7 @@ public final class NginxMain {
     /** Whether the webmail refuses a banned network: only then a change of the list needs nginx to read it again. */
     public static boolean refusesNetworks() {
         try {
-            return Files.isRegularFile(conf) && Files.readString(conf, StandardCharsets.UTF_8).contains("if ($banned_network)");
+            return Files.isRegularFile(conf) && FileText.read(conf).contains("if ($banned_network)");
         } catch (java.io.IOException e) {
             return false;
         }
@@ -179,7 +179,7 @@ __NOT_PASSED_ON__
     public static String[] webmailCertificate() {
         Path old = conf.resolveSibling("sites-enabled").resolve("roundcube.conf"), file = Files.exists(old) ? old : conf;
         try {
-            return Files.exists(file) ? certificateIn(Files.readString(file, StandardCharsets.UTF_8)) : new String[]{"", ""};
+            return Files.exists(file) ? certificateIn(FileText.read(file)) : new String[]{"", ""};
         } catch (java.io.IOException e) {
             LOGGER.warning("[NginxMain] the webmail's certificate could not be read in " + file + ": " + e.getMessage());
             return new String[]{"", ""};
@@ -208,16 +208,68 @@ __NOT_PASSED_ON__
     }
 
     /**
-     * The new file with the lines other parts of the panel put in the old one: the include of the public surface on
-     * 443 (WebProtection). Rewriting from scratch removed it.
+     * nginx.conf with the webmail's name and certificate, and every other line as it is: in the server block that serves the
+     * webmail, and the certificate also where the panel's block for the other names has the same. Null when there is no such
+     * block, or more than one, or it has a name the panel does not know what to do with. Pure.
      */
-    public static String keepIncludes(String next, String current) {
-        if (current == null || next == null) return next;
-        String folder = WebProtection.PROPOSED_FOLDER;
-        if (!current.contains("include " + folder + "/*.conf;") || next.contains(folder + "/*.conf")) return next;
-        String with = WebProtection.withInclude(next, folder);
-        return with == null ? next : with;
+    public static String withWebmail(String current, String before, String name, String cert, String key) {
+        if (current == null) return null;
+        String[] lines = current.split("\n", -1);
+        int from = -1, to = -1;
+        java.util.List<int[]> blocks = new java.util.ArrayList<>();
+        for (int i = 0; i < lines.length; i++) {
+            if (!lines[i].trim().matches("server\\s*\\{.*")) continue;
+            int depth = 0, end = i;
+            for (; end < lines.length; end++) {
+                String l = lines[end].trim().startsWith("#") ? "" : lines[end];
+                depth += count(l, '{') - count(l, '}');
+                if (depth == 0) break;
+            }
+            if (end == lines.length) return null;
+            blocks.add(new int[]{i, end});
+            for (int k = i; k <= end; k++) if (lines[k].trim().matches("root\\s+\\S*/roundcube(mail)?(/public_html)?/?\\s*;.*")) {
+                if (from >= 0 && from != i) return null;
+                from = i;
+                to = end;
+            }
+            i = end;
+        }
+        if (from < 0) return null;
+        String oldCert = null, oldKey = null;
+        boolean named = false;
+        for (int i = from; i <= to; i++) {
+            String t = lines[i].trim();
+            java.util.regex.Matcher m = DIRECTIVE.matcher(lines[i]);
+            if (t.startsWith("#") || !m.matches()) continue;
+            switch (m.group(2)) {
+                case "server_name" -> {
+                    java.util.List<String> names = new java.util.ArrayList<>(java.util.List.of(m.group(3).split("\\s+")));
+                    int at = names.size() == 1 ? 0 : names.contains(name) ? names.indexOf(name) : names.indexOf(before);
+                    if (named || at < 0) return null;
+                    names.set(at, name);
+                    named = true;
+                    lines[i] = m.group(1) + "server_name " + String.join(" ", names) + ";" + m.group(4);
+                }
+                case "ssl_certificate" -> { oldCert = m.group(3); lines[i] = m.group(1) + "ssl_certificate " + cert + ";" + m.group(4); }
+                case "ssl_certificate_key" -> { oldKey = m.group(3); lines[i] = m.group(1) + "ssl_certificate_key " + key + ";" + m.group(4); }
+                default -> { }
+            }
+        }
+        if (!named || oldCert == null || oldKey == null) return null;
+        for (int[] b : blocks) {
+            if (b[0] == from || java.util.Arrays.stream(lines, b[0], b[1] + 1).noneMatch(l -> l.trim().equals("server_name _;"))) continue;
+            for (int i = b[0]; i <= b[1]; i++) {
+                java.util.regex.Matcher m = DIRECTIVE.matcher(lines[i]);
+                if (!m.matches() || lines[i].trim().startsWith("#")) continue;
+                if (m.group(2).equals("ssl_certificate") && m.group(3).equals(oldCert)) lines[i] = m.group(1) + "ssl_certificate " + cert + ";" + m.group(4);
+                if (m.group(2).equals("ssl_certificate_key") && m.group(3).equals(oldKey)) lines[i] = m.group(1) + "ssl_certificate_key " + key + ";" + m.group(4);
+            }
+        }
+        return String.join("\n", lines);
     }
+
+    private static final java.util.regex.Pattern DIRECTIVE =
+            java.util.regex.Pattern.compile("(\\s*)(server_name|ssl_certificate|ssl_certificate_key)\\s+([^;{}]+?)\\s*;(.*)");
 
     /**
      * The lines missing from a panel file already on the server: server_tokens off in the http block; the
@@ -228,7 +280,10 @@ __NOT_PASSED_ON__
      * address. Null if there is nothing to add, or if the file does not have the shape the panel writes (an http block
      * and a server with the webmail name). Pure function.
      */
-    static String harden(String current, String webmailDomain) {
+    static String harden(String current, String webmailDomain) { return harden(current, webmailDomain, true, true); }
+
+    /** The same, with only the lines the panel added up to 1.0.9 too (first), or only those that came after it (visitorsToo). */
+    private static String harden(String current, String webmailDomain, boolean first, boolean visitorsToo) {
         if (current == null || webmailDomain == null || webmailDomain.isBlank()) return null;
         String[] lines = current.split("\n", -1);
         String nameLine = "server_name " + webmailDomain + ";";
@@ -268,7 +323,10 @@ __NOT_PASSED_ON__
             String t = l.trim();
             if (t.startsWith("listen ") && t.contains("default_server")) defaultServer = true;
         }
-        boolean addDefault = !defaultServer && !listens.isEmpty() && cert != null && key != null;
+        boolean addDefault = first && !defaultServer && !listens.isEmpty() && cert != null && key != null;
+        tokens |= !first;
+        headers |= !first;
+        if (!visitorsToo) visitors = networks = banned = bannedNetwork = notPassedOn = true;
         if (tokens && headers && !addDefault && visitors && networks && banned && bannedNetwork && (notPassedOn || passes < 0)) return null;
 
         StringBuilder out = new StringBuilder();
@@ -324,8 +382,9 @@ __NOT_PASSED_ON__
      */
     public static String write(String next) {
         try {
+            // Tried in nginx's folder also when nginx.conf is a link: what it includes is looked for from there.
             Path candidate = conf.resolveSibling(".nginx.conf.panel-new");
-            Files.writeString(candidate, next, StandardCharsets.UTF_8);
+            Files.write(candidate, FileText.bytes(next));
             Files.setPosixFilePermissions(candidate, PosixFilePermissions.fromString("rw-r--r--"));
             Shell.Result test = Shell.run(Duration.ofSeconds(30), "nginx", "-t", "-c", candidate.toString());
             if (!test.success()) {
@@ -333,7 +392,10 @@ __NOT_PASSED_ON__
                 return "nginx -t refuses it: " + firstLine(test.outputTrim());
             }
             if (Files.exists(conf)) ConfigBackups.copy(conf, StandardCopyOption.COPY_ATTRIBUTES);
-            Files.move(candidate, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            if (Files.isSymbolicLink(conf)) {
+                Files.delete(candidate);
+                WholeFile.write(conf, next);
+            } else Files.move(candidate, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             return null;
         } catch (Exception e) {
             return "nginx.conf not written: " + e.getMessage();
@@ -345,59 +407,144 @@ __NOT_PASSED_ON__
      * version is absent). If something does not match, the previous file and another reload.
      */
     public static void ensureAtBoot() {
+        ensure(true);
+        ensure(false);
+    }
+
+    /** nginx.conf with the lines the panel adds: those of up to 1.0.9 (first), or those that came after. The same text when none is missing. */
+    static String hardened(String current, boolean first) {
+        String domain = org.daemoxcp.mail.Main.dbManager == null ? null : org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain();
+        String next = domain == null || !domain.matches("[A-Za-z0-9.-]{1,253}") ? null : harden(current, domain, first, !first);
+        return next == null ? current : next;
+    }
+
+    /** nginx.conf with those lines, and the panel's in place of the same ones changed by hand: the version told, the webmail's headers. */
+    static String panels(String current) {
+        String next = HandEdits.replaced(hardened(current, true), null, "server_tokens\\s.*", "server_tokens\\s+off\\s*;.*", "server_tokens off;");
+        String domain = org.daemoxcp.mail.Main.dbManager == null ? null : org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain();
+        return domain == null ? next : headers(next, domain);
+    }
+
+    /** The webmail's block with the panel's headers: another value of one gives way to the panel's, one that is missing comes back. Pure. */
+    static String headers(String text, String domain) {
+        java.util.List<String> lines = new java.util.ArrayList<>(java.util.List.of(text.split("\n", -1)));
+        int name = -1, close = -1, depth = 0;
+        for (int i = 0; i < lines.size() && name < 0; i++) if (lines.get(i).trim().equals("server_name " + domain + ";")) name = i;
+        if (name < 0) return text;
+        for (int i = name; i < lines.size() && close < 0; i++) {
+            depth += count(lines.get(i), '{') - count(lines.get(i), '}');
+            if (depth < 0) close = i;
+        }
+        if (close < 0) return text;
+        int last = name;
+        for (String h : HEADERS.lines().filter(l -> l.strip().startsWith("add_header ")).toList()) {
+            String starts = h.strip().substring(0, h.strip().indexOf(' ', 11) + 1).toLowerCase(java.util.Locale.ROOT);
+            int at = -1;
+            for (int i = name; i < close; i++) if (lines.get(i).strip().toLowerCase(java.util.Locale.ROOT).startsWith(starts)) at = i;
+            if (at < 0) { lines.add(at = last + 1, h); close++; }
+            else if (!lines.get(at).strip().equals(h.strip())) lines.set(at, h);
+            last = at;
+        }
+        return String.join("\n", lines);
+    }
+
+    /** The administrator asked for the panel's lines in place of those written by hand. */
+    static void takeOver() throws Exception {
+        String current = FileText.read(conf), next = panels(current);
+        if (next.equals(current)) return;
+        String problem = apply(current, next, org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain(), org.daemoxcp.mail.Main.dbManager.getRoundcubePort().trim());
+        if (problem != null) throw new java.io.IOException(problem);
+    }
+
+    /** Written, read by nginx and tried; put back as it was with a problem, which it says. */
+    private static String apply(String current, String next, String domain, String port) throws Exception {
+        Answer before = ask(domain, port);
+        String problem = write(next);
+        if (problem != null) return problem + ": nothing changed";
+        String check = reloadAndCheck(domain, port, wanted(current, next, before));
+        if (check == null) return null;
+        WholeFile.write(conf, current);
+        NginxReload.run(Duration.ofSeconds(30), "reload");
+        return check + "; nginx.conf put back as it was";
+    }
+
+    static void ensure(boolean first) {
         try {
             if (!Files.isRegularFile(conf) || org.daemoxcp.mail.Main.dbManager == null) return;
             String domain = org.daemoxcp.mail.Main.dbManager.getRoundcubeDomain();
             String port = org.daemoxcp.mail.Main.dbManager.getRoundcubePort();
-            if (domain == null || !domain.matches("[A-Za-z0-9.-]{1,253}") || port == null || !port.trim().matches("[0-9]{1,5}")) return;
-            String current = Files.readString(conf, StandardCharsets.UTF_8);
-            String next = harden(current, domain);
-            if (next == null) return;
+            if (port == null || !port.trim().matches("[0-9]{1,5}")) return;
+            String current = FileText.read(conf);
+            String next = hardened(current, first);
+            if (next.equals(current)) return;
             if (!Shell.run(Duration.ofSeconds(15), "service", "nginx", "status").success()) {
                 LOGGER.info("[NginxMain] nginx is not running: nginx.conf left as it is, retrying at the next start");
                 return;
             }
-            String problem = write(next);
+            String problem = apply(current, next, domain, port.trim());
             if (problem != null) {
-                LOGGER.warning("[NginxMain] ROLLED_BACK: " + problem + ": nothing changed");
+                LOGGER.warning("[NginxMain] ROLLED_BACK: " + problem);
                 return;
             }
-            String check = reloadAndCheck(domain, port.trim());
-            if (check != null) {
-                WholeFile.write(conf, current);
-                NginxReload.run(Duration.ofSeconds(30), "reload");
-                LOGGER.warning("[NginxMain] ROLLED_BACK: " + check + "; nginx.conf put back as it was");
-                return;
-            }
-            LOGGER.info("[NginxMain] DONE: nginx no longer says its version, other names get no answer on the webmail's"
-                    + " port, the webmail sends HSTS, nosniff and Referrer-Policy, and refuses the banned addresses behind"
-                    + " Cloudflare too (" + conf + ")");
+            LOGGER.info("[NginxMain] DONE: " + (first ? "nginx no longer says its version, other names get no answer on the webmail's"
+                    + " port, and the webmail sends HSTS, nosniff and Referrer-Policy"
+                    : "the webmail refuses the banned addresses behind Cloudflare too") + " (" + conf + ")");
         } catch (Throwable t) {
             LOGGER.warning("[NginxMain] ensureAtBoot exception: " + t.getMessage());
         }
     }
 
-    /** Reload, then a real request to the webmail: the new headers are there, the nginx version is not. */
-    static String reloadAndCheck(String domain, String port) throws InterruptedException {
+    /** What nginx answers on the webmail's port: at all, with nosniff, without its version, and nothing to another name. */
+    record Answer(boolean there, boolean nosniff, boolean quiet, boolean othersRefused) {}
+
+    private static Answer ask(String domain, String port) {
+        String h = headers(domain, port, domain);
+        return new Answer(h.startsWith("http/"), h.contains("x-content-type-options: nosniff"), !h.matches("(?s).*\\nserver: nginx/[0-9].*"),
+                // Another name on the same port: the default_server block closes without an answer (444), no Roundcube.
+                !headers("not-the-webmail.invalid", port, "not-the-webmail.invalid").startsWith("http/"));
+    }
+
+    private static String headers(String name, String port, String host) {
+        return Shell.run(Duration.ofSeconds(15), "curl", "-skI", "--max-time", "8", "--resolve", name + ":" + port + ":127.0.0.1",
+                "https://" + host + ":" + port + "/").output().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * What must be true after the change: what was true before it and what it adds, not all that the panel would write. Who has chosen to
+     * tell nginx's version, or taken a header away, keeps it so: until 30/12/2026 the panel's next change in the file was undone for it,
+     * and an update of the panel went back (found by the trial of the update). Pure.
+     */
+    static Answer wanted(String current, String next, Answer before) {
+        return new Answer(before.there, wanted(current, next, before.nosniff, "add_header\\s+X-Content-Type-Options\\s.*"),
+                wanted(current, next, before.quiet, "server_tokens\\s+off\\s*;.*") && !says(next, "server_tokens\\s+(on|build)\\s*;.*"),
+                wanted(current, next, before.othersRefused, "return\\s+444\\s*;.*"));
+    }
+
+    private static boolean wanted(String current, String next, boolean before, String line) {
+        return says(next, line) && (before || !says(current, line));
+    }
+
+    private static boolean says(String text, String line) { return text.lines().anyMatch(l -> l.strip().matches(line)); }
+
+    /** Reload, then a real request to the webmail: what is wanted is there. */
+    private static String reloadAndCheck(String domain, String port, Answer wanted) throws InterruptedException {
         if (!NginxReload.run(Duration.ofSeconds(30), "reload").success()) return "service nginx reload failed";
-        String last = "the webmail did not answer";
+        if (!wanted.there) return null;   // it did not answer before either: nginx has read the file, and there is nothing to compare
+        String last = null;
         for (int i = 0; i < 10; i++) {
             Thread.sleep(500);
-            Shell.Result r = Shell.run(Duration.ofSeconds(15), "curl", "-skI", "--max-time", "8", "--resolve",
-                    domain + ":" + port + ":127.0.0.1", "https://" + domain + ":" + port + "/");
-            String h = r.output().toLowerCase(java.util.Locale.ROOT);
-            if (!h.startsWith("http/")) { last = "the webmail did not answer"; continue; }
-            if (!h.contains("x-content-type-options: nosniff")) { last = "the webmail's answer has no nosniff header"; continue; }
-            if (h.matches("(?s).*\\nserver: nginx/[0-9].*")) { last = "nginx still says its version"; continue; }
-            // Another name on the same port: the default_server block closes without an answer (444), no Roundcube.
-            Shell.Result other = Shell.run(Duration.ofSeconds(15), "curl", "-skI", "--max-time", "8", "--resolve",
-                    "not-the-webmail.invalid:" + port + ":127.0.0.1", "https://not-the-webmail.invalid:" + port + "/");
-            if (other.output().toLowerCase(java.util.Locale.ROOT).startsWith("http/")) {
-                last = "another name still gets an answer on port " + port; continue;
-            }
-            return null;
+            last = missing(wanted, ask(domain, port), port);
+            if (last == null) return null;
         }
         return last;
+    }
+
+    /** What is wanted and is not there, or null. Pure. */
+    static String missing(Answer wanted, Answer now, String port) {
+        if (!now.there) return "the webmail did not answer";
+        if (wanted.nosniff && !now.nosniff) return "the webmail's answer has no nosniff header";
+        if (wanted.quiet && !now.quiet) return "nginx still says its version";
+        return wanted.othersRefused && !now.othersRefused ? "another name still gets an answer on port " + port : null;
     }
 
     private static String firstLine(String s) {

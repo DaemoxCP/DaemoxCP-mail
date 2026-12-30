@@ -6,7 +6,7 @@ import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.ErrorText;
-import org.daemoxcp.mail.util.WholeFile;
+import org.daemoxcp.mail.util.FileText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -252,7 +252,7 @@ final class ClamavHandlers {
         try {
             java.nio.file.Path conf = java.nio.file.Paths.get("/usr/local/etc/rspamd/local.d/antivirus.conf");
             if (java.nio.file.Files.exists(conf)) {
-                String c = java.nio.file.Files.readString(conf);
+                String c = FileText.read(conf);
                 rspamdHasAntivirus = c.contains("clamav") && c.contains("clamd.sock");
             }
         } catch (Exception ignored) {}
@@ -449,30 +449,13 @@ final class ClamavHandlers {
     private JSONObject ensureRspamdAntivirusConfig() {
         JSONObject r = new JSONObject();
         try {
-            java.nio.file.Path confDir = java.nio.file.Paths.get("/usr/local/etc/rspamd/local.d");
-            if (!java.nio.file.Files.isDirectory(confDir)) {
-                java.nio.file.Files.createDirectories(confDir);
-            }
-            java.nio.file.Path conf = confDir.resolve("antivirus.conf");
-            String content = ""
-                + "# Managed by DaemoxCP Mail: Rspamd → ClamAV\n"
-                + "clamav {\n"
-                + "  action = \"reject\";\n"
-                + "  symbol = \"CLAM_VIRUS\";\n"
-                + "  type = \"clamav\";\n"
-                + "  servers = \"/var/run/clamav/clamd.sock\";\n"
-                + "  scan_mime_parts = true;\n"
-                + "  scan_text_mime = false;\n"
-                + "  scan_image_mime = false;\n"
-                + "}\n";
-            // Backup if it exists
-            if (java.nio.file.Files.exists(conf)) {
-                org.daemoxcp.mail.system.ConfigBackups.copy(conf);
-            }
-            WholeFile.write(conf, content);
+            org.daemoxcp.mail.system.HandEdits.Place place = org.daemoxcp.mail.system.HandPlaces.antivirus();
+            if (org.daemoxcp.mail.system.HandEdits.theirs(place))
+                return r.put("success", false).put("message", I18n.tr("server.hand.stays", Map.of("file", place.where())));
+            org.daemoxcp.mail.system.HandPlaces.writeAntivirus();
             // Reload rspamd. The page said "rspamd reloaded" also when the reload failed: until rspamd reloads, it runs
             // with its old settings, without the antivirus
-            org.daemoxcp.mail.util.Shell.Result reload = run(120, "/usr/sbin/service", "rspamd", "reload");
+            org.daemoxcp.mail.util.Shell.Result reload = org.daemoxcp.mail.system.RspamdReload.run();
             r.put("success", true);
             r.put("message", reload.success() ? I18n.tr("server.clamav.confWritten")
                     : I18n.tr("server.clamav.confWrittenNoReload", Map.of("code", String.valueOf(reload.exitCode()))));
@@ -570,7 +553,7 @@ final class ClamavHandlers {
         try {
             java.nio.file.Path conf = java.nio.file.Paths.get("/usr/local/etc/rspamd/local.d/antivirus.conf");
             if (java.nio.file.Files.exists(conf)) {
-                String c = java.nio.file.Files.readString(conf);
+                String c = FileText.read(conf);
                 rspamdConfigured = c.contains("clamav") && c.contains("clamd.sock");
             }
         } catch (Exception ignored) {}

@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -246,7 +246,7 @@ public final class PanelMarker {
     static boolean stale(Path p, java.util.function.UnaryOperator<String> now) {
         try {
             if (!Files.isRegularFile(p)) return false;
-            String s = Files.readString(p, StandardCharsets.UTF_8);
+            String s = FileText.read(p);
             return !now.apply(s).equals(s);
         } catch (IOException e) {
             return false;
@@ -269,7 +269,7 @@ public final class PanelMarker {
             boolean othersFolder = org.daemoxcp.mail.security.RootOnlyPath.problem(p.toAbsolutePath().getParent()) != null;
             Path real = othersFolder ? p : p.toRealPath();
             String before = othersFolder ? org.daemoxcp.mail.security.ServiceFolderFile.read(p, MAX_SIZE)
-                    : Files.readString(real, StandardCharsets.UTF_8);
+                    : FileText.read(real);
             String after = now.apply(before);
             if (after.equals(before)) return true;
             if (!withoutComments(after).equals(withoutComments(before))) {
@@ -305,6 +305,7 @@ public final class PanelMarker {
 
     /** Writes alongside and replaces with a rename, with the earlier permissions, owner and group. */
     public static void replaceKeeping(Path p, String content) throws IOException {
+        p = org.daemoxcp.mail.util.LinkTarget.of(p);
         // The temporary file starts with a dot and does not end in .conf: neither nginx nor fail2ban
         // would read it, if it stayed there.
         Path tmp = p.resolveSibling("." + p.getFileName() + ".daemoxcp-mail.tmp");
@@ -316,7 +317,7 @@ public final class PanelMarker {
         List<String> flags = immutableFlags(p);
         for (String f : flags) chflags("no" + f, p);
         try {
-            Files.writeString(tmp, content, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(content));
             try {
                 PosixFileAttributes a = Files.readAttributes(p, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
                 Files.setPosixFilePermissions(tmp, a.permissions());

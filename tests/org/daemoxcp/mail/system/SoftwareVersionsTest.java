@@ -191,9 +191,11 @@ public class SoftwareVersionsTest {
         JSONObject pf = s.getJSONObject("postfix");
         real("Postfix: 3.10.4 from postconf, package postfix-mysql (not \"postfix\")", pf.getString("version").equals("3.10.4")
                 && pf.getString("pkgName").equals("postfix-mysql-3.10.4,1") && pf.getString("source").contains("mail_version"));
+        // The moments as the pages write them, in the language of whoever reads (until 29/12/2026 dd/MM/yyyy in every language).
+        java.util.function.Function<String, String> at = iso -> org.daemoxcp.mail.i18n.I18n.dateTime(java.time.LocalDateTime.parse(iso).atZone(java.time.ZoneId.of("Europe/Rome")), false);
         real("Postfix started on 28/09, package installed on 02/10: needs a restart, with the two dates: " + pf.optString("restartNote"),
-                pf.optBoolean("restart") && pf.getString("restartNote").contains("28/09/2026 08:15")
-                && pf.getString("restartNote").contains("02/10/2026 09:00"));
+                pf.optBoolean("restart") && pf.getString("restartNote").contains(at.apply("2026-09-28T08:15")) && !pf.getString("restartNote").contains("28/09/2026")
+                && pf.getString("restartNote").contains(at.apply("2026-10-02T09:00")));
         JSONObject dv = s.getJSONObject("dovecot");
         real("Dovecot: 2.3.21.1, started after the installation: nothing to restart", dv.getString("version").equals("2.3.21.1")
                 && !dv.optBoolean("restart") && dv.getString("pkgName").equals("dovecot-mysql-2.3.21.1_8"));
@@ -207,9 +209,9 @@ public class SoftwareVersionsTest {
         JSONObject rd = s.getJSONObject("redis");
         real("Redis: 7.4.2; pidfile of a process no longer there: nothing about the restart", rd.getString("version").equals("7.4.2") && !rd.has("restart"));
         JSONObject cl = s.getJSONObject("clamav");
-        real("ClamAV: from the daemon, engine 1.4.3, signatures 27780 of 02/10/2026 08:24: " + cl.optString("detail"),
+        real("ClamAV: from the daemon, engine 1.4.3, signatures 27780 of Oct 2, 2026, 8:24 AM: " + cl.optString("detail"),
                 cl.getString("version").equals("1.4.3") && cl.optBoolean("running")
-                && cl.getString("detail").equals("signatures 27780 of 02/10/2026 08:24") && !cl.has("warning") && !cl.has("restart"));
+                && cl.getString("detail").equals("signatures 27780 of Oct 2, 2026, 8:24 AM") && !cl.has("warning") && !cl.has("restart"));
         JSONObject rc = s.getJSONObject("roundcube");
         real("Roundcube: 1.6.11 from RCMAIL_VERSION, package roundcube-php84", rc.getString("version").equals("1.6.11")
                 && rc.getString("source").contains("RCMAIL_VERSION") && rc.getString("pkgName").equals("roundcube-php84-1.6.11,1"));
@@ -219,8 +221,8 @@ public class SoftwareVersionsTest {
                 fb.getString("version").equals("15.0-RELEASE-p3") && fb.getString("detail").equals("running kernel 15.0-RELEASE-p2")
                 && fb.optBoolean("restart") && fb.getString("restartNote").contains("the server needs a reboot"));
         JSONObject os = other(r, "openssl");
-        real("base system OpenSSL: 3.5.1, released on 01/07/2025", os.getString("version").equals("3.5.1")
-                && os.getString("detail").equals("released on 01/07/2025"));
+        real("base system OpenSSL: 3.5.1, released on Jul 1, 2025: " + os.getString("detail"), os.getString("version").equals("3.5.1")
+                && os.getString("detail").equals("released on Jul 1, 2025"));
         real("no package OpenSSL, no package Unbound: they do not appear", other(r, "openssl_pkg") == null && other(r, "unbound") == null);
         real("nginx 1.28.0", other(r, "nginx").getString("version").equals("1.28.0"));
         JSONObject php = other(r, "php");

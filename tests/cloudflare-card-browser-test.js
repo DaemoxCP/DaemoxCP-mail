@@ -100,8 +100,8 @@ async function waitBody(page, re) {
     let { page, seen } = await open(ctx, 'diagnostics', 'en', a);
     await waitBody(page, /compiled into the panel/);
     let b = await body(page);
-    check('not checked yet, and the ranges written in the code, lined up on 2026-09-02',
-        b.includes(EN['cfi.neverChecked']) && b.includes('lined up by hand on 2026-09-02'));
+    check('not checked yet, and the ranges written in the code, lined up on 2 September 2026',
+        b.includes(EN['cfi.neverChecked']) && b.includes('lined up by hand on Sep 2, 2026'));
     check('the list in use: 15 IPv4 and 7 IPv6 ranges, one badge each',
         b.includes('Cloudflare IPv4 (15)') && b.includes('Cloudflare IPv6 (7)') && (await page.$$('#cf-body .badge')).length === 22);
     check('read without the network: the page asked only cf_intervals', seen.filter(x => /^cf_/.test(x.action)).map(x => x.action).join() === 'cf_intervals');
@@ -123,7 +123,7 @@ async function waitBody(page, re) {
     await page.close();
 
     // Until 27/12/2026 a list pf had refused was said "in use" there too.
-    const refusal = "pf's table NOT replaced (pfctl: Cannot allocate memory.)";
+    const refusal = 'pf';
     a.cf_check = Object.assign({}, a.cf_check, { behind: refusal });
     a.cf_intervals = status({ behind: refusal });
     ({ page, seen } = await open(ctx, 'diagnostics', 'en', a));

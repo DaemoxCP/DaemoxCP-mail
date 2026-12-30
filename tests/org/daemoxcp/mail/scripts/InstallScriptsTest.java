@@ -119,7 +119,8 @@ public class InstallScriptsTest {
                 .redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null"))).start();
         String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         p.waitFor();
-        check("the panel started and stopped on the usage", out.contains("Usage"));
+        // The usage line, in either language: it is the one chosen in the terminal menu of this server
+        check("the panel started and stopped on the usage", out.contains("java -jar daemoxcp-mail.jar --create-admin <"));
         check("the old script is rewritten", !Files.readString(dir.resolve("install_mail_server.sh")).contains("exit 42"));
         check("the retired one is set aside", !Files.exists(dir.resolve("install_dovecot.sh"))
                 && Files.exists(dir.resolve("install_dovecot.sh.retired")));

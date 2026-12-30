@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.logging.Level;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -280,9 +281,9 @@ public final class Mysql84Move {
 
     /** Inserts a directive right after [mysqld], if it is not already there. Atomic write. */
     private static boolean addMysqldDirective(String line) {
-        java.nio.file.Path f = Paths.get("/usr/local/etc/mysql/my.cnf");
         try {
-            java.util.List<String> lines = Files.readAllLines(f);
+            java.nio.file.Path f = org.daemoxcp.mail.util.LinkTarget.of(Paths.get("/usr/local/etc/mysql/my.cnf"));
+            java.util.List<String> lines = FileText.lines(f);
             String key = line.split("=")[0].trim();
             for (String r : lines) if (!r.trim().startsWith("#") && r.trim().startsWith(key)) return true;
             java.util.List<String> fresh = new ArrayList<>();
@@ -434,7 +435,7 @@ public final class Mysql84Move {
             UpdateManager.ok("service mysql-server stop", 120);
             boolean down = false;
             for (int i = 0; i < 120; i++) {
-                if (!UpdateManager.ok("service mysql-server status", 10) && !UpdateManager.ok("pgrep -q mysqld", 10)) { down = true; break; }
+                if (!UpdateManager.ok("service mysql-server status", 10) && !UpdateManager.ok("pgrep -qj none -x mysqld", 10)) { down = true; break; }
                 try { Thread.sleep(1000); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
             }
             if (!down) throw new IllegalStateException("MySQL did not stop: a copy taken while the server is running could not be restored");

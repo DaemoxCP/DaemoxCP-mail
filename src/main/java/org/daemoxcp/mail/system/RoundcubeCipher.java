@@ -1,12 +1,11 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -46,6 +45,11 @@ public final class RoundcubeCipher {
                 + "// AES-256-CBC with a 32-character key, as defaults.inc.php advises: DES-EDE3-CBC is there only for\n"
                 + "// compatibility (finding 239).\n"
                 + "$config['cipher_method'] = '" + METHOD + "';\n";
+    }
+
+    /** The file with no method of its own: {@link #run} then writes the panel's, with a new key. Pure. */
+    static String unset(String config) {
+        return config.lines().filter(l -> !CIPHER.matcher(l).find()).map(l -> l + "\n").collect(java.util.stream.Collectors.joining());
     }
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -134,10 +138,10 @@ public final class RoundcubeCipher {
     static Services real(RoundcubeSsoManager sso) {
         return new Services() {
             @Override public String read(Path file) throws IOException {
-                return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+                return Files.isRegularFile(file) ? FileText.read(file) : null;
             }
             @Override public void write(Path file, String text) throws IOException {
-                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, Files.readString(file, StandardCharsets.UTF_8)));
+                RoundcubeDbUser.write(file, text, RoundcubeDbUser.FileState.of(file, FileText.read(file)));
             }
             @Override public boolean cipherWorks(Path config) {
                 return "ok".equals(Shell.run(Duration.ofSeconds(30), "php", "-r", PHP_PROBE, "--", config.toString()).outputTrim());
@@ -152,7 +156,7 @@ public final class RoundcubeCipher {
             @Override public String realLogin() {
                 if (sso == null) return "the panel's SSO is not available";
                 try {
-                    String db = RoundcubeDbUser.activeDsn(Files.readString(CONFIG, StandardCharsets.UTF_8)).db();
+                    String db = RoundcubeDbUser.activeDsn(FileText.read(CONFIG)).db();
                     return RoundcubeDbUser.realLoginNow(sso, db);
                 } catch (Exception e) {
                     return "cannot read the webmail's database: " + e.getClass().getSimpleName();

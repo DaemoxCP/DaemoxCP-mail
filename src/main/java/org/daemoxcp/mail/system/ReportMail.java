@@ -100,7 +100,8 @@ public final class ReportMail {
                 rows.add(new String[]{I18n.t(lang, "mail.report.fact.architecture"), os.optString("arch", "?")});
                 long days = d.optLong("daysToEndOfSupport", -1);
                 rows.add(new String[]{I18n.t(lang, "mail.report.fact.endOfSupport"), tableDate(lang, os.optString("endOfSupport", "?"))
-                        + (days == 0 ? " " + I18n.t(lang, "mail.report.fact.today", Map.of())
+                        + (d.optBoolean("supportOver") ? " " + I18n.t(lang, "mail.report.fact.lapsed")
+                           : days == 0 ? " " + I18n.t(lang, "mail.report.fact.today", Map.of())
                            : days > 0 ? " " + plural(lang, "mail.report.fact.inDays", days, Map.of()) : "")});
             }
             if (branch != null)
@@ -161,7 +162,8 @@ public final class ReportMail {
             if (!unparsed.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.unparsed"), unparsed));
             List<String> withFix = strings(d.optJSONArray("vulnWithRemedy"));
             List<String> withoutFix = strings(d.optJSONArray("vulnWithoutRemedy"));
-            if (withFix.isEmpty() && withoutFix.isEmpty()) b.add(new Note(I18n.t(lang, "mail.report.vulnNone")));
+            if (withFix.isEmpty() && withoutFix.isEmpty() && unparsed.isEmpty() && mismatch.isEmpty())
+                b.add(new Note(I18n.t(lang, d.optBoolean("vulnRead", true) ? "mail.report.vulnNone" : "mail.report.vulnNotRead")));
             if (!withFix.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.withFix"), withFix));
             if (!withoutFix.isEmpty()) b.add(new Bullets(I18n.t(lang, "mail.report.list.withoutFix"), withoutFix));
             out.add(new Section(I18n.t(lang, "mail.report.section.vulns"), b));
@@ -289,7 +291,7 @@ public final class ReportMail {
             for (Block b : s.blocks()) t.append(text(b));
             t.append('\n');
         }
-        t.append("-- \n").append(PanelMail.wrap(footerWhy, 72, "")).append(PanelMail.wrap(footerHow, 72, ""));
+        t.append("-- \n").append(PanelMail.wrap(footerWhy, 72, "")).append(PanelMail.wrap(footerHow, 72, "")).append(PanelInfo.named()).append('\n');
 
         // --- HTML ---
         StringBuilder h = new StringBuilder();
@@ -311,7 +313,7 @@ public final class ReportMail {
             h.append(PanelMail.h3(s.title()));
             for (Block b : s.blocks()) h.append(html(b));
         }
-        String footer = PanelMail.footerLine(footerWhy) + PanelMail.footerLine(footerHow);
+        String footer = PanelMail.footerLine(footerWhy) + PanelMail.footerLine(footerHow) + PanelMail.footerLine(PanelInfo.named());
 
         String preheader = n == 0 ? I18n.t(lang, "mail.report.preheader.none", Map.of("server", server))
                 : statusTitle + ": " + titles(toDo, 3, lang);
@@ -358,10 +360,10 @@ public final class ReportMail {
         };
     }
 
-    /** A date of the support table (dd/MM/yyyy, copied by hand) as a long date in the report's language. */
+    /** A date of the support table ("2027-09-30") as a long date in the report's language. */
     static String tableDate(String lang, String d) {
         try {
-            return PanelMail.longDate(lang, java.time.LocalDate.parse(d, java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+            return PanelMail.longDate(lang, java.time.LocalDate.parse(d)
                     .atStartOfDay(java.time.ZoneId.systemDefault()));
         } catch (Exception e) {
             return String.valueOf(d);

@@ -1,7 +1,8 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.FileText;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -41,7 +42,7 @@ public final class Fail2banWebFilters {
     static String webmailFilter() {
         return marker() + ", as Roundcube writes them in logs/userlogins.log.\n"
             + """
-            # Rewritten at every start while this line is the first: to keep a filter of your own, remove it.
+            # What you change here stays, and the panel's page shows it.
             # Read over fail2ban's own roundcube-auth.conf. fail2ban takes the date out of a line before it looks: the brackets
             # stay, empty. The address is the one at the end of the line: the user name comes earlier, as it was typed. A user
             # name with a new line in it can make a whole false line, but never the session between angle brackets: Roundcube
@@ -102,7 +103,7 @@ public final class Fail2banWebFilters {
     }
 
     private static String text(Path file) throws IOException {
-        return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8)
+        return Files.isRegularFile(file) ? FileText.read(file)
                 : Files.exists(file, LinkOption.NOFOLLOW_LINKS) ? "" : null;
     }
 

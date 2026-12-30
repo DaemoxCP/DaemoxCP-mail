@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.PanelSecrets;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -8,9 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
@@ -178,7 +177,7 @@ public final class RspamdController {
         HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         return new Services() {
             @Override public String read(Path file) throws IOException {
-                return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+                return Files.isRegularFile(file) ? FileText.read(file) : null;
             }
             @Override public void write(Path file, String text) throws IOException {
                 RoundcubeDbUser.write(file, text, new RoundcubeDbUser.FileState(file, text, "root", "rspamd",
@@ -202,7 +201,7 @@ public final class RspamdController {
                 return Shell.run(Duration.ofSeconds(60), RSPAMADM, "configtest").success();
             }
             @Override public void reload() {
-                Shell.run(Duration.ofSeconds(120), "service", "rspamd", "reload");
+                RspamdReload.run();
             }
             @Override public int status(String host, String password) {
                 try {
@@ -218,6 +217,24 @@ public final class RspamdController {
                 }
             }
         };
+    }
+
+    /**
+     * The file is as the panel writes it: Rspamd answers the panel's password, and nobody without one. While Rspamd is off nothing
+     * can be asked, and a file as the panel draws it is taken for its own: it was called changed by hand on a server with Rspamd stopped.
+     */
+    static boolean right(String now) { return right(real(), now); }
+
+    static boolean right(Services sv, String now) {
+        String password = sv.secret();
+        if (password != null && !password.isEmpty() && locked(sv, password)) return true;
+        return sv.status("127.0.0.1", null) < 0 && drawn(now);
+    }
+
+    /** The panel's text, whatever password is in it. */
+    static boolean drawn(String now) {
+        java.util.regex.Matcher m = HASH.matcher(now == null ? "" : now);
+        return m.find() && text(m.group()).equals(now);
     }
 
     /** At the start of the root part, after RspamdUser. */

@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -91,13 +91,38 @@ public final class PhpFpmMaster {
         void pause();
     }
 
+    /** The webmail's pool, php-fpm's two lines and its user, as they are or as the panel writes them; null when it leaves them alone. */
+    static String lines(boolean wanted) throws IOException {
+        return lines(Places.real(), wanted, new RealServices().rcConf("php_fpm_user"));
+    }
+
+    static String lines(Places at, boolean wanted, String user) throws IOException {
+        String pool = HandEdits.text(at.pool()), conf = HandEdits.text(at.fpmConf());
+        if (pool == null || conf == null) return null;
+        Map<String, String> files = new java.util.TreeMap<>();
+        try (var s = Files.newDirectoryStream(at.fpmDir(), "*.conf")) {
+            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), FileText.read(f));
+        }
+        if (wanted && !otherPools(files).isEmpty()) return null;
+        String global = conf.lines().map(String::strip).filter(l -> !l.startsWith(";") && GLOBAL_KEY.matcher(l).matches()).collect(java.util.stream.Collectors.joining("\n"));
+        return wanted ? RoundcubeUser.poolConf(pmLines(pool)) + "pid = " + at.pid() + "\nerror_log = syslog\nphp_fpm_user=" + RoundcubeUser.USER
+                : pool + (pool.endsWith("\n") ? "" : "\n") + global + "\nphp_fpm_user=" + user;
+    }
+
+    /** For the page's button: a pool without the panel's signature is not touched by the work at the start. */
+    static void takeOver() throws IOException {
+        Path pool = Places.real().pool();
+        String now = HandEdits.text(pool);
+        if (now != null && !PanelMarker.writtenByPanel(now)) org.daemoxcp.mail.util.WholeFile.write(pool, "; " + PanelMarker.WRITTEN + "\n" + now);
+    }
+
     public static void ensureAtBoot() {
         try {
             Report r = migrate(Places.real(), new RealServices());
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[PhpFpmMaster] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE) LOGGER.info(line);
-            else LOGGER.warning(line);
+            if (r.outcome() == Outcome.ROLLED_BACK) LOGGER.warning(line);
+            else LOGGER.info(r.outcome() == Outcome.DONE ? line : AsItIs.line("PhpFpmMaster", r.detail()));   // other pools, or a file that is not the panel's
         } catch (Throwable t) {
             LOGGER.warning("[PhpFpmMaster] failed: " + t);
         }
@@ -176,21 +201,21 @@ public final class PhpFpmMaster {
 
     static Report migrate(Places at, Services sv) throws IOException {
         Path pool = at.pool();
-        if (!Files.isRegularFile(pool, LinkOption.NOFOLLOW_LINKS) || !Files.isRegularFile(at.fpmConf(), LinkOption.NOFOLLOW_LINKS))
+        if (!Files.isRegularFile(pool) || !Files.isRegularFile(at.fpmConf()))
             return new Report(Outcome.NOTHING, "");
-        String poolBefore = Files.readString(pool, StandardCharsets.UTF_8);
+        String poolBefore = FileText.read(pool);
         if (!PanelMarker.writtenByPanel(poolBefore))
             return new Report(Outcome.NOT_OURS, pool + " was not written by the panel: php-fpm left as it is");
         Map<String, String> files = new java.util.TreeMap<>();
         try (var s = Files.newDirectoryStream(at.fpmDir(), "*.conf")) {
-            for (Path f : s) if (Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) files.put(f.getFileName().toString(), Files.readString(f));
+            for (Path f : s) if (Files.isRegularFile(f)) files.put(f.getFileName().toString(), FileText.read(f));
         }
         List<String> others = otherPools(files);
         if (!others.isEmpty())
             return new Report(Outcome.OTHER_POOLS, "php-fpm has other pools (" + String.join(", ", others)
                     + "): their users need the master as root, so it stays root");
 
-        String confBefore = Files.readString(at.fpmConf(), StandardCharsets.UTF_8);
+        String confBefore = FileText.read(at.fpmConf());
         String poolAfter = RoundcubeUser.poolConf(pmLines(poolBefore));
         boolean linkOk = Files.isSymbolicLink(at.rcPidfile())
                 && Files.readSymbolicLink(at.rcPidfile()).equals(at.pid());
@@ -207,7 +232,7 @@ public final class PhpFpmMaster {
         if (dump == null) return new Report(Outcome.NOTHING, "nginx does not answer: php-fpm left as it is, tried again at the next start");
         for (Map.Entry<Path, String> f : RoundcubeUser.configFiles(dump).entrySet()) {
             if (!Files.isRegularFile(f.getKey(), LinkOption.NOFOLLOW_LINKS)) continue;
-            String before = Files.readString(f.getKey(), StandardCharsets.UTF_8);
+            String before = FileText.read(f.getKey());
             String after = RoundcubeUser.repointed(before, "unix:" + RoundcubeUser.ROOT_MASTER_SOCKET);
             if (!after.equals(before)) edits.add(new RoundcubeUser.FileEdit(f.getKey(), before, after));
         }
@@ -292,12 +317,14 @@ public final class PhpFpmMaster {
                 + (problems.isEmpty() ? "" : " except: " + String.join("; ", problems)));
     }
 
-    /** The socket's group with exactly roundcube and www, and php-fpm's folder (roundcube, that group, 0750). */
+    /** The socket's group with roundcube and www, and php-fpm's folder (roundcube, that group, 0750). */
     public static boolean ensureSocketGroupAndDir() {
         Duration d = Duration.ofSeconds(20);
         String g = RoundcubeUser.SOCKET_GROUP;
         if (!Shell.run(d, "pw", "groupshow", g).success() && !Shell.run(d, "pw", "groupadd", g).success()) return false;
-        if (!Shell.run(d, "pw", "groupmod", g, "-M", RoundcubeUser.USER + "," + RoundcubeUser.WEB_GROUP).success()) return false;
+        // Only who is missing: a member somebody added stays (until 29/12/2026 each start wrote the group again with these two alone).
+        for (String user : java.util.List.of(RoundcubeUser.USER, RoundcubeUser.WEB_GROUP))
+            if (!RspamdUser.members(g).contains(user) && !RspamdUser.setMember(g, user, true)) return false;
         Path dir = Path.of(RoundcubeUser.FPM_RUN_DIR);
         try {
             if (Files.isSymbolicLink(dir) || (Files.exists(dir, LinkOption.NOFOLLOW_LINKS) && !Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)))

@@ -139,18 +139,9 @@ public class SieveActionsE2ETest {
         s = deliver(CAROL, ALICE, "new-" + RUN + "-before");
         check("before: no folder made, the message stays in INBOX (the fault this fixes)",
                 count(ALICE, "INBOX", s) == 1 && !folderExists(ALICE, "SieveNew"));
-        SieveRulesRefresh.Rules aliceOnly = new SieveRulesRefresh.Rules() {
-            @Override public List<SieveRulesRefresh.Box> mailboxes() { return List.of(new SieveRulesRefresh.Box(0, ALICE)); }
-            @Override public String generate(SieveRulesRefresh.Box b) { return today; }
-            @Override public String current(SieveRulesRefresh.Box b) { return GENERATOR.getSieveScript(ALICE); }
-            @Override public boolean write(SieveRulesRefresh.Box b, String script) { return GENERATOR.saveSieveScript(ALICE, script); }
-        };
-        SieveRulesRefresh.Outcome refreshed = SieveRulesRefresh.refresh(aliceOnly);
-        check("the refresh at start writes it again, compiled by sievec", refreshed.written() == 1 && refreshed.notWritten().isEmpty()
-                && today.equals(GENERATOR.getSieveScript(ALICE)));
+        check("written as the panel writes it today, compiled by sievec", GENERATOR.saveSieveScript(ALICE, today) && today.equals(GENERATOR.getSieveScript(ALICE)));
         s = deliver(CAROL, ALICE, "new-" + RUN + "-after");
         check("after: the folder is made and the message is only there", count(ALICE, "SieveNew", s) == 1 && count(ALICE, "INBOX", s) == 0);
-        check("a second refresh writes nothing", SieveRulesRefresh.refresh(aliceOnly).written() == 0);
         panelRules(new Rules().filter("newcopy-" + RUN, "copy", "SieveNewCopy"));
         s = deliver(CAROL, ALICE, "newcopy-" + RUN);
         check("a copy to a folder that is not there: made, and the message in INBOX too",

@@ -62,20 +62,28 @@
                 return;
             }
             const l = r.last, n = { v4: (r.v4 || []).length, v6: (r.v6 || []).length };
-            const when = iso => { const d = new Date(iso || ''); return isNaN(d.getTime()) ? String(iso || '') : d.toLocaleString(document.documentElement.lang || undefined); };
             let cls = 'success', text;
-            if (l && l.refused) { cls = 'warning'; text = t('hs.cfRefused', { date: when(l.checkedAt) }); }
-            else if (l && l.ok === false) { cls = 'secondary'; text = t('hs.cfUnread', { date: when(l.checkedAt) }); }
-            else if (l) text = t('hs.cfChecked', Object.assign({ date: when(l.checkedAt) }, n));
+            if (l && l.refused) { cls = 'warning'; text = t('hs.cfRefused', { date: panelDateTime(l.checkedAt) }); }
+            else if (l && l.ok === false) { cls = 'secondary'; text = t('hs.cfUnread', { date: panelDateTime(l.checkedAt) }); }
+            else if (l) text = t('hs.cfChecked', Object.assign({ date: panelDateTime(l.checkedAt) }, n));
             else { cls = 'secondary'; text = t('hs.cfNever', n); }
             el.innerHTML = '<div class="alert alert-' + cls + ' py-2 small mb-0">'
                 + '<i class="fas fa-' + (cls === 'success' ? 'check-circle' : 'triangle-exclamation') + ' me-1" aria-hidden="true"></i>'
                 + escHtml(text) + ' <a href="/diagnostics#cf-body" class="alert-link">' + escHtml(t('hs.seeList')) + '</a></div>';
         }
 
+        // What somebody changed by hand in the server's files, while nobody has said to leave it so: only said, nothing is wrong.
+        async function homeByHand() {
+            const el = document.getElementById('home-by-hand'), r = await homeApi('hand_status');
+            const open = r && r.success && r.items ? r.items.filter(e => !e.kept).length : 0;
+            el.innerHTML = !open ? '' : '<div class="alert alert-info py-2 small mb-0"><i class="fas fa-pen-to-square me-1" aria-hidden="true"></i>'
+                + escHtml(tn('hs.byHand', open)) + ' <a href="/diagnostics#by-hand" class="alert-link">' + escHtml(t('hs.byHandSee')) + '</a></div>';
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             if (document.getElementById('home-startup')) {
                 homeState();
+                homeByHand();
                 const f = document.getElementById('home-trust');
                 if (f) f.innerHTML = '<button class="btn btn-sm btn-outline-secondary" data-on-click="homeTrust()">'
                     + '<i class="fas fa-user-shield me-1" aria-hidden="true"></i>' + escHtml(t('hs.checkCf')) + '</button>';
@@ -99,15 +107,14 @@
             }
             // If the date has passed or is near, say so: a date alone does not explain itself.
             let state = '';
-            const p = String(so.endOfSupport).split('/');
-            if (p.length === 3) {
-                const q = new Date(+p[2], +p[1] - 1, +p[0]);
-                const dayCount = Math.round((q - Date.now()) / 86400000);
+            const end = panelDateOf(so.endOfSupport);
+            if (!isNaN(end.getTime())) {
+                const dayCount = Math.round((end - Date.now()) / 86400000);
                 if (dayCount < 0) state = ' <span class="badge bg-danger">' + escHtml(t('hs.supportEnded')) + '</span>';
                 else if (dayCount < 90) state = ' <span class="badge bg-warning text-dark">' + escHtml(tn('hs.inDays', dayCount)) + '</span>';
             }
             return '<div class="small text-muted">' + escHtml(t('hs.endOfSupport', { series: so.series }))
-                 + ' <strong>' + escHtml(so.endOfSupport) + '</strong>' + state + read + '</div>';
+                 + ' <strong>' + escHtml(panelDate(so.endOfSupport)) + '</strong>' + state + read + '</div>';
         }
 
         // ---------- versions, restart, updates ----------

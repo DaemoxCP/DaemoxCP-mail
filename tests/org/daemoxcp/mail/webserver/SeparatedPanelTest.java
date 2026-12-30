@@ -269,6 +269,8 @@ public class SeparatedPanelTest {
             r = send("POST", "/api/logout", "{}", signedIn, true);
             check("the sign-out: 200, and the root part removed the session (" + r.statusCode() + ")", r.statusCode() == 200
                     && "/op/logout".equals(seen.get(seen.size() - 1).route()) && Main.sessions.check(token, UA).isEmpty());
+            check("  its line in the log says whose it was", Files.readAllLines(audit).stream().filter(l -> l.contains("[LOGOUT]"))
+                    .reduce((x, y) -> y).orElse("").contains(" user=" + AuthStore.adminById(boss.adminId()).orElseThrow().username() + " "));
 
             System.out.println("\n== 3. The root part checks by itself (forged requests on its socket) ==");
             StringBuilder answer = new StringBuilder();

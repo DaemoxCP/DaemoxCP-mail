@@ -32,7 +32,8 @@ import java.sql.ResultSet;
 import java.util.concurrent.Executors;
 
 /**
- * Mailbox passwords can always be shown in the panel: what must hold.
+ * Where a readable copy of the mailbox passwords is kept (PasswordCopies), they can always be shown in the panel: what
+ * must hold. Where none is kept, none is made, shown or asked of the webmail.
  *
  *  - Every password the panel sets is stored twice, the bcrypt hash for Dovecot and the encrypted
  *    copy (vault); if the vault cannot encrypt, nothing is saved (no hash without its copy).
@@ -114,6 +115,8 @@ public class MailboxPasswordTest {
         }
         System.setProperty("jdk.internal.httpclient.disableHostnameVerification", "true");
         Path dir = Files.createTempDirectory("mailbox-password");
+        // The panel's keys and choices in the test's folder: never the server's own
+        if (System.getProperty("daemoxcp.mail.secrets.dir") == null) System.setProperty("daemoxcp.mail.secrets.dir", dir.toString());
         if (System.getProperty("daemoxcp.mail.vault.key") == null) System.setProperty("daemoxcp.mail.vault.key", dir.resolve("master.key").toString());
         Path audit = dir.resolve("audit.log");
 
@@ -240,6 +243,52 @@ public class MailboxPasswordTest {
             };
             JSONObject r = reveal.apply(id);
             check("the copy that matches the hash is shown", r.optBoolean("success") && second.equals(r.optString("password")));
+            check("  the log says by whom, not only from where", Files.readAllLines(audit).stream()
+                    .anyMatch(l -> l.contains("[MAILBOX_PASSWORD_REVEALED] ip=127.0.0.1 user=vault-test ") && l.contains("email=" + email)));
+            try (java.sql.Statement s = TestSql.mysql().createStatement()) {
+                try (ResultSet who = s.executeQuery("SELECT username FROM audit_log WHERE action = 'MAILBOX_PASSWORD_REVEALED' ORDER BY id DESC LIMIT 1")) {
+                    check("  and so does the database's copy of it", who.next() && who.getString(1).equals("vault-test"));
+                }
+                java.util.function.Supplier<JSONObject> open = () -> {
+                    try {
+                        return new JSONObject(send("POST", "/api/webmail/open", new JSONObject().put("email", email).toString(), json,
+                                "Cookie", session, "X-CSRF-Token", csrf).body());
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                };
+                // Making one writes the webmail's key where there is none: only on a server that has it.
+                boolean webmail = Files.exists(Path.of("/var/db/daemoxcp-mail/roundcube_sso.key"));
+                if (!webmail) System.out.println("  NOT RUN HERE: a mailbox opened by an administrator (no webmail on this server)");
+                if (webmail) srv.ssoManager = new org.daemoxcp.mail.integration.RoundcubeSsoManager() {
+                    @Override public SsoToken generateToken(String address, String ip) {
+                        SsoToken t = new SsoToken();
+                        t.success = true;
+                        t.redirectUrl = "https://webmail.example.net/?_sso=one";
+                        return t;
+                    }
+                };
+                if (webmail) r = open.get();
+                if (webmail) check("a mailbox opened by an administrator: the way in, and who did it in the log", r.optBoolean("success") && r.has("redirect_url")
+                        && Files.readAllLines(audit).stream().anyMatch(l -> l.contains("[MAILBOX_OPENED_BY_ADMINISTRATOR] ") && l.contains(" user=vault-test ") && l.contains("email=" + email)));
+                Path kept = dir.resolve("audit.kept");
+                Files.move(audit, kept);
+                Files.createDirectory(audit);
+                s.executeUpdate("RENAME TABLE audit_log TO audit_log_away");
+                try {
+                    r = reveal.apply(id);
+                    check("the line can be written nowhere: the password is not shown: " + r.optString("error"), !r.optBoolean("success") && !r.has("password")
+                            && r.optString("error").equals(org.daemoxcp.mail.i18n.I18n.t("en", "server.mailbox.notLogged")));
+                    if (webmail) r = open.get();
+                    if (webmail) check("  nor is a mailbox opened: " + r.optString("error"), !r.optBoolean("success") && !r.has("redirect_url")
+                            && r.optString("error").equals(org.daemoxcp.mail.i18n.I18n.t("en", "server.mailbox.openNotLogged")));
+                } finally {
+                    s.executeUpdate("RENAME TABLE audit_log_away TO audit_log");
+                    Files.delete(audit);
+                    Files.move(kept, audit);
+                }
+            }
+            check("  with the log back, it is", reveal.apply(id).optBoolean("success"));
             check("without the session token: refused", send("POST", "/api/mailbox-password", "{\"id\":" + id + "}", json,
                     "Cookie", session).statusCode() == 403);
             setColumn("password", id, BCrypt.hashpw("Changed-Elsewhere-2026", BCrypt.gensalt(10)));
@@ -297,6 +346,29 @@ public class MailboxPasswordTest {
                     "X-DaemoxCP-Key", key).statusCode() == 200);
             check("audit: copy stored, no password", Files.readString(audit).contains("MAILBOX_PASSWORD_COPY_STORED")
                     && !Files.readString(audit).contains("Plain-Text-Again-26"));
+
+            System.out.println("\n== No readable copy kept (the word off) ==");
+            Path word = org.daemoxcp.mail.security.PasswordCopies.file();
+            Files.writeString(word, "off\n");
+            try {
+                r = reveal.apply(bob);
+                check("nothing is shown, even with a copy left in the table: the message says it was chosen", !r.optBoolean("success") && !r.has("password")
+                        && r.optString("error").equals(org.daemoxcp.mail.i18n.I18n.inLanguage("en", () -> org.daemoxcp.mail.i18n.I18n.tr("server.mailbox.copiesOff"))));
+                setColumn("password_encrypted", bob, null);
+                HttpResponse<String> asked = send("POST", "/api/internal/mailbox-vault", form("user", "bob@" + domain, "pass", ""), type, "X-DaemoxCP-Key", key);
+                check("the webmail is told that the password is not needed", asked.statusCode() == 200 && asked.body().equals("ok"));
+                check("  and one it sends all the same is not kept", send("POST", "/api/internal/mailbox-vault", form("user", "bob@" + domain, "pass", "Plain-Text-Again-26"), type,
+                        "X-DaemoxCP-Key", key).statusCode() == 200 && column("password_encrypted", bob) == null);
+                check("the page of a mailbox says there is no copy", !new JSONObject(send("GET", "/api/mailboxes?id=" + id, null, null, "Cookie", session).body())
+                        .getJSONObject("mailbox").getBoolean("has_encrypted_password"));
+                check("the webmail changes a password: the hash alone", send("POST", path, form("user", email, "curpass", "From-Webmail-2026", "newpass", "Webmail-Again-2026"), type,
+                        "X-DaemoxCP-Key", key).statusCode() == 200 && db.mailboxStore.mailboxPasswordMatches(id, "Webmail-Again-2026") && column("password_encrypted", id) == null);
+                check("the audit log says why nothing was shown", Files.readString(audit).contains("reason=no_copies_kept"));
+            } finally {
+                Files.delete(word);
+                db.mailboxStore.updateMailboxPassword(id, "From-Webmail-2026");
+                srv.webmail.resetLimits();
+            }
 
             String rc = System.getProperty("roundcube.dir");
             if (rc == null) {

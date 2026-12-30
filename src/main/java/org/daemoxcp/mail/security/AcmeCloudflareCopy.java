@@ -1,7 +1,8 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.FileText;
+
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -36,7 +37,8 @@ public final class AcmeCloudflareCopy {
     /** A line of account.conf with a copy saved by the Cloudflare module. */
     static final Pattern SAVED = Pattern.compile("(?m)^SAVED_CF_([A-Za-z_]+)=.*(?:\\r?\\n|$)");
 
-    enum Outcome { NOTHING, DONE, LEFT }
+    /** {@code LINK}: somebody's, and it stays so. */
+    enum Outcome { NOTHING, DONE, LINK, LEFT }
 
     record Report(Outcome outcome, String detail) {}
 
@@ -45,8 +47,8 @@ public final class AcmeCloudflareCopy {
     static Report forget(Path accountConf) throws IOException {
         if (!Files.exists(accountConf, LinkOption.NOFOLLOW_LINKS)) return new Report(Outcome.NOTHING, "");
         if (!SafeOwnership.safeToChange(accountConf) || Files.isDirectory(accountConf, LinkOption.NOFOLLOW_LINKS))
-            return new Report(Outcome.LEFT, accountConf + " is a link or has more than one name: left as it is");
-        String text = Files.readString(accountConf, StandardCharsets.UTF_8);
+            return new Report(Outcome.LINK, accountConf + " is a link or has more than one name: left as it is");
+        String text = FileText.read(accountConf);
         Matcher m = SAVED.matcher(text);
         List<String> keys = new ArrayList<>();
         while (m.find()) keys.add("SAVED_CF_" + m.group(1));
@@ -54,7 +56,7 @@ public final class AcmeCloudflareCopy {
         Path next = accountConf.resolveSibling("." + accountConf.getFileName() + ".panel-new");
         try {
             Files.deleteIfExists(next);
-            Files.writeString(next, SAVED.matcher(text).replaceAll(""), StandardCharsets.UTF_8,
+            Files.write(next, FileText.bytes(SAVED.matcher(text).replaceAll("")),
                     StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             PosixFileAttributes a = Files.readAttributes(accountConf, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             PosixFileAttributeView v = Files.getFileAttributeView(next, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
@@ -77,7 +79,8 @@ public final class AcmeCloudflareCopy {
                 Report r = forgetAsAcme(AcmeSh.acmeHome().resolve("account.conf"));
                 if (r.outcome() != Outcome.NOTHING) {
                     String line = "[AcmeCloudflareCopy] " + r.outcome() + ": " + r.detail();
-                    if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+                    if (r.outcome() == Outcome.LEFT) LOGGER.warning(line);
+                    else LOGGER.info(r.outcome() == Outcome.LINK ? org.daemoxcp.mail.system.AsItIs.line("AcmeCloudflareCopy", r.detail()) : line);
                 }
             } catch (Throwable t) {
                 LOGGER.warning("[AcmeCloudflareCopy] acme's account.conf: " + t);
@@ -114,7 +117,7 @@ public final class AcmeCloudflareCopy {
             Report r = forget(accountConf);
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[AcmeCloudflareCopy] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+            if (r.outcome() == Outcome.LEFT) LOGGER.warning(line); else LOGGER.info(line);
         } catch (Throwable t) {
             LOGGER.warning("[AcmeCloudflareCopy] " + accountConf + ": " + t);
         }

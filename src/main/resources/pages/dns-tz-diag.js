@@ -44,7 +44,7 @@
             const osMs = data.os_now_ms;
             const osDate = osMs ? new Date(osMs) : null;
             html += '<tr><td><strong>' + escHtml(t('dns.tzOs')) + '</strong><br><small class="text-muted">' + escHtml(t('dns.tzOsHow')) + ' <code>date</code></small></td>';
-            html += '<td>' + (osDate ? '<code>' + osDate.toISOString() + '</code><br><small>' + escHtml(t('dns.tzLocal', { time: osDate.toLocaleString(window.I18N_LANG) })) + '</small>' : '<em>' + escHtml(t('dns.tzUnavailable')) + '</em>') + '</td>';
+            html += '<td>' + (osDate ? '<code>' + osDate.toISOString() + '</code><br><small>' + escHtml(t('dns.tzLocal', { time: panelDateTime(osDate) })) + '</small>' : '<em>' + escHtml(t('dns.tzUnavailable')) + '</em>') + '</td>';
             html += '<td>' + (data.os_offset ? '<code>' + escHtml(data.os_offset) + '</code>' : '') + ' ' + (data.os_tz ? '<small class="text-muted">' + escHtml(data.os_tz) + '</small>' : '') + '</td>';
             html += '</tr>';
 
@@ -67,7 +67,7 @@
             // Browser (client)
             const browserNow = new Date();
             html += '<tr><td><strong>' + escHtml(t('dns.tzBrowser')) + '</strong><br><small class="text-muted">Date.now()</small></td>';
-            html += '<td><code>' + browserNow.toISOString() + '</code><br><small>' + escHtml(t('dns.tzLocal', { time: browserNow.toLocaleString(window.I18N_LANG) })) + '</small></td>';
+            html += '<td><code>' + browserNow.toISOString() + '</code><br><small>' + escHtml(t('dns.tzLocal', { time: panelDateTime(browserNow) })) + '</small></td>';
             html += '<td>' + escHtml(Intl.DateTimeFormat().resolvedOptions().timeZone || '?') + '</td>';
             html += '</tr>';
 

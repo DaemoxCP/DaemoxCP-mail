@@ -51,7 +51,7 @@
             if (signedLine) {
                 signedLine.innerHTML = s.signed
                     ? '<i class="fas fa-certificate text-success me-1" aria-hidden="true"></i>'
-                      + t('pa.signed.html', { name: escHtml(s.name), until: escHtml(s.notAfter) })
+                      + t('pa.signed.html', { name: escHtml(s.name), until: escHtml(panelDate(s.notAfter)) })
                     : '<i class="fas fa-circle-exclamation text-warning me-1" aria-hidden="true"></i>'
                       + t('pa.unsigned.html', { why: escHtml(s.why || '') });
             }

@@ -75,6 +75,7 @@ public class DkimSchedulerTest {
             return;
         }
         Path dir = Files.createTempDirectory("dkim-scheduler");
+        org.daemoxcp.mail.system.HandEdits.in(dir);
         System.setProperty("daemoxcp.mail.secrets.dir", dir.resolve("secrets").toString());
         System.setProperty("daemoxcp.mail.vault.key", dir.resolve("master.key").toString());
         MailDatabase db = new MailDatabase();

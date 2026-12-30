@@ -42,6 +42,8 @@ public class AddressBansTest {
     static String pfSays = null, visitorsSay = null;
     static final List<String> LOADED = new ArrayList<>(), KILLED = new ArrayList<>();
     static final List<List<String>> REFUSED = new ArrayList<>();
+    static java.util.TreeSet<Integer> left = new java.util.TreeSet<>();
+    static String states = "";
 
     static String file() throws Exception { return new String(Files.readAllBytes(AddressBans.file), StandardCharsets.ISO_8859_1); }
 
@@ -71,7 +73,11 @@ public class AddressBansTest {
                 return pfSays;
             };
             AddressBans.held = () -> kernel;
-            AddressBans.pfctl = arguments -> KILLED.add(String.join(" ", arguments));
+            AddressBans.pfctl = arguments -> {
+                KILLED.add(String.join(" ", arguments));
+                return states;
+            };
+            PfPolicy.bansLeaveOpen = () -> left;
             byTheClock();
             ofBeforeAndByHand(dir);
             notFollowed();
@@ -95,6 +101,17 @@ public class AddressBansTest {
                 && file().equals(AddressBans.HEAD + "203.0.113.5  # until 2026-12-28T11:00:00Z; since 2026-12-28T10:00:00Z; tries every night\n"));
         check("  pf has it, the panel and the webmail refuse it, its connections end", kernel.equals(List.of("203.0.113.5"))
                 && REFUSED.getLast().equals(List.of("203.0.113.5")) && KILLED.equals(List.of("-k 203.0.113.5")));
+        KILLED.clear();
+        left.add(22);
+        states = """
+                all tcp 192.0.2.1:993 <- 203.0.113.5:50012       ESTABLISHED:ESTABLISHED
+                   id: aa01000000000000 creatorid: 12345678
+                all tcp 192.0.2.1:22 <- 203.0.113.5:50013       ESTABLISHED:ESTABLISHED
+                   id: aa02000000000000 creatorid: 12345678
+                """;
+        AddressBans.add("203.0.113.5", 3600, "tries every night");
+        check("  with SSH left out: every connection but the ones to sshd", KILLED.equals(List.of("-ss -vv", "-k id -k aa01000000000000")));
+        left.clear();
         AddressBans.add("2001:db8:1:2::/64", 60, "");
         AddressBans.add("198.51.100.0/24", 0, "");
         check("a network, an IPv6 one, one for ever", addresses().equals(List.of("203.0.113.5", "2001:db8:1:2::/64", "198.51.100.0/24"))
@@ -130,7 +147,7 @@ public class AddressBansTest {
         AddressBans.refresh(false);
         check("the permanent bans of before go on, for ever", addresses().equals(List.of("203.0.113.7", "2001:db8:5:6::/64", "203.0.113.8"))
                 && AddressBans.list().stream().allMatch(b -> b.until() == null));
-        check("  under today's comment, their lines as they were", file().equals(AddressBans.HEAD + "203.0.113.7\n" + gone + "2001:db8:5:6::9\n203.0.113.8\n"));
+        check("  under today's comment, their lines as they were, the IPv6 one as pf is to read it at the machine's start", file().equals(AddressBans.HEAD + "203.0.113.7\n" + gone + "2001:db8:5:6::/64\n203.0.113.8\n"));
         check("  in pf an IPv6 one with its whole /64", kernel.contains("2001:db8:5:6::/64"));
         check("one of them ended from the page", AddressBans.remove("2001:db8:5:6::/64") && file().equals(AddressBans.HEAD + "203.0.113.7\n" + gone + "203.0.113.8\n"));
 
@@ -153,6 +170,10 @@ public class AddressBansTest {
         Files.delete(AddressBans.file);
         AddressBans.refresh(false);
         check("the file taken away frees everybody, and is made again: pf.conf names it", addresses().isEmpty() && kernel.isEmpty() && file().equals(AddressBans.HEAD));
+        AddressBans.add("203.0.113.52", 0, "");
+        Files.writeString(AddressBans.file, "");
+        AddressBans.refresh(false);
+        check("emptied by hand, or made empty by the installation: nobody is banned, and it says what it is for", addresses().isEmpty() && kernel.isEmpty() && file().equals(AddressBans.HEAD));
     }
 
     static void notFollowed() throws Exception {

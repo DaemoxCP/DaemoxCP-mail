@@ -90,17 +90,23 @@ final class ServiceControl {
         ProcessBuilder pb = new ProcessBuilder("/bin/sh", scriptPath.toString());
         org.daemoxcp.mail.util.Shell.applyPath(pb);
         pb.redirectErrorStream(true);
-        Process process = pb.start();
-
         StringBuilder output = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                output.append(line).append("\n");
+        int exitCode;
+        org.daemoxcp.mail.util.LinkKept links = org.daemoxcp.mail.util.LinkKept.before(pb.command());
+        String lost;
+        try {
+            Process process = pb.start();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append("\n");
+                }
             }
+            exitCode = process.waitFor();
+        } finally {
+            lost = links.after();
         }
-
-        int exitCode = process.waitFor();
+        if (lost != null) throw new RuntimeException(lost);
         if (exitCode != 0) {
             throw new RuntimeException("Script failed with exit code " + exitCode + "\n" + output);
         }

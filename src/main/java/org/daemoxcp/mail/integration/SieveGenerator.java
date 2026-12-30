@@ -20,9 +20,9 @@ public class SieveGenerator {
 
     private static final Logger LOGGER = Logger.getLogger(SieveGenerator.class.getName());
 
-    private static final String SIEVE_DIR = "/var/mail/sieve";
+    public static final String SIEVE_DIR = "/var/mail/sieve";
     /** The panel's rules file in every domain/name folder: Dovecot runs it before those of the mailbox. */
-    private static final String SCRIPT = ".dovecot.sieve";
+    public static final String SCRIPT = ".dovecot.sieve";
     private static final String GLOBAL_SIEVE = "/usr/local/etc/dovecot/sieve/global.sieve";
 
     /**
@@ -33,8 +33,7 @@ public class SieveGenerator {
     public static final String REQUIRE = "require [\"fileinto\", \"reject\", \"vacation\", \"copy\", \"imap4flags\", \"regex\", \"relational\", \"comparator-i;ascii-numeric\", \"date\", \"mailbox\"];\n\n";
 
     /**
-     * The require line the panel wrote before adding mailbox (up to finding 229): SieveForcedKeep and
-     * SieveRulesRefresh recognise it, to know that a script belongs to the panel.
+     * The require line the panel wrote before adding mailbox (up to finding 229): SieveForcedKeep recognises it, to know that a script belongs to the panel.
      */
     public static final String REQUIRE_BEFORE_MAILBOX = REQUIRE.replace(", \"mailbox\"];", "];");
 

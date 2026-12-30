@@ -98,6 +98,7 @@ public class InstallCheckTest {
         mistake("procAtBoot LOOK", f -> f.procAtBoot = false);
         mistake("clock LOOK", f -> f.clock = false);
         mistake("dns WRONG", f -> f.dns = false);
+        mistake("link WRONG", f -> f.links = List.of("/etc/rc.conf (/home/ann)"));
         mistake("portsTaken WRONG", f -> f.portsTaken = List.of("443 (httpd)"));
         mistake("mailUser WRONG", f -> f.mailUser = List.of("user postgres (5000)"));
         mistake("space WRONG", f -> f.freeMb = 900);

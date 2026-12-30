@@ -44,7 +44,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="mbPass">Password</label>
-{{part:password-field}}                            <small class="d-block text-muted mt-1">{{t:mbx.passHint}}</small>
+{{part:password-field}}                            <small class="d-block text-muted mt-1"><span class="pw-kept">{{t:mbx.passHint}}</span><span class="pw-not-kept">{{t:mbx.passHintOnce}}</span></small>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="mbName">{{t:mbx.fullName}}</label>
@@ -97,7 +97,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="editMbPass">{{t:mbx.newPass}} <small class="text-muted">{{t:mbx.newPassHint}}</small></label>
-{{part:password-field-2}}                        <small class="text-muted">{{t:mbx.vaultHint}}</small>
+{{part:password-field-2}}                        <small class="text-muted"><span class="pw-kept">{{t:mbx.vaultHint}}</span><span class="pw-not-kept">{{t:mbx.noCopies}}</span></small>
 
                         <!-- Box for an archived password: revealed with a click -->
                         <div class="mt-2" id="editMbVaultBox" data-style="display:none">
@@ -322,6 +322,7 @@
                 if (data.success) {
                     bootstrap.Modal.getInstance(document.getElementById('addMailboxModal')).hide();
                     loadMailboxes();
+                    pwOnce(user + '@' + domainName, document.getElementById('mbPass').value);
                     // Reset form
                     document.getElementById('mbUser').value = '';
                     document.getElementById('mbPass').value = '';
@@ -373,7 +374,7 @@
                     document.getElementById('editMbRevealedValue').value = '';
                     // Show the "Archived password" box ONLY if there is one in the vault
                     vaultBox.style.display = m.has_encrypted_password ? '' : 'none';
-                    document.getElementById('editMbNoCopyBox').style.display = m.has_encrypted_password ? 'none' : '';
+                    document.getElementById('editMbNoCopyBox').style.display = m.has_encrypted_password || !pwKept() ? 'none' : '';
                     new bootstrap.Modal(document.getElementById('editMailboxModal')).show();
                 } else {
                     panelSay('danger', t('mbx.loadFailed'));
@@ -447,6 +448,8 @@
                     loadMailboxes();
                     if (result.warning) {
                         panelSay('warning', result.warning);
+                    } else {
+                        pwOnce(document.getElementById('editMbEmail').value, data.password);
                     }
                 } else {
                     panelSay('danger', t('common.error', { message: result.error || t('common.unknown') }));

@@ -1,0 +1,24 @@
+                    <!-- What the mail does while Rspamd is stopped (SpamFilterStopped) -->
+                    <div class="card mb-4" id="filterStopped">
+                        <div class="card-header"><h2 class="card-heading"><i class="fas fa-filter me-2" aria-hidden="true"></i>{{t:set.fsTitle}}</h2></div>
+                        <div class="card-body">
+                            <p class="small text-muted">{{t:set.fsIntro}}</p>
+                            <div id="fsNow" class="mb-3" aria-live="polite">{{t:common.loading}}</div>
+                            <fieldset class="mb-3">
+                                <legend class="fs-6">{{t:set.fsLegend}}</legend>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="fsChoice" id="fsWaits" value="waits" data-on-change="fsPicked()" aria-describedby="fsWaitsMeans" disabled>
+                                    <label class="form-check-label" for="fsWaits">{{t:set.fsWaits}}</label>
+                                    <small class="d-block text-muted" id="fsWaitsMeans">{{t:set.fsWaitsMeans}}</small>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="fsChoice" id="fsPasses" value="passes" data-on-change="fsPicked()" aria-describedby="fsPassesMeans" disabled>
+                                    <label class="form-check-label" for="fsPasses">{{t:set.fsPasses}}</label>
+                                    <small class="d-block text-muted" id="fsPassesMeans">{{t:set.fsPassesMeans}}</small>
+                                </div>
+                            </fieldset>
+                            <button type="button" class="btn btn-primary btn-sm mb-2" id="fsApply" data-on-click="fsApply()" disabled><i class="fas fa-check me-1" aria-hidden="true"></i>{{t:set.fsApply}}</button>
+                            <div id="fsResult" class="small mb-2" role="status" aria-live="polite"></div>
+                            <p class="small text-muted mb-0"><i class="fas fa-terminal me-1" aria-hidden="true"></i>{{t:set.fsFile.html}}</p>
+                        </div>
+                    </div>

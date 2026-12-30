@@ -2,7 +2,6 @@ package org.daemoxcp.mail.util;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -29,7 +28,7 @@ public final class WholeFile {
     private WholeFile() {}
 
     public static void write(Path file, String text) throws IOException {
-        write(file, text.getBytes(StandardCharsets.UTF_8));
+        write(file, FileText.bytes(text));
     }
 
     /** Its owner's only, from the first moment: a file that is not there yet too. */
@@ -47,12 +46,12 @@ public final class WholeFile {
     }
 
     /**
-     * A link is followed, as writing in place did: what it leads to is replaced, the link stays. A file that is not there
+     * A link stays, and what it leads to is written ({@link LinkTarget}). A file that is not there
      * yet is made with the process's own permissions. In a folder where this process may not make a file, but may write
      * the one that is there, it is written in place: there is no other way.
      */
     public static void write(Path file, byte[] content) throws IOException {
-        Path target = Files.isSymbolicLink(file) && Files.exists(file) ? file.toRealPath() : file.toAbsolutePath();
+        Path target = LinkTarget.of(file).toAbsolutePath();
         PosixFileAttributes now = null;
         if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             now = Files.readAttributes(target, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);

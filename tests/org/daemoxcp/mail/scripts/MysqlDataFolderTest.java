@@ -36,6 +36,7 @@ public class MysqlDataFolderTest {
 
     public static void main(String[] args) throws Exception {
         script();
+        answers();
         if (Files.isExecutable(Path.of(MYSQLD))) onFolders();
         else System.out.println("  (no mysqld here: the function is run on the VM)");
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
@@ -50,6 +51,29 @@ public class MysqlDataFolderTest {
         check("  a failure stops the script", script.substring(Math.max(call, 0) + 1).lines().findFirst().orElse("").endsWith("|| exit 1"));
         check("  MySQL is enabled at every start only after, and started after that", enabled > call && starts > enabled);
         check("no other line makes a data folder", script.split("--initialize", -1).length == 2);
+    }
+
+    /** mysql_answers, with a mysqladmin, a pgrep and a sleep of the test's own: MySQL answers at that look, its process is there until that other. */
+    static void answers() throws Exception {
+        System.out.println("\n== 1b. MySQL waited for as long as its process lives ==");
+        Path d = Files.createTempDirectory("mysql-answers-");
+        try {
+            for (String[] f : new String[][] {
+                    { "mysqladmin", "n=$(($(cat \"$D/looks\") + 1)); echo $n > \"$D/looks\"; [ $n -ge \"$ANSWERS\" ]" },
+                    { "pgrep", "[ \"$*\" = \"-j none -x mysqld\" ] || exit 3; [ $(cat \"$D/looks\") -lt \"$LIVES\" ]" }, { "sleep", ":" } })
+                Files.writeString(d.resolve(f[0]), "#!/bin/sh\n" + f[1] + "\n", StandardCharsets.UTF_8).toFile().setExecutable(true);
+            Files.writeString(d.resolve("wait.sh"), MysqlDataFolder.SHELL.replace("/usr/local/bin/mysqladmin", "mysqladmin") + "\nmysql_answers\necho \"[$?] $(cat \"$D/looks\")\"\n");
+            for (String[] c : new String[][] {
+                    { "1", "999", "[0] 1", "it answers at once" }, { "4", "999", "[0] 4", "after some seconds" },
+                    { "300", "999", "[0] 300", "a long repair after a sudden stop: waited for" }, { "9999", "9999", "[1] 600", "alive and never answering: ten minutes, then no" },
+                    { "9999", "3", "[1] 7", "its process ends: no, five seconds later" }, { "3", "0", "[0] 3", "its process not there yet at the first looks: waited for" } }) {
+                Files.writeString(d.resolve("looks"), "0\n");
+                String out = sh("cd /; D='" + d + "' ANSWERS=" + c[0] + " LIVES=" + c[1] + " PATH='" + d + "':$PATH sh '" + d.resolve("wait.sh") + "'", null);
+                check(c[3] + ": " + end(out), out.contains(c[2]) && out.contains("still starting") == c[2].matches("\\[.] [3-6]00"));
+            }
+        } finally {
+            sh("rm -rf '" + d + "'", null);
+        }
     }
 
     static Path dir;
@@ -143,7 +167,7 @@ public class MysqlDataFolderTest {
     /** A MySQL of the test on it: root has its password and nothing else, and nothing of the making is left. */
     static void whole(Path data) throws Exception {
         check("  nothing of the making is left, the folder is mysql's and its group's",
-                Files.notExists(data.resolve(".being-made")) && sh("stat -f '%Su %Sg %Lp' '" + data + "'", null).startsWith("mysql mysql 750"));
+                Files.notExists(data.resolve(".being-made")) && Files.notExists(data.resolveSibling(data.getFileName() + ".first")) && sh("stat -f '%Su %Sg %Lp' '" + data + "'", null).startsWith("mysql mysql 750"));
         Path run = data.resolveSibling("run");
         sh("mkdir -p '" + run + "' && chown mysql:mysql '" + run + "'", null);
         String sock = run + "/s.sock", pid = run + "/p.pid";

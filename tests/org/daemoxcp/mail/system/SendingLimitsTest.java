@@ -324,6 +324,11 @@ public class SendingLimitsTest {
         check("no socket: the error's name, at once (" + missing + ")", missing.startsWith("(") && !missing.startsWith("(no answer"));
         Files.deleteIfExists(quietDir);
 
+        System.out.println("\n== At the panel's start ==");
+        String boot = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/webserver/BootSequence.java"));
+        int first = boot.indexOf("SendingLimits.start()"), repairs = boot.indexOf("ensureAtBoot("), places = boot.indexOf("HandPlaces.tend(");
+        check("the service begins after the database's columns and before any repair", first > boot.indexOf("ensureSchemaUpgrades();") && first < repairs && first < places);
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         if (failed > 0) System.exit(1);
     }

@@ -57,6 +57,28 @@ public final class InTheWay {
                 || Shell.run(Duration.ofSeconds(10), "/sbin/sysctl", "-n", "net.inet.ip.fw.enable").outputTrim().equals("1");
     }
 
+    /** The file pf reads, by rc.conf (pf_rules): /etc/pf.conf, unless somebody keeps their rules elsewhere. */
+    public static String rulesFile() {
+        String other = otherRules();
+        return other == null ? PF_CONF : other;
+    }
+
+    /**
+     * The file pf reads, when rc.conf names another one than /etc/pf.conf: a firewall somebody keeps where they want, which the panel,
+     * whose rules go in /etc/pf.conf, leaves alone as it leaves ipfw. Null when it is /etc/pf.conf.
+     */
+    public static String otherRules() {
+        Shell.Result r = Shell.run(Duration.ofSeconds(15), "/usr/sbin/sysrc", "-n", "pf_rules");
+        return r.success() ? otherRules(r.output()) : null;
+    }
+
+    static String otherRules(String value) {
+        String file = value.strip();
+        return file.startsWith("/") && !file.contains("\n") && !Path.of(file).normalize().equals(Path.of(PF_CONF)) ? file : null;
+    }
+
+    private static final String PF_CONF = "/etc/pf.conf";
+
     /** The same columns, tcp and udp, the kernel's own sockets too (WireGuard's, with "?" for the program): its name, tcp or udp, the address, the port. */
     private static final Pattern LISTENER = Pattern.compile("^\\S+\\s+(\\S.*?)\\s+(?:\\d+|\\?)\\s+\\S+\\s+(tcp|udp)\\S*\\s+(\\S*):(\\d+)\\s.*");
     /** They open a udp port to ask, not to answer: pf lets the answers in. */

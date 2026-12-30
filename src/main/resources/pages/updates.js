@@ -384,7 +384,7 @@ async function osState() {
           + '<tr class="upd-cell"><th scope="row"><strong>' + escHtml(t('up.arch')) + '</strong></th><td><code>' + escHtml(r.arch) + '</code></td></tr>'
           + '<tr class="upd-cell"><th scope="row"><strong>' + escHtml(t('up.eos')) + '</strong></th><td>'
           + (r.endOfSupport
-             ? '<strong>' + escHtml(r.endOfSupport) + '</strong> <span class="small text-muted">' + escHtml(r.supportNotes) + '</span>'
+             ? '<strong>' + escHtml(panelDate(r.endOfSupport)) + '</strong> <span class="small text-muted">' + escHtml(r.supportNotes) + '</span>'
              : '<span class="text-warning">' + escHtml(t('up.seriesUnknown', { series: r.series })) + '</span>')
           + '</td></tr></tbody></table></div>'
           + '<p class="small text-muted">' + escHtml(t('up.sourceIs', { source: r.supportSource })) + '</p>';

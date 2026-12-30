@@ -143,10 +143,13 @@ public final class ServerInstallation {
 
     private static void check() throws IOException {
         SetupState.at(CHECK);
+        org.daemoxcp.mail.system.HandPlaces.installed();   // from here on, what is different was changed by somebody
         List<String> wrong = InstallCheck.afterInstalling();
         wrong.forEach(System.out::println);
-        if (wrong.isEmpty()) SetupState.over(null, null);
-        else SetupState.over(String.join("\n", wrong), again());
+        if (wrong.isEmpty()) {
+            SetupState.over(null, null);
+            ConsoleCommands.forgetChosenAdministrator();
+        } else SetupState.over(String.join("\n", wrong), again());
     }
 
     /** The menu's page follows the job; without a page nothing changes for the installation. */
@@ -422,6 +425,9 @@ public final class ServerInstallation {
         if (success) org.daemoxcp.mail.system.MailDbUsers.ensureAfterInstall(mysqlHost, mysqlPort, mysqlUser, mysqlDatabase);
 
         if (success) {
+            // The mailboxes start from zero: no readable copy of their passwords, unless somebody chose it before
+            org.daemoxcp.mail.security.PasswordCopies.newInstallation();
+
             // Mark all services as installed
             Main.dbManager.setServiceInstalled("postfix", true);
             Main.dbManager.setServiceInstalled("dovecot", true);

@@ -91,6 +91,7 @@ public class SieveRulesLeftBehindTest {
             check("a mailbox that is there: its rules as they were", Files.readString(here.resolve(".dovecot.sieve")).equals(forward)
                     && there(here.resolve(".dovecot.svbin")));
             check("a deleted domain: the rules of each of its mailboxes gone", !there(domainA) && !there(domainB));
+            check("  and its own folder, while the domain with a mailbox left keeps its own", !there(sieve.resolve("deleted.test")) && there(sieve.resolve("example.test")));
             check("a large script: gone too", !there(large));
             check("something else in the folder: the rules gone, the rest there", !there(shared.resolve(".dovecot.sieve"))
                     && !there(shared.resolve(".dovecot.svbin")) && there(shared.resolve("notes.txt")));

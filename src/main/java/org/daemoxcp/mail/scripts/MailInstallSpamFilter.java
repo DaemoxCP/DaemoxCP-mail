@@ -90,12 +90,7 @@ RSPAMD_REDIS
 # password at its first start and keeps it in root's secrets (RspamdController.java, finding 236).
 
 cat > /usr/local/etc/rspamd/local.d/antivirus.conf << 'RSPAMD_AV'
-clamav {
-  action = "reject";
-  symbol = "CLAM_VIRUS";
-  type = "clamav";
-  servers = "/var/run/clamav/clamd.sock";
-}
+""" + org.daemoxcp.mail.system.HandPlaces.ANTIVIRUS_TEXT + """
 RSPAMD_AV
 
 # Whoever authenticates writes only an address of their own in the From header: Postfix checks the envelope

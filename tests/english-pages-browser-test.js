@@ -38,13 +38,15 @@ const ITALIAN = ['il', 'lo', 'gli', 'della', 'delle', 'degli', 'dello', 'nel', '
     'elimina', 'aggiungi', 'modifica', 'verifica', 'dominio', 'domini', 'casella', 'caselle', 'chiave',
     'giorni', 'oggi', 'ieri', 'tutti', 'tutto', 'anche', 'quando', 'perché', 'già', 'più', 'può', 'è',
     'configurazione', 'credenziali', 'amministratore', 'avvia', 'pacchetti', 'aggiornamento', 'riavvia', 'impostazioni'];
-const IT_RE = new RegExp('(^|[^\\p{L}])(' + ITALIAN.join('|') + ')(?=$|[^\\p{L}])', 'iu');
+const IT_RE = new RegExp('(^|[^\\p{L}_])(' + ITALIAN.join('|') + ')(?=$|[^\\p{L}_])', 'iu');
 
 const now = Date.now();
+const enText = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'main', 'resources', 'lang', 'en.json'), 'utf8'));
 const API = {
     'GET /api/domains': { success: true, domains: [{ id: 1, domain: 'example.com' }] },
     // Settings, IPv4/IPv6 (since 0.9): nothing chosen yet, both families in use.
     'GET /api/ip-family': { success: true, chosen: '', effective: 'both' },
+    'GET /api/filter-stopped': { success: true, now: { installed: true, running: false, asked: true, action: 'reject', own: 'tempfail', master: ['smtp/inet/smtpd_milters ='] } },
     'GET /api/panel-door': { success: true, name: 'mail1.example.net', named: true, port: '2096', address: '198.51.100.7', server: ['203.0.113.10'], shared: true },
     // The server's addresses (Settings): a server with IPv4 only, on the way to both.
     // Mail over IPv6 only going out (the switch off, the default): the titles of its steps in English too.
@@ -91,7 +93,7 @@ const API = {
                       declared_port: true, ports: 'smtp,submission', ban_uses_port: false, log: '/var/log/maillog' }],
             recent_bans: [{ action: 'ban', ip: '192.0.2.7', jail: 'postfix-sasl', timestamp: now - 600000 }] },
         banned: { success: true, installed: true, running: true, pf: true, rule: true, table: 'permaban', file: '/var/db/daemoxcp-mail/permaban.list',
-            notRead: [], strange: ['203.0.113.300'], now: new Date(now).toISOString(), bans: [
+            notRead: [], strange: ['203.0.113.300'], guard: { file: '/usr/local/etc/fail2ban/jail.local', jail: true, action: '', ssh: 'open', sshPorts: [22], leftOpen: [22] }, now: new Date(now).toISOString(), bans: [
                 { address: '192.0.2.7', jail: 'postfix-sasl', note: '', since: new Date(now - 600000).toISOString(), until: new Date(now + 3000000).toISOString() },
                 { address: '203.0.113.5', jail: '', note: 'a scanner', since: new Date(now - 600000).toISOString(), until: null }] },
         live_state_all: { success: true, installed: true, running: true,
@@ -159,16 +161,19 @@ const API = {
     })[body.action] || { success: true },
     // Updates: one endpoint, the reply depends on the action in the body.
     'POST /api/updates': (q, body) => ({
-        time_status: { success: true, clock: true, zone: 'Europe/Rome', now: '2026-12-28 14:34 CET', areas: [
+        time_status: { success: true, clock: true, zone: 'Europe/Rome', now: 'Dec 28, 2026, 2:34 PM CET', areas: [
             { area: 'Europe', zones: [{ zone: 'Europe/Rome', city: 'Rome', distance: 'UTC+01:00' }] }] },
         dns_status: { success: true, signed: true, customText: 'One to three addresses.', now: { kind: 'own', name: 'The server itself', servers: [], encrypted: false, line: 'the server itself' },
             options: [{ kind: 'own', name: 'The server itself', servers: [], encrypted: false, text: 'It asks whoever publishes each name.' }] },
+        hand_status: { success: true, items: [
+            { id: 'vrfy', where: '/usr/local/etc/postfix/main.cf', kept: false, gone: false, what: enText['hand.vrfy'], yours: ['disable_vrfy_command = no'], panels: ['disable_vrfy_command = yes'] },
+            { id: 'pop3', where: '/usr/local/etc/dovecot/dovecot.conf', kept: true, gone: false, what: enText['hand.pop3'], yours: ['protocols = imap'], panels: [] }] },
         branch_status: { success: true, branch: 'quarterly', explanation: 'Quarterly is the default.', changeable: true, destination: ['latest'], panelOwnedFile: false,
                       repository: [{ name: 'FreeBSD', role: 'packages', branch: 'quarterly', enabled: true, url: 'pkg+https://pkg.FreeBSD.org/...' }] },
         os_status: { success: true, installedKernel: '15.0-RELEASE-p3', uname: '15.0-RELEASE-p3', restartNeeded: false, userland: '15.0-RELEASE-p3',
                      arch: 'amd64', endOfSupport: '2026-12-31', supportNotes: '', supportSource: 'freebsd.org', updatableWithFreebsdUpdate: true, alreadyReady: 'none' },
         // A move to a newer release prepared and waiting for the command from SSH: the guided steps (finding 196).
-        os_upgrade_targets: { success: true, current: '15.0', versions: [{ version: '15.1', endOfSupport: '31/03/2027', note: '' }] },
+        os_upgrade_targets: { success: true, current: '15.0', versions: [{ version: '15.1', endOfSupport: '2027-03-31', note: '' }] },
         jump_state: { success: true, inProgress: true, phase: 'prepared', target: '15.1', upgradeFetched: false, steps: [],
                       installedKernel: '15.0-RELEASE-p3', runningKernel: '15.0-RELEASE-p3', userland: '15.0-RELEASE-p3', restartNeeded: false },
         plan: { success: true, toDo: 1, steps: [

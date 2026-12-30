@@ -164,6 +164,14 @@ public class ClamdSocketTest {
         check("DONE, saying it (" + r.detail() + ")", r.outcome() == ClamdSocket.Outcome.DONE && r.detail().contains("did not find EICAR before")
                 && noAv.socket660);
 
+        System.out.println("\n== What the page shows, and what its button leaves");
+        String panels = PACKAGE + "\n" + ClamdSocket.BLOCK, changed = panels.replace("LocalSocketMode 660", "LocalSocketMode   600");
+        check("as the panel writes it: nothing to show", ClamdSocket.LINES.equals(ClamdSocket.lines(panels)) && ClamdSocket.lines(null) == null);
+        check("the package's, without group and mode: another", !ClamdSocket.LINES.equals(ClamdSocket.lines(PACKAGE)));
+        check("the mode changed by hand: seen as written", ClamdSocket.LINES.replace("660", "600").equals(ClamdSocket.lines(changed)));
+        for (String c : java.util.List.of(changed, panels, PACKAGE + "LocalSocket /tmp/x.sock\nLocalSocketGroup staff\n"))
+            check("the button leaves the panel's socket alone, for its own work to add the rest", ClamdSocket.packageLike(ClamdSocket.withoutLines(c)) && !ClamdSocket.withoutLines(c).contains(ClamdSocket.MARK));
+
         System.out.println("\n== packageLike");
         check("the VM's (LocalSocket twice): yes", ClamdSocket.packageLike(PACKAGE));
         check("two different sockets: no", !ClamdSocket.packageLike(PACKAGE + "LocalSocket /tmp/x.sock\n"));

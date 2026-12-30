@@ -23,7 +23,9 @@ const HAND = { address: '203.0.113.9', jail: '', note: 'tries <b>every</b> night
 const FOR_EVER = { address: '2001:db8:1:2::/64', jail: '', note: '', since: '2026-12-28T10:00:00Z', until: null };
 const BY_JAIL = { address: '198.51.100.66', jail: 'postfix-auth', note: '', since: '2026-12-28T09:30:00Z', until: '2026-12-28T10:30:00Z' };
 const FILE = '/var/db/daemoxcp-mail/permaban.list';
-const whole = () => ({ success: true, installed: true, running: true, bans: [HAND, FOR_EVER, BY_JAIL], notRead: [], now: '2026-12-28T10:00:00Z', strange: [], file: FILE, table: 'permaban', pf: true, rule: true });
+const JAIL = '/usr/local/etc/fail2ban/jail.local';
+const guard = (ssh, more) => ({ file: JAIL, jail: true, action: 'pf[name=daemoxcp-mail-auth, port="1:21,23:65535"]', ssh, sshPorts: [22], leftOpen: ssh === 'open' ? [22] : [], ...more });
+const whole = () => ({ success: true, installed: true, running: true, bans: [HAND, FOR_EVER, BY_JAIL], notRead: [], now: '2026-12-28T10:00:00Z', strange: [], file: FILE, table: 'permaban', pf: true, rule: true, guard: guard('open') });
 const calls = [];
 
 async function serve(route) {
@@ -189,6 +191,42 @@ async function serve(route) {
         check('a refusal of the end: red, with the server\'s words', await noticed('NOT ENDED') && (await notices()).find(n => n.text.includes('NOT ENDED')).kind === 'danger');
         reply = null;
 
+        console.log(' -- SSH and the bans');
+        state = whole();
+        await open();
+        await until(() => visible('banSshGo'));
+        check('left out: said, and the button closes it', (await text('banSsh')) === say('securityPage.ssh.open', { ports: '22' }) && (await text('banSshGo')).trim() === T['securityPage.ssh.close']);
+        await page.click('#banSshGo');
+        words = await asked(false);
+        check('  asked first, with what it costs', words.trim() === T['securityPage.ssh.confirmClose'].trim() && calls.length === 0);
+        state.guard = guard('closed');
+        await page.click('#banSshGo');
+        await asked(true);
+        check('  closed', await noticed(T['securityPage.ssh.saved']) && same(last(), { action: 'ban_ssh', closed: true }) && await until(async () => (await text('banSsh')) === say('securityPage.ssh.closed', { ports: '22' })));
+        check('  the button now leaves it out', (await text('banSshGo')).trim() === T['securityPage.ssh.leave']);
+        reply = () => ({ success: false, error: 'pf SAYS <b>no</b>' });
+        await page.click('#banSshGo');
+        words = await asked(true);
+        check('refused: the server\'s words, and the choice stays', await noticed('pf SAYS <b>no</b>') && words.trim() === T['securityPage.ssh.confirmLeave'].trim() && (await text('banSsh')) === say('securityPage.ssh.closed', { ports: '22' }) && same(last(), { action: 'ban_ssh', closed: false }));
+        reply = null;
+        state.guard = guard('open', { sshPorts: [2222] });
+        await open();
+        await until(() => visible('banSshGo'));
+        check('sshd moved: said, and the button follows it', (await text('banSsh')) === say('securityPage.ssh.moved', { open: '22', now: '2222' }) && (await text('banSshGo')).trim() === T['securityPage.ssh.follow']);
+        await page.click('#banSshGo');
+        await asked(true);
+        check('  left out again, on the port of now', await until(() => same(last(), { action: 'ban_ssh', closed: false })));
+        state.guard = guard('other', { action: 'pf[name=x, port="<b>2096</b>"]' });
+        await open();
+        await until(async () => (await text('banSsh')).includes('2096'));
+        check('written by hand: shown as text, no button', (await text('banSsh')) === say('securityPage.ssh.handmade', { file: JAIL, line: 'pf[name=x, port="<b>2096</b>"]' }) && !await visible('banSshGo'));
+        state.guard = guard('other', { jail: false, action: '' });
+        await open();
+        await until(async () => (await text('banSsh')).includes(JAIL));
+        check('no jail: said where the choice would be, no button', (await text('banSsh')) === say('securityPage.ssh.noJail', { file: JAIL }) && !await visible('banSshGo'));
+        state = whole();
+        await open();
+
         console.log(' -- read again by itself');
         await until(async () => await rows.count() === 3);
         await button(1, 'banEnd').focus();
@@ -214,6 +252,16 @@ async function serve(route) {
         await open();
         await until(async () => (await text('bansWarnings')) !== '');
         check('no fail2ban and pf off: both said, a ban by hand still possible', (await text('bansWarnings')).includes(T['securityPage.warn.notInstalled']) && (await text('bansWarnings')).includes(T['securityPage.warn.pfOff']) && await page.isEnabled('#banGo') && await rows.count() === 1);
+        state = { ...whole(), pf: false, ipfw: true, rule: false };
+        await page.reload();
+        check('ipfw is the firewall: said, and no button that turns pf on is named', await page.waitForFunction(w => document.getElementById('bansWarnings').textContent.includes(w), T['securityPage.warn.ipfw'], { timeout: 5000 }).then(() => true, () => false) && !(await text('bansWarnings')).includes(T['securityPage.warn.pfOff']));
+        state = { ...whole(), rule: false, theirFile: '/usr/local/etc/pf.conf' };
+        await page.reload();
+        check('pf reads a file of theirs: it is named, and no "Fix" is promised', await page.waitForFunction(w => document.getElementById('bansWarnings').textContent.includes(w), say('securityPage.warn.theirFile', { file: '/usr/local/etc/pf.conf', table: 'permaban' }), { timeout: 5000 }).then(() => true, () => false) && !(await text('bansWarnings')).includes(say('securityPage.warn.noRule', { table: 'permaban' })));
+        const said = "While reading from '/usr/local/etc/fail2ban/jail.local' [line 12]: section '<i>x</i>' already exists";
+        state = { ...whole(), running: false, refused: said };
+        await page.reload();
+        check('fail2ban refuses its configuration: the file and the line, as text', await page.waitForFunction(w => document.getElementById('bansWarnings').textContent.includes(w), say('securityPage.warn.refused', { said: said }), { timeout: 5000 }).then(() => true, () => false));
         state = { ...whole(), running: false, rule: false, strange: ['203.0.113.300', '<b>x</b>'] };
         await open();
         await until(async () => (await text('bansWarnings')) !== '');

@@ -69,16 +69,13 @@ public final class Followers {
     static void follow() { }
 
     /**
-     * The time zone is another one: what reads the clock for its work starts again. Postfix and Rspamd too, or fail2ban, last
+     * What reads the clock for its work: in a new time zone it starts again. Postfix and Rspamd too, or fail2ban, last
      * because it reads their logs, would find each wrong sign-in hours old, and ban nobody. Postfix without closing anything:
      * its processes end what they are doing, and the next ones have the new zone.
      */
-    static void zone() {
-        for (String s : List.of("syslogd", "cron", "postfix", "dovecot", "rspamd", "nginx", "fail2ban")) {
-            if (!DnsSetup.runner.run(Duration.ofSeconds(20), "/usr/sbin/service", s, "onestatus").success()) continue;
-            if (!DnsSetup.runner.run(Duration.ofMinutes(2), "/usr/sbin/service", s, s.equals("postfix") ? "onereload" : "onerestart").success())
-                LOGGER.warning("[Time] " + s + " was not started again: it keeps the time zone of before");
-        }
+    static List<TimeSetup.Reader> readers() {
+        return java.util.stream.Stream.of("syslogd", "cron", "postfix", "dovecot", "rspamd", "nginx", "fail2ban")
+                .map(s -> new TimeSetup.Reader(s, s, s.equals("postfix") ? "onereload" : "onerestart")).toList();
     }
 
     /** The lists' own servers, when the rest is asked of somebody else. */
@@ -134,7 +131,31 @@ public final class Followers {
             b.append("stub-zone:\n\tname: \"").append(zone).append("\"\n");
             names.forEach(n -> b.append("\tstub-host: ").append(n).append(".\n"));
         });
-        return b.isEmpty() ? "" : "# The lists of spam refuse the public DNS services: each is asked of its own servers.\n" + b;
+        return b.isEmpty() ? "" : LISTS_HEAD + " (" + mark(b.toString()) + ").\n" + b;
+    }
+
+    /** The first line of this part of the resolver's file, with the mark of what the panel wrote under it: other lines there are somebody's. */
+    static final String LISTS_HEAD = "# The lists of spam refuse the public DNS services: each is asked of its own servers, kept up to date by the panel";
+
+    private static String mark(String lines) { return HandEdits.print(lines).substring(0, 8); }
+
+    /**
+     * The resolver's file with these servers in the place of those of the lists, and the rest as it is. Null when that part was
+     * changed by hand, or taken away: it stays so. Pure.
+     */
+    static String withLists(String is, Map<String, List<String>> asked) {
+        int from = is.indexOf(LISTS_HEAD);
+        if (from < 0) return null;
+        int body = is.indexOf('\n', from) + 1, end = body;
+        Map<String, List<String>> servers = new LinkedHashMap<>();
+        Matcher m = STUB.matcher(is);
+        while (m.find()) if (body > 0 && m.start() == end) {
+            servers.put(m.group(1), m.group().lines().skip(2).map(l -> l.strip().substring(11).replaceFirst("\\.$", "")).toList());
+            end = m.end();
+        }
+        if (body == 0 || !is.substring(from, body).contains("(" + mark(is.substring(body, end)) + ")")) return null;
+        servers.putAll(asked);
+        return is.substring(0, from) + stubs(servers) + is.substring(end);
     }
 
     enum Lists { ANSWER, REFUSE, SILENT }
@@ -175,6 +196,7 @@ public final class Followers {
      */
     public static void start() {
         DnsSetup.undoCut();
+        TimeSetup.finishCut();
         seen = DnsChoice.named(DnsSetup.read(DnsSetup.resolvConf));
         ScheduledExecutorService s = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "dns-watch");
@@ -186,6 +208,9 @@ public final class Followers {
 
     private static void watch() {
         try {
+            // A change made in the menu, its window closed halfway: not left so until the panel's next start.
+            DnsSetup.undoCut();
+            TimeSetup.finishCut();
             List<String> now = DnsChoice.named(DnsSetup.read(DnsSetup.resolvConf));
             if (!now.equals(seen) && !DnsSetup.busy()) {
                 seen = now;
@@ -205,7 +230,7 @@ public final class Followers {
 
     /** Rspamd reads the servers at its start; Postfix checks the other mail servers' certificates (DANE) only with a resolver here. */
     static void changed() {
-        PostfixDane.ensureAtBoot();
+        HandPlaces.tend("dane");
         if (!Shell.run(Duration.ofSeconds(15), "/usr/sbin/service", "rspamd", "status").success()) return;
         try {
             if (!RspamdUser.restart()) LOGGER.warning("[Dns] Rspamd does not analyse messages after its restart for the new DNS");
@@ -220,16 +245,13 @@ public final class Followers {
      */
     static void refresh() {
         DnsChoice c = DnsSetup.now();
-        if (c.servers().isEmpty() || !c.throughOwn()) return;
+        if (c.servers().isEmpty() || DnsSetup.direct()) return;
         String is = DnsSetup.ownConf();
         if (!is.contains(DnsSetup.MARK)) return;
-        Map<String, List<String>> servers = new LinkedHashMap<>();
-        Matcher m = STUB.matcher(is);
-        while (m.find()) servers.put(m.group(1), m.group().lines().skip(2).map(l -> l.strip().substring(11).replaceFirst("\\.$", "")).toList());
-        servers.putAll(servers(asked()));
-        int from = is.indexOf("# The lists of spam");
-        String next = (from < 0 ? is : is.substring(0, from)) + stubs(servers);
-        if (next.equals(is)) return;
+        Map<String, List<String>> servers = servers(asked());
+        String next = withLists(is, servers);
+        if (next == null) LOGGER.info("[Dns] the servers of the lists of spam in " + CONF + " were changed by hand: left as they are");
+        if (next == null || next.equals(is)) return;
         String why = DnsSetup.replaceOwnConf(next, is);
         if (why == null) LOGGER.info("[Dns] DONE: the servers of the lists of spam brought up to date (" + servers.size() + " lists)");
         else LOGGER.warning("[Dns] the servers of the lists of spam were not brought up to date: " + why);

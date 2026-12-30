@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.DovecotConfig;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
@@ -108,6 +109,9 @@ public final class DovecotQuota {
         return new Decision(Action.APPLY, wanted, "quotas not applied yet");
     }
 
+    /** Who may be written to, as the installation sets it (MailInstallPostfix). */
+    static final String RECIPIENT = "permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, reject_non_fqdn_recipient, reject_unknown_recipient_domain";
+
     /**
      * Postfix's rules with the query to quota-status after reject_unauth_destination; the same if it is already
      * there; null if it is not known where.
@@ -130,18 +134,17 @@ public final class DovecotQuota {
             Decision d = decide(v.outputTrim(), read(AUTH_SQL), read(QUOTA));
             switch (d.action()) {
                 case NOT_24 -> { return; }
-                case LEFT_ALONE -> { LOGGER.warning("[DovecotQuota] " + d.reason()); return; }
-                case APPLY -> { if (!applyDovecot(d.authSql())) return; }
+                case LEFT_ALONE -> { LOGGER.info("[DovecotQuota] " + d.reason()); return; }
+                case APPLY -> applyDovecot(d.authSql());
                 case NOTHING -> { }
             }
-            ensurePostfix();
         } catch (Throwable t) {
             LOGGER.warning("[DovecotQuota] ensureAtBoot exception: " + t.getMessage());
         }
     }
 
     private static String read(Path f) throws IOException {
-        return Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) ? Files.readString(f, StandardCharsets.UTF_8) : null;
+        return Files.isRegularFile(f) ? FileText.read(f) : null;
     }
 
     /** The two Dovecot files, the doveconf test, the restart and the checks; if they fail, everything as it was. */
@@ -156,7 +159,7 @@ public final class DovecotQuota {
             return false;
         }
         byte[] authBefore = Files.readAllBytes(AUTH_SQL);
-        PosixFileAttributes authAttrs = Files.readAttributes(AUTH_SQL, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        PosixFileAttributes authAttrs = Files.readAttributes(AUTH_SQL, PosixFileAttributes.class);
         byte[] quotaBefore = Files.exists(QUOTA, LinkOption.NOFOLLOW_LINKS) ? Files.readAllBytes(QUOTA) : null;
         String problem;
         try {
@@ -250,12 +253,20 @@ public final class DovecotQuota {
     }
 
     /** The quota-status query in smtpd_recipient_restrictions, if quota-status answers and the rules are the panel's. */
-    static void ensurePostfix() throws Exception {
+    static void ensurePostfix() {
+        try {
+            alignPostfix();
+        } catch (Exception e) {
+            LOGGER.warning("[DovecotQuota] Postfix not checked: " + e.getMessage());
+        }
+    }
+
+    private static void alignPostfix() throws Exception {
         if (!Files.isExecutable(Path.of(POSTCONF))) return;
         String now = postconf("-h", "smtpd_recipient_restrictions");
         String wanted = withPolicy(now);
         if (wanted == null) {
-            LOGGER.warning("[DovecotQuota] smtpd_recipient_restrictions has no single reject_unauth_destination: Postfix left as it is"
+            LOGGER.info("[DovecotQuota] smtpd_recipient_restrictions has no single reject_unauth_destination: Postfix left as it is"
                     + " (a full mailbox is refused at delivery, not before)");
             return;
         }
@@ -366,9 +377,10 @@ public final class DovecotQuota {
     // ===================== file =====================
 
     private static void writeConf(Path file, String content) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
-        Files.writeString(tmp, content);
+        Files.write(tmp, FileText.bytes(content));
         Files.setPosixFilePermissions(tmp, PosixFilePermissions.fromString("rw-r--r--"));
         Shell.run(Duration.ofSeconds(10), "chown", "root:wheel", tmp.toString());
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -376,11 +388,12 @@ public final class DovecotQuota {
 
     /** Atomic write with the previous owner, group and permissions (auth-sql.conf.ext has the database password). */
     private static void writeLike(Path file, String content, PosixFileAttributes attrs) throws Exception {
+        file = org.daemoxcp.mail.util.LinkTarget.of(file);
         Path tmp = file.resolveSibling("." + file.getFileName() + ".tmp");
         Files.deleteIfExists(tmp);
         Files.createFile(tmp);
         restoreAttributes(tmp, attrs);
-        Files.writeString(tmp, content);
+        Files.write(tmp, FileText.bytes(content));
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 

@@ -200,8 +200,9 @@ public class Fail2banOpenConnectionsTest {
         check("  actionstop: they are let in, as in pf (" + stops + " of " + pf.size() + ")", stops == pf.size());
         check("  dovecot's ports as its jail has them", dump.contains("f2b-dovecot -T add <ip> && { " + realScript
                 + " '<ip>' '" + DOVECOT_PORTS + "' 'tcp' || true; }\""));
-        check("  recidive's: every port", dump.contains("f2b-recidive -T add <ip> && { " + realScript
-                + " '<ip>' '0:65535' 'tcp' || true; }\""));
+        // SSH's port left out of the bans, as on a new installation, or not.
+        check("  recidive's: every port", java.util.stream.Stream.of("0:65535", "1:21,23:65535").anyMatch(p -> dump.contains("f2b-recidive -T add <ip> && { " + realScript
+                + " '<ip>' '" + p + "' 'tcp' || true; }\"")));
     }
 
     static final String STATES = String.join("\n",
@@ -466,7 +467,25 @@ public class Fail2banOpenConnectionsTest {
             send(again, "a1 NOOP\r\n");
             check("  a command on it gets no answer", readFor(again.getInputStream(), 3000).isEmpty());
             check("  the SSH connection's state still there", states(peer).contains(host + ":22 <- " + peer + ":"));
+
+            // A ban that closes SSH too (the choice of the Fail2ban page, and every server set up before it): the open
+            // session goes on, or whoever got a code wrong five times loses the terminal they would repair it from.
+            // Let in again first: on a server set up before 1.1.0 the ban above closes SSH to a new one too.
+            Fail2banClient.run(LIMIT, "set", "recidive", "unbanip", peer);
+            Process open = connect(jail, host, 22);
+            held.add(open);
+            check("a new SSH connection answers", firstLine(open.getInputStream(), 15000).startsWith("SSH-2.0-"));
+            Path all = Files.createTempFile(Path.of("/var/tmp"), "f2boc-", ".conf");
+            Files.writeString(all, "block drop quick proto tcp from " + peer + " to any port 1:65535\n");
+            check("banned on every port, SSH's too", Shell.run(LIMIT, "pfctl", "-q", "-a", "f2b/" + jail, "-f", all.toString()).success());
+            Files.delete(all);
+            send(open, "SSH-2.0-OpenSSH_10.0\r\n");
+            check("  the session that was open goes on", !firstBytes(open.getInputStream(), 10000).isEmpty());
+            Process late = connect(jail, host, 22);
+            held.add(late);
+            check("  a new one does not come in", firstLine(late.getInputStream(), 4000).isEmpty());
         } finally {
+            Shell.run(LIMIT, "pfctl", "-q", "-a", "f2b/" + jail, "-F", "rules");
             Fail2banClient.run(LIMIT, "unban", peer);
             for (Process p : held) p.destroyForcibly();
             Shell.run(LIMIT, "jail", "-r", jail);

@@ -78,7 +78,7 @@ public class PhpFpmMasterTest {
         check("another pool is found", PhpFpmMaster.otherPools(Map.of("roundcube.conf", pool, "site.conf", "[site]\nuser = site\n"))
                 .equals(List.of("site")));
         check("the install script makes the group with roundcube and www, and the folder", RoundcubeUser.shellPool()
-                .contains("pw groupmod roundcube_fpm -M roundcube,www") && RoundcubeUser.shellPool()
+                .contains("pw groupmod roundcube_fpm -m roundcube,www") && RoundcubeUser.shellPool()
                 .contains("install -d -o roundcube -g roundcube_fpm -m 750 /var/run/php-fpm"));
 
         System.out.println("\n== 3. The migration ==");
@@ -100,6 +100,10 @@ public class PhpFpmMasterTest {
             check("  the pool file made readable by roundcube", ok.calls.contains("readable"));
             PhpFpmMaster.Report again = PhpFpmMaster.migrate(ok.at, ok);
             check("a second start: nothing to do", again.outcome() == PhpFpmMaster.Outcome.NOTHING);
+
+            check("  as the panel writes it: nothing of it is said changed by hand", PhpFpmMaster.lines(ok.at, true, "roundcube").equals(PhpFpmMaster.lines(ok.at, false, "roundcube")));
+            Files.writeString(ok.at.pool(), Files.readString(ok.at.pool()) + "php_admin_value[memory_limit] = 300M\n");
+            check("  a line of one's own in the pool: seen", !PhpFpmMaster.lines(ok.at, true, "roundcube").equals(PhpFpmMaster.lines(ok.at, false, "roundcube")));
 
             Fake bad = new Fake(tmp.resolve("bad"), true);
             String confBefore = Files.readString(bad.at.fpmConf()), poolBefore = Files.readString(bad.at.pool()),

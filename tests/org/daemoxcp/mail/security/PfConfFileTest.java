@@ -87,6 +87,7 @@ public class PfConfFileTest {
         String realPfctl = PfConfFile.pfctl;
         PfConfFile.conf = conf;
         PfConfFile.pfctl = stand.toString();
+        PfPolicy.bansLeaveOpen = java.util.TreeSet::new;
         try {
             run(conf);
         } catch (Exception e) {
@@ -174,13 +175,21 @@ public class PfConfFileTest {
         Files.writeString(conf, panels);
         Fail2banAutoSetup.banLinesInPfConf();
         String got = Files.readString(conf);
-        check("the panel's own: the two that are missing at the end", got.startsWith(panels) && Fail2banAutoSetup.missingBanLines(got).isEmpty()
-                && got.lines().filter(l -> l.startsWith("anchor")).count() == 1 && got.endsWith("block in quick from <permaban>\n"));
+        check("the panel's own: the two that are missing, above the first rule", got.startsWith(PfPolicy.OLD_HEADERS.get(0) + "\nset skip on lo\n") && got.endsWith("block in quick from <permaban>\n\npass\nanchor \"f2b/*\"\n")
+                && Fail2banAutoSetup.missingBanLines(got).isEmpty() && got.lines().filter(l -> l.startsWith("anchor")).count() == 1);
         Fail2banAutoSetup.banLinesInPfConf();
         check("  a second start: nothing more", Files.readString(conf).equals(got));
         String asked = Fail2banAutoSetup.withBanLines(plain, Fail2banAutoSetup.missingBanLines(plain));
-        check("the page's button on somebody's own: the three lines at the end, the rest as it was, and pfctl accepts it",
-                asked.startsWith(plain) && Fail2banAutoSetup.missingBanLines(asked).isEmpty() && PfConfFile.replace(asked).done());
+        check("the page's button on somebody's own: the three lines above the first rule, the rest as it was, and pfctl accepts it",
+                asked.indexOf("anchor \"f2b/*\"") < asked.indexOf("block drop in all") && asked.indexOf("anchor \"f2b/*\"") > asked.indexOf("set skip on lo0")
+                && asked.lines().filter(l -> plain.lines().toList().contains(l)).toList().equals(plain.lines().toList())
+                && Fail2banAutoSetup.missingBanLines(asked).isEmpty() && PfConfFile.replace(asked).done());
+        PfPolicy.bansLeaveOpen = () -> new java.util.TreeSet<>(List.of(22));
+        check("with SSH left out: the anchor, the table and the two rules that spare port 22, which pfctl accepts too", Fail2banAutoSetup.missingBanLines(plain).equals(List.of("table <permaban> persist file \"/var/db/daemoxcp-mail/permaban.list\"",
+                "block in quick proto tcp from <permaban> to any port { 1:21, 23:65535 }", "block in quick proto { udp, icmp, icmp6 } from <permaban>", "anchor \"f2b/*\""))
+                && PfConfFile.replace(Fail2banAutoSetup.withBanLines(plain, Fail2banAutoSetup.missingBanLines(plain))).done());
+        check("  a file with either form lacks nothing, whatever the choice", Fail2banAutoSetup.missingBanLines(Files.readString(conf)).isEmpty() && Fail2banAutoSetup.missingBanLines(asked).isEmpty());
+        PfPolicy.bansLeaveOpen = java.util.TreeSet::new;
         check("a line in a comment does not count", Fail2banAutoSetup.missingBanLines("# anchor \"f2b/*\"\n#table <permaban> persist\n").size() == 3);
 
         System.out.println("\n== 4. The sources: nobody else writes pf.conf");

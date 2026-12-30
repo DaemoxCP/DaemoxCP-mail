@@ -6,7 +6,6 @@
             li.textContent = textValue;
             document.getElementById(itemList).appendChild(li);
         }
-        function aaData(iso) { return iso ? iso.substring(8, 10) + '/' + iso.substring(5, 7) + '/' + iso.substring(0, 4) : ''; }
         function mbMsg(textValue, kindValue) {
             const box = document.getElementById('mbMsg');
             box.textContent = '';
@@ -43,7 +42,7 @@
                 document.getElementById('aaAddressConfirm').textContent = d.address;
                 const p = d.losses;
                 aaEntry('aaLosses', t('aa.lostLogin') + ' '
-                    + (p.lastAccess ? t('aa.lastLogin', { date: aaData(p.lastAccess) }) : t('aa.neverUsed')));
+                    + (p.lastAccess ? t('aa.lastLogin', { date: panelDate(p.lastAccess) }) : t('aa.neverUsed')));
                 if (p.sendOnly) aaEntry('aaLosses', t('aa.lostSendOnly'));
                 if (p.autoReply) aaEntry('aaLosses', t('aa.lostAutoReply'));
                 if (p.filters) aaEntry('aaLosses', tn('aa.lostFilters', p.filters));

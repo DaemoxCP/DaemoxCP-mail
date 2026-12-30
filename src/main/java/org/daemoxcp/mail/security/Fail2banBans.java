@@ -152,16 +152,22 @@ public final class Fail2banBans {
 
     // ---------- by hand ----------
 
-    /** The addresses no jail bans, whatever they do: nobody bans them by hand either. */
+    /**
+     * The addresses no jail bans, whatever they do: nobody bans them by hand either. Of its files, so with fail2ban stopped
+     * too, and of the jails at work. Not read is not "none": then nobody is banned.
+     */
     private List<String> never() {
-        List<String> out = new ArrayList<>();
+        if (!manager.isInstalled()) return List.of();
+        org.daemoxcp.mail.util.Shell.Result dump = Fail2banJailSettings.client.apply(List.of("-d"));
+        if (!dump.success()) throw refused("neverNotRead", Map.of());
+        List<String> out = new ArrayList<>(org.daemoxcp.mail.system.JailDump.neverBanned(dump.output()));
         for (List<String> of : Fail2banManager.perJail(manager.getJailList().activeJails, manager.settings::getIgnoreIps)) out.addAll(of);
         return out;
     }
 
     /**
      * An address, or a network, banned for so many seconds (0: for ever), with a note or an empty one. The bans it had
-     * from the jails give way: the time chosen is the one that counts, and a ban by hand closes everything. {@code you}:
+     * from the jails give way: the time chosen is the one that counts, and a ban by hand closes every service. {@code you}:
      * who asks; {@code server}: this machine's own addresses. The address as the list keeps it.
      */
     public String ban(String address, long seconds, String note, String you, Collection<String> server) throws IOException {

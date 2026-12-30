@@ -86,3 +86,27 @@
             input.type = kindValue;
             return ok;
         }
+
+        // Where the panel keeps no copy of the passwords (Settings), the one just saved is shown here, with its button to
+        // copy it, until whoever set it closes the notice: afterwards nobody can read it again.
+        function pwOnce(address, password) {
+            if (pwKept() || !password) return;
+            const notice = panelSay('warning', t('pw.once', { address: address }));
+            const group = document.createElement('div');
+            group.className = 'input-group input-group-sm my-1';
+            const field = document.createElement('input');
+            field.type = 'text';
+            field.readOnly = true;
+            field.className = 'form-control font-monospace';
+            field.value = password;
+            field.setAttribute('aria-label', t('pw.onceOf', { address: address }));
+            const copy = document.createElement('button');
+            copy.type = 'button';
+            copy.className = 'btn btn-outline-secondary';
+            copy.innerHTML = '<i class="fas fa-copy me-1" aria-hidden="true"></i>' + escHtml(t('common.copy'));
+            copy.addEventListener('click', () => panelCopy(password, () => {
+                copy.innerHTML = '<i class="fas fa-check me-1" aria-hidden="true"></i>' + escHtml(t('pw.copied'));
+            }));
+            group.append(field, copy);
+            notice.append(group);
+        }

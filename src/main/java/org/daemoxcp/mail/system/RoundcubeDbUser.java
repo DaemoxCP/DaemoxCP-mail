@@ -5,6 +5,7 @@ import org.daemoxcp.mail.database.SqlCatalog;
 import org.daemoxcp.mail.integration.RoundcubeSsoManager;
 import org.daemoxcp.mail.security.PanelSecrets;
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -163,7 +164,7 @@ public final class RoundcubeDbUser {
                          .sorted(Comparator.comparing(Path::toString)).toList();
             }
             for (Path f : files) {
-                String[] pl = Files.readString(f, StandardCharsets.UTF_8).split("\n", -1);
+                String[] pl = FileText.read(f).split("\n", -1);
                 for (int i = 0; i < pl.length; i++)
                     if (usesPanelUser(pl[i], panelUser))
                         out.add(roundcubeDir.relativize(f) + " line " + (i + 1));
@@ -242,8 +243,11 @@ public final class RoundcubeDbUser {
             Report r = migrate(Places.real(), new RealServices(sso));
             if (r.outcome() == Outcome.NOTHING) return;
             String line = "[RoundcubeDbUser] " + r.outcome() + ": " + r.detail();
-            if (r.outcome() == Outcome.DONE || r.outcome() == Outcome.FINISHED) LOGGER.info(line);
-            else LOGGER.warning(line);
+            switch (r.outcome()) {
+                case NO_ROOT, NOT_ANSWERING, PARTIAL, ROLLED_BACK -> LOGGER.warning(line);
+                case DONE, FINISHED -> LOGGER.info(line);
+                default -> LOGGER.info(AsItIs.line("RoundcubeDbUser", r.detail()));
+            }
         } catch (Throwable t) {
             LOGGER.warning("[RoundcubeDbUser] failed: " + t);
         }
@@ -273,8 +277,8 @@ public final class RoundcubeDbUser {
 
     static Report migrate(Places at, Services sv) throws IOException {
         Path cfg = at.config();
-        if (!Files.isRegularFile(cfg, LinkOption.NOFOLLOW_LINKS)) return new Report(Outcome.NOTHING, "");
-        String before = Files.readString(cfg, StandardCharsets.UTF_8);
+        if (!Files.isRegularFile(cfg)) return new Report(Outcome.NOTHING, "");
+        String before = FileText.read(cfg);
         Dsn d = activeDsn(before);
         if (d == null)
             return new Report(Outcome.NOT_OURS, cfg + " has no active db_dsnw: nothing changed");
@@ -619,7 +623,7 @@ public final class RoundcubeDbUser {
     /** A file as it was: text, owner, group, permissions. */
     record FileState(Path path, String content, String owner, String group, Set<PosixFilePermission> perms) {
         static FileState of(Path p, String content) throws IOException {
-            PosixFileAttributes a = Files.readAttributes(p, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            PosixFileAttributes a = Files.readAttributes(p, PosixFileAttributes.class);
             return new FileState(p, content, a.owner().getName(), a.group().getName(), a.permissions());
         }
         /** The same permissions without the ones for others: the database password is inside. */
@@ -641,11 +645,12 @@ public final class RoundcubeDbUser {
      * before it has the right permissions.
      */
     static void write(Path p, String content, FileState like) throws IOException {
+        p = org.daemoxcp.mail.util.LinkTarget.of(p);
         Path tmp = p.resolveSibling(p.getFileName() + ".daemoxcp-mail.tmp");
         Files.deleteIfExists(tmp);
         Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
-            Files.writeString(tmp, content, StandardCharsets.UTF_8);
+            Files.write(tmp, FileText.bytes(content));
             PosixFileAttributeView v = Files.getFileAttributeView(tmp, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
             var names = tmp.getFileSystem().getUserPrincipalLookupService();
             UserPrincipal owner = names.lookupPrincipalByName(like.owner());

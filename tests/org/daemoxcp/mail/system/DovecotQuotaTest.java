@@ -76,6 +76,10 @@ public class DovecotQuotaTest {
         check("Dovecot down: the mail passes (default_action=DUNNO)", DovecotQuota.POLICY.contains("default_action=DUNNO"));
         check("no reject_unauth_destination, or two: left alone", DovecotQuota.withPolicy("permit_mynetworks, reject") == null
                 && DovecotQuota.withPolicy("reject_unauth_destination, reject_unauth_destination") == null && DovecotQuota.withPolicy(null) == null);
+        String installs = Files.readString(Path.of("src/main/java/org/daemoxcp/mail/scripts/MailInstallPostfix.java"));
+        int at = installs.indexOf("smtpd_recipient_restrictions =");
+        String own = installs.substring(at + "smtpd_recipient_restrictions =".length(), installs.indexOf("\n\n", at)).replaceAll("\\s+", " ").strip();
+        check("the panel's own list, for one that has no place for it, is the installation's (" + own + ")", own.equals(DovecotQuota.RECIPIENT) && DovecotQuota.withPolicy(DovecotQuota.RECIPIENT) != null);
         check("a longer name is not reject_unauth_destination", DovecotQuota.withPolicy("defer_reject_unauth_destination_x") == null);
 
         System.out.println("\n== 4. doveadm quota get ==");

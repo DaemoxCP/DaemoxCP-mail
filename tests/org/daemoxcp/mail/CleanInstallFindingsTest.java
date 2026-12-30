@@ -101,7 +101,7 @@ public class CleanInstallFindingsTest {
         System.out.println("\n== 2. The time zone with tzsetup");
         String tz = read("src/main/java/org/daemoxcp/mail/system/TimeSetup.java");
         check("tzsetup -s with the chosen name, nothing copied over /etc/localtime, and its failure said",
-                tz.contains("\"/usr/sbin/tzsetup\", \"-s\", zone") && !tz.contains("Files.copy") && tz.contains("SystemTimeZone.current().equals(zone)) return not(r)"));
+                tz.contains("\"/usr/sbin/tzsetup\", \"-s\", zone") && !tz.contains("Files.copy") && tz.contains("if (!r.success() || !SystemTimeZone.current().equals(zone)) {\n                not[0] = not(r);"));
 
         System.out.println("\n== 3. MySQL not installed yet");
         String fresh = org.daemoxcp.mail.database.MailDatabase.unavailableMessage(false, "Could not create connection");
@@ -138,8 +138,8 @@ public class CleanInstallFindingsTest {
         int firstWrite = server.indexOf("WebmailCertificate.save(", update);
         check("checked like the menu's (PemTls: readable, valid, covers the name, the key is its own) before anything is written",
                 update > 0 && pairCheck > update && firstWrite > pairCheck);
-        check("  and nginx.conf is written from NginxMain, keeping the include, only if nginx -t accepts it",
-                server.contains("NginxMain.content(domain, port, sslCert, sslKey, rcRoot,") && server.contains("NginxMain.keepIncludes(config, current)")
+        check("  and nginx.conf is written from NginxMain, or only its name and certificate when it is there, only if nginx -t accepts it",
+                server.contains("NginxMain.content(domain, port, sslCert, sslKey, rcRoot,") && server.contains("NginxMain.withWebmail(current, before, domain, sslCert, sslKey)")
                 && server.contains("NginxMain.write(config)"));
 
         System.out.println("\n== 6. The README");

@@ -91,6 +91,19 @@ public class NginxMainTest {
         check("the PHP pool and the root as given", c.contains("fastcgi_pass unix:/var/run/php-fpm-roundcube.sock;")
                 && c.contains("root /usr/local/www/roundcube/public_html;"));
 
+        System.out.println("\n== 1b. The webmail's name and certificate in a file of somebody's");
+        String mine = c.replace("http {", "http {\n    client_max_body_size 99m;   # mine").replace("server_name webmail.example.com;", "server_name webmail.example.com alias.example.com;")
+                + "\n# server { root /usr/local/www/roundcube; }\n";
+        String moved = NginxMain.withWebmail(mine, "webmail.example.com", "posta.example.com", "/etc/new.pem", "/etc/new.key");
+        check("the name, the certificate and its key change where they are, in the block for the other names too", moved != null && moved.equals(mine
+                .replace("server_name webmail.example.com alias", "server_name posta.example.com alias").replace("/etc/c.pem", "/etc/new.pem").replace("/etc/k.pem", "/etc/new.key")));
+        String other = mine.replaceFirst("(?s)(return 444;.*?\\n    \\}\\n)", "$1    server {\n        listen 8080;\n        server_name shop.example.net;\n        ssl_certificate /etc/c.pem;\n    }\n");
+        String beside = NginxMain.withWebmail(other, "webmail.example.com", "posta.example.com", "/etc/new.pem", "/etc/new.key");
+        check("a site of somebody's in the same file is not touched", beside != null && beside.contains("server_name shop.example.net;\n        ssl_certificate /etc/c.pem;"));
+        check("no block of the webmail's, two of them, or a name that is another: not written", NginxMain.withWebmail("http { }", "a", "b", "c", "k") == null
+                && NginxMain.withWebmail(c + c.substring(c.indexOf("    server {")), "webmail.example.com", "b.example.com", "c", "k") == null
+                && NginxMain.withWebmail(mine, "gone.example.com", "posta.example.com", "c", "k") == null);
+
         System.out.println("\n== 2. The repair of an existing file");
         String fixed = NginxMain.harden(OLD_INSTALLER, "webmail.example.com");
         check("the installer's old file gets server_tokens off and the three headers", fixed != null && fixed.contains("server_tokens off;")
@@ -133,15 +146,18 @@ public class NginxMainTest {
         String ownFixed = NginxMain.harden(own, "webmail.example.com");
         check("a webmail block with headers of its own keeps them, only server_tokens is added",
                 ownFixed != null && ownFixed.contains("server_tokens off;") && !ownFixed.contains("nosniff"));
+        String changed = c.replace("max-age=31536000", "max-age=60").replaceFirst("\\n[^\\n]*X-Content-Type-Options[^\\n]*", "");
+        check("a header changed by hand, and one taken away: shown beside the panel's", !changed.equals(c) && NginxMain.harden(changed, "webmail.example.com") == null
+                && NginxMain.headers(changed, "webmail.example.com").equals(c) && NginxMain.headers(c, "webmail.example.com").equals(c));
+        check("  another site's are not looked at", NginxMain.headers(changed, "other.example.com").equals(changed));
         check("a file without the webmail's name is not touched", NginxMain.harden(OLD_INSTALLER, "other.example.com") == null);
 
         System.out.println("\n== 3. The include of the public surface");
         String include = "include " + WebProtection.PROPOSED_FOLDER + "/*.conf;";
         String withInclude = WebProtection.withInclude(OLD_INSTALLER, WebProtection.PROPOSED_FOLDER);
-        String kept = NginxMain.keepIncludes(c, withInclude);
-        check("a rewrite keeps it", kept.contains(include));
-        check("  inside http, once", kept.indexOf(include) > kept.indexOf("http {") && kept.indexOf(include) == kept.lastIndexOf(include));
-        check("  and is not added where it was not", NginxMain.keepIncludes(c, OLD_INSTALLER).equals(c));
+        check("  inside http, once", withInclude.indexOf(include) > withInclude.indexOf("http {") && withInclude.indexOf(include) == withInclude.lastIndexOf(include));
+        String renamed = NginxMain.withWebmail(withInclude, "webmail.example.com", "posta.example.com", "/etc/new.pem", "/etc/new.key");
+        check("another name for the webmail keeps it", renamed != null && renamed.contains(include) && renamed.contains("server_name posta.example.com;"));
 
         System.out.println("\n== 4. The installer writes the same file");
         String script = new org.daemoxcp.mail.scripts.FullMailServerScript().getScriptContent();
@@ -173,6 +189,21 @@ public class NginxMainTest {
             }
         }
 
+        System.out.println("\n== 5. After a change: what it adds and what was true, no more");
+        String panels = "http {\n    server_tokens off;\n    server {\n        listen 8443 ssl default_server;\n        return 444;\n    }\n"
+                + "    server {\n        add_header X-Content-Type-Options \"nosniff\" always;\n    }\n}\n", more = panels + "# more\n";
+        NginxMain.Answer all = new NginxMain.Answer(true, true, true, true), told = new NginxMain.Answer(true, true, false, true);
+        check("the panel's own file: all of it", NginxMain.wanted(panels, more, all).equals(all));
+        String on = more.replace("server_tokens off", "server_tokens on");
+        check("who has chosen to tell nginx's version: it is not asked to be silent", NginxMain.wanted(on, on + "# x\n", told).equals(told)
+                && NginxMain.missing(NginxMain.wanted(on, on + "# x\n", told), told, "8443") == null);
+        String none = more.replaceAll("(?m)^.*(server_tokens|add_header).*\n", "");
+        NginxMain.Answer bare = new NginxMain.Answer(true, false, false, true);
+        check("  or taken the two lines away: nor for the header", NginxMain.missing(NginxMain.wanted(none, none + "# x\n", bare), bare, "8443") == null);
+        check("the lines come back: both are asked for", NginxMain.wanted(none, more, bare).equals(all)
+                && "nginx still says its version".equals(NginxMain.missing(NginxMain.wanted(none, more, bare), told, "8443")));
+        check("  a comment is not a line", NginxMain.wanted(none, none + "# server_tokens off;\n", bare).equals(new NginxMain.Answer(true, false, false, true)));
+        check("another name answered now, and not before: a fault", NginxMain.missing(all, new NginxMain.Answer(true, true, true, false), "8443") != null);
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

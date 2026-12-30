@@ -35,7 +35,7 @@ public final class ForwardConfUnlocked {
             if (r.success()) LOGGER.info("[ForwardConfUnlocked] " + file + " can be changed again: the panel no longer locks it");
             else LOGGER.warning("[ForwardConfUnlocked] chflags noschg " + file + ": " + r.outputTrim());
         } catch (IOException | RuntimeException e) {
-            LOGGER.warning("[ForwardConfUnlocked] " + file + " left as it is: " + e.getMessage());
+            LOGGER.info("[ForwardConfUnlocked] " + file + " left as it is: " + e.getMessage());
         }
     }
 }

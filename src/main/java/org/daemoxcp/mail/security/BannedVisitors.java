@@ -48,6 +48,11 @@ public final class BannedVisitors {
 
     /** The networks banned by hand, as nginx reads them: {@code $banned_network} is 1 for who comes from one. */
     static final String NETWORKS = "networks.conf";
+    /**
+     * There while nginx has not read the networks of now: a reload that failed is tried again, after a restart of the panel
+     * too. Until 29/12/2026 the file was already right at the next look, so nothing was done.
+     */
+    static final String OWED = "networks-owed";
     /** The bans by hand, as the program calls them since they were all for ever: no jail has this name. */
     static final String PERMANENT = "permanent";
 
@@ -70,7 +75,7 @@ public final class BannedVisitors {
     static String scriptText() {
         return "#!/bin/sh\n"
             + marker() + " too.\n"
-            + "# Rewritten at every start while the line above is there: to keep a program of your own, remove it.\n"
+            + "# What you change here stays, and the panel's page shows it.\n"
             + """
             #
             # Usage: banned-visitors ban|unban <ban> <address>
@@ -167,7 +172,7 @@ public final class BannedVisitors {
         String old = AcmeKeys.read(script, MAX);
         if (Files.exists(script, LinkOption.NOFOLLOW_LINKS)
                 && (old == null || !old.lines().skip(1).findFirst().orElse("").startsWith(marker()))) {
-            LOGGER.warning("[BannedVisitors] " + script + " is not the panel's: left as it is");
+            LOGGER.info("[BannedVisitors] " + script + " is not the panel's: left as it is");
             return false;
         }
         if (scriptText().equals(old)) return false;
@@ -196,9 +201,17 @@ public final class BannedVisitors {
             boolean answers = Files.isExecutable(Path.of(Fail2banClient.PATH))
                     && Fail2banClient.run(Duration.ofSeconds(30), "ping").success();
             if (answers) for (Map.Entry<String, String> jail : JAILS.entrySet()) {
-                Shell.Result r = Fail2banClient.run(Duration.ofSeconds(30), "get", jail.getKey(), "banip");
-                if (r.success()) set(jail.getValue(), addresses(r.output()));
-                else if (r.output().contains("does not exist")) set(jail.getValue(), List.of());
+                List<String> written = null;
+                // Asked again after each writing: right after a start fail2ban is still putting its bans back, and one put
+                // back between the answer and the writing would be lost. The same twice: none was.
+                for (int i = 0; i < 10; i++) {
+                    Shell.Result r = Fail2banClient.run(Duration.ofSeconds(30), "get", jail.getKey(), "banip");
+                    if (!r.success() && !r.output().contains("does not exist")) break;
+                    List<String> now = r.success() ? addresses(r.output()) : List.of();
+                    if (written != null && java.util.Set.copyOf(now).equals(java.util.Set.copyOf(written))) break;
+                    set(jail.getValue(), now);
+                    written = now;
+                }
             } else if (!Shell.run(Duration.ofSeconds(30), "service", "fail2ban", "status").success())
                 for (String ban : JAILS.values()) set(ban, List.of());
         } catch (Exception e) {
@@ -208,10 +221,16 @@ public final class BannedVisitors {
 
     /** The bans by hand ({@link AddressBans}), after each change of the list and at the start; null, or what went wrong. */
     static String byHand(List<String> addresses) {
+        String not = null;
         try {
             networks(addresses.stream().filter(a -> single(a) == null).toList());
+        } catch (IOException e) {
+            not = e.getMessage();
+        }
+        // The addresses in every case: nginx not taking the networks is no reason to let these in.
+        try {
             return !Files.isRegularFile(script, LinkOption.NOFOLLOW_LINKS) ? "no " + script
-                    : set(PERMANENT, singles(addresses)) ? null : script + " set " + PERMANENT + " did not work";
+                    : set(PERMANENT, singles(addresses)) ? not : script + " set " + PERMANENT + " did not work";
         } catch (IOException e) {
             return e.getMessage();
         }
@@ -230,7 +249,7 @@ public final class BannedVisitors {
     /** The file of the networks, as nginx reads it. Pure. */
     static String networksText(List<String> networks) {
         StringBuilder s = new StringBuilder("# " + org.daemoxcp.mail.system.PanelMarker.WRITTEN + ": the networks banned by hand from the Fail2ban"
-                + " page, refused by the panel and by nginx,\n# for the webmail. Rewritten at every change: the list is " + AddressBans.FILE + ".\n"
+                + " page, refused by the panel and by nginx,\n# for the webmail. Made from the list at each change of it: " + AddressBans.FILE + ".\n"
                 + "geo $banned_network {\n    default 0;\n");
         for (String n : networks) s.append("    ").append(n).append(" 1;\n");
         return s.append("}\n").toString();
@@ -243,16 +262,19 @@ public final class BannedVisitors {
     private static final int MAX_NETWORKS = 4 << 20;
 
     private static void networks(List<String> networks) throws IOException {
-        Path file = folder.resolve(NETWORKS);
+        Path file = folder.resolve(NETWORKS), owed = folder.resolve(OWED);
         String now = AcmeKeys.read(file, MAX_NETWORKS), next = networksText(networks);
-        if (networks.isEmpty() ? !Files.exists(file, LinkOption.NOFOLLOW_LINKS) : next.equals(now)) return;
-        if (networks.isEmpty()) Files.delete(file);
-        else {
+        boolean same = networks.isEmpty() ? !Files.exists(file, LinkOption.NOFOLLOW_LINKS) : next.equals(now);
+        if (same && !Files.exists(owed, LinkOption.NOFOLLOW_LINKS)) return;
+        if (!same) {
             Files.createDirectories(folder);
-            MailCertificate.atomic(file, next, "rw-r--r--");
+            MailCertificate.atomic(owed, "", "rw-------");
+            if (networks.isEmpty()) Files.delete(file);
+            else MailCertificate.atomic(file, next, "rw-r--r--");
         }
         Shell.Result r = reload.get();
         if (r != null && !r.success()) throw new IOException("nginx did not take " + file + ": " + r.outputTrim());
+        Files.deleteIfExists(owed);
     }
 
     /** The networks of the file, and when it was written: read again only when that changes. */

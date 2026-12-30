@@ -22,12 +22,17 @@ import java.util.logging.Logger;
  * Group and other permissions are removed only from what belongs to vmail; what is not its own is not
  * touched (Dovecot might read it precisely thanks to those permissions) and is counted in the log. Afterwards,
  * vmail must still be able to enter every mailbox.
+ *
+ * Dovecot makes one file 0444 by itself, dovecot-uidvalidity.NUMBER, with each new mailbox: it is empty, its name is what it
+ * says. It is left alone: one made while the panel was being updated was "work done" at the second start, and the update went
+ * back for it (30/12/2026, on the VM).
  */
 public final class VmailPermissions {
 
     private static final Logger LOGGER = Logger.getLogger(VmailPermissions.class.getName());
 
     static Path root = Path.of("/var/vmail");
+    private static final String DOVECOTS = "dovecot-uidvalidity.*";
 
     /**
      * The shell snippet that does the same, for the scripts that create the mailbox folders. Run BY vmail, like the
@@ -37,7 +42,7 @@ public final class VmailPermissions {
      */
     public static final String SHELL =
             "env -i /usr/sbin/chroot -u vmail -g vmail -G vmail / /usr/bin/find /var/vmail -mindepth 1 -user vmail ! -type l"
-            + " -perm +077 -exec /bin/chmod go-rwx {} + 2>/dev/null || true\n";
+            + " -perm +077 ! -name '" + DOVECOTS + "' -exec /bin/chmod go-rwx {} + 2>/dev/null || true\n";
 
     private VmailPermissions() {}
 
@@ -51,14 +56,14 @@ public final class VmailPermissions {
     public static void ensureAtBoot() {
         try {
             if (!Files.isDirectory(root) || Shell.run(Duration.ofSeconds(10), "id", "-u", "vmail").exitCode() != 0) return;
-            int open = count("-user", "vmail", "!", "-type", "l", "-perm", "+077");
+            int open = count("-user", "vmail", "!", "-type", "l", "-perm", "+077", "!", "-name", DOVECOTS);
             if (open <= 0) return;
             int dirs = count("-user", "vmail", "-type", "d", "-perm", "+077");
             // As vmail (SHELL says why), with its environment and nothing of the panel's.
             Shell.Result r = Shell.run(Duration.ofSeconds(600), org.daemoxcp.mail.security.RunAs.line("vmail", "vmail",
                     "/usr/bin/find", root.toString(), "-mindepth", "1", "-user", "vmail", "!", "-type", "l", "-perm", "+077",
-                    "-exec", "/bin/chmod", "go-rwx", "{}", "+"));
-            int left = count("-user", "vmail", "!", "-type", "l", "-perm", "+077");
+                    "!", "-name", DOVECOTS, "-exec", "/bin/chmod", "go-rwx", "{}", "+"));
+            int left = count("-user", "vmail", "!", "-type", "l", "-perm", "+077", "!", "-name", DOVECOTS);
             int foreign = count("!", "-user", "vmail");
             String unreadable = unreadableByVmail();
             if (left != 0 || unreadable != null) {

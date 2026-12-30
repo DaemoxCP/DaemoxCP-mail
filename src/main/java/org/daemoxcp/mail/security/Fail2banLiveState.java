@@ -3,6 +3,7 @@ package org.daemoxcp.mail.security;
 import java.nio.file.*;
 import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.FileText;
 
 /**
  * A jail's state as the running fail2ban reports it.
@@ -38,7 +39,7 @@ public final class Fail2banLiveState {
             s.error = I18n.tr("server.f2bm.badJailNamed", java.util.Map.of("j", String.valueOf(jailName)));
             return s;
         }
-        // PARALLELIZATION: each of the 5 "fail2ban-client get" + the "status" starts on
+        // PARALLELIZATION: each of the 6 "fail2ban-client get" + the "status" starts on
         // a separate virtual thread. Total time = time of the slowest command
         // (~150ms) instead of the sum (~900ms).
         // We use CompletableFuture + virtual threads (stable API, no preview flags).
@@ -50,6 +51,7 @@ public final class Fail2banLiveState {
             var ignoreipF = java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> runGetCommand(jailName, "ignoreip")), executor);
             // Note: `fail2ban-client get <jail> filter` is not supported in all
             // versions of fail2ban-client. We read from config (file I/O, fast).
+            var selfF     = java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> runGetCommand(jailName, "ignoreself")), executor);
             var filterF   = java.util.concurrent.CompletableFuture.supplyAsync(I18n.withCurrentSupplier(() -> readFilterNameFromConfig(jailName)), executor);
             // Status: multiline text, we keep it whole for parsing
             // In the request's language too, as the others: its error is the one the page shows
@@ -62,14 +64,17 @@ public final class Fail2banLiveState {
             // places of Fail2banClient a read also waits for its turn, and with the panel just started on the VM the
             // whole page's reads took 14 seconds; before, with 15, the card showed the time-out for every jail.
             java.util.concurrent.CompletableFuture.allOf(
-                maxretryF, findtimeF, bantimeF, logpathF, ignoreipF, filterF, statusF
+                maxretryF, findtimeF, bantimeF, logpathF, ignoreipF, selfF, filterF, statusF
             ).orTimeout(45, java.util.concurrent.TimeUnit.SECONDS).join();
 
             s.maxretry  = maxretryF.join();
             s.findtime  = findtimeF.join();
             s.bantime   = bantimeF.join();
-            s.logpath   = logpathF.join();
-            s.ignoreip  = ignoreipF.join();
+            // Only the paths and the addresses: fail2ban writes them inside English sentences ("Current monitored log
+            // file(s):", "No IP address/network is ignored"), and the page has its own words in the reader's language.
+            s.logpath   = listed(logpathF.join(), Fail2banManager::pathsIn);
+            s.ignoreip  = listed(ignoreipF.join(), Fail2banJailSettings::ignoredIn);
+            s.ignoreself = "true".equalsIgnoreCase(selfF.join());
             s.filter    = filterF.join();
             s.statusRaw = statusF.join();
             parseStatusFields(s);
@@ -82,6 +87,11 @@ public final class Fail2banLiveState {
             s.error = org.daemoxcp.mail.util.ErrorText.detail("Fail2banLiveState", cause);
         }
         return s;
+    }
+
+    /** The items of one of fail2ban's lists, or the error of runGetCommand, which is in brackets, as it is. */
+    static String listed(String answer, java.util.function.Function<String, ? extends java.util.Collection<String>> items) {
+        return answer.startsWith("(") ? answer : String.join(", ", items.apply(answer));
     }
 
     private String runGetCommand(String jailName, String key) {
@@ -142,7 +152,7 @@ public final class Fail2banLiveState {
         for (Path file : candidates) {
             try {
                 if (!Files.exists(file)) continue;
-                List<String> lines = Files.readAllLines(file);
+                List<String> lines = FileText.lines(file);
                 boolean inSection = false;
                 for (String raw : lines) {
                     String line = raw.trim();

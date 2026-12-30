@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.FileText;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -216,7 +217,7 @@ public final class SieveCompiler {
         try {
             work = workDir();
             Path s = work.resolve(TEXT);
-            Files.writeString(s, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            Files.write(s, FileText.bytes(text), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             Files.setPosixFilePermissions(s, PosixFilePermissions.fromString("rw-r--r--"));
             // -d: instead of the compiled file, its dump; to /dev/null, that is nothing on disk.
             Run c = run(asCompiler(sievec, "-c", work.resolve(CONF).toString(), "-d", s.toString(), "/dev/null"), MAX_TEXT, true);
@@ -292,12 +293,12 @@ public final class SieveCompiler {
             Files.setPosixFilePermissions(work, PosixFilePermissions.fromString("rwx--x--x"));
             String conf = "";
             try {
-                if (Files.isRegularFile(DOVECOT_CONF)) conf = minimalConfig(Files.readString(DOVECOT_CONF, StandardCharsets.UTF_8));
+                if (Files.isRegularFile(DOVECOT_CONF)) conf = minimalConfig(FileText.read(DOVECOT_CONF));
             } catch (IOException e) {
                 LOGGER.warning("[SieveCompiler] cannot read " + DOVECOT_CONF + ": " + e.getMessage());
             }
             Path c = work.resolve(CONF);
-            Files.writeString(c, conf, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            Files.write(c, FileText.bytes(conf), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             Files.setPosixFilePermissions(c, PosixFilePermissions.fromString("rw-r--r--"));
             Path out = Files.createDirectory(work.resolve(OUT), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             PosixFileAttributeView v = Files.getFileAttributeView(out, PosixFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);

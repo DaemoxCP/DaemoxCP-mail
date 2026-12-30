@@ -59,6 +59,10 @@ public class QuickHardeningTest {
             quick
             """;
 
+    static String rights(java.nio.file.Path f) throws Exception {
+        return java.nio.file.attribute.PosixFilePermissions.toString(java.nio.file.Files.getPosixFilePermissions(f));
+    }
+
     public static void main(String[] args) throws Exception {
         System.out.println("== 1. my.cnf ==");
         String h = MysqlListen.harden(SAMPLE);
@@ -73,6 +77,10 @@ public class QuickHardeningTest {
                 .equals("[mysqld]\n" + MysqlListen.COMMENT + "\nbind-address = 127.0.0.1\nmysqlx = OFF\n"));
         check("mysqlx_bind_address written by someone: their choice, nothing added",
                 MysqlListen.harden(SAMPLE.replace("basedir", "mysqlx_bind_address = 10.0.0.1\nbasedir")) == null);
+        String byHand = "[mysqld]\nbind-address = 192.0.2.5\nmysqlx = ON\n[client]\nbind-address = 192.0.2.5\n";
+        check("a value written by hand is shown beside the panel's, and stays until asked otherwise", MysqlListen.harden(byHand) == null && MysqlListen.panels(byHand)
+                .equals("[mysqld]\nbind-address = 127.0.0.1\nmysqlx = OFF\n[client]\nbind-address = 192.0.2.5\n") && MysqlListen.panels(h).equals(h)
+                && MysqlListen.panels(MysqlListen.ONLY_HERE).equals(MysqlListen.ONLY_HERE));
         check("loose_mysqlx = 0 counts too", MysqlListen.harden(SAMPLE.replace("basedir", "loose_mysqlx = 0\nbasedir")) == null);
         String noBind = MysqlListen.harden(SAMPLE.replace("bind-address                    = 127.0.0.1\n", ""));
         check("without bind-address: both lines", noBind != null && noBind.contains("bind-address                    = 127.0.0.1")
@@ -85,6 +93,21 @@ public class QuickHardeningTest {
         check("no [mysqld] at all: the section is added at the end",
                 MysqlListen.harden("[client]\nport = 3306\n").endsWith("\n[mysqld]\n" + MysqlListen.COMMENT
                         + "\nbind-address                    = 127.0.0.1\nmysqlx                          = OFF\n"));
+
+        java.nio.file.Path real = MysqlListen.myCnf, own = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("/var/tmp"), "mycnf");
+        try {
+            MysqlListen.myCnf = own.resolve("my.cnf");
+            MysqlListen.write("[mysqld]\n");
+            check("a my.cnf that was not there: for everybody to read, as the package's", rights(MysqlListen.myCnf).equals("rw-r--r--"));
+            java.nio.file.Files.setPosixFilePermissions(MysqlListen.myCnf, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+            MysqlListen.write("[mysqld]\nport = 3306\n");
+            check("  closed by somebody: it stays closed", rights(MysqlListen.myCnf).equals("rw-------")
+                    && java.nio.file.Files.readString(MysqlListen.myCnf).contains("port = 3306"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(own.resolve("my.cnf"));
+            java.nio.file.Files.deleteIfExists(own);
+            MysqlListen.myCnf = real;
+        }
 
         System.out.println("\n== 2. syslogd ==");
         check("FreeBSD's default -s: apply", SyslogNetwork.decide("-s", List.of()).action() == SyslogNetwork.Action.APPLY);
@@ -332,14 +355,14 @@ public class QuickHardeningTest {
 
     static final Path RC_CONF = Path.of("/etc/rc.conf");
 
-    /** rc.conf as it was found, byte for byte, written whole and moved in place (same owner and mode). */
+    /** rc.conf as it was found, byte for byte, written whole and moved in place (same owner and mode); a link stays a link. */
     static void putBack(byte[] found) throws Exception {
         if (java.util.Arrays.equals(Files.readAllBytes(RC_CONF), found)) return;
-        Path t = Files.createTempFile(RC_CONF.getParent(), ".rc.conf.", ".test");
+        Path real = RC_CONF.toRealPath(), t = Files.createTempFile(real.getParent(), ".rc.conf.", ".test");
         Files.write(t, found);
         Shell.run(Duration.ofSeconds(10), "chown", "root:wheel", t.toString());
         Shell.run(Duration.ofSeconds(10), "chmod", "644", t.toString());
-        Files.move(t, RC_CONF, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.move(t, real, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
 
     static String mode(Path p) {

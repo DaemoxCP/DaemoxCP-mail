@@ -1,9 +1,9 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -95,7 +95,8 @@ public final class PanelServiceRename {
                     Report r = rename(Path.of(dir, p[0]), p[0], new RealServices());
                     if (r.outcome() == Outcome.NOTHING) continue;
                     String line = "[PanelServiceRename] " + r.outcome() + ": " + r.detail();
-                    if (r.outcome() == Outcome.DONE) LOGGER.info(line); else LOGGER.warning(line);
+                    if (r.outcome() == Outcome.ROLLED_BACK) LOGGER.warning(line);
+                    else LOGGER.info(r.outcome() == Outcome.DONE ? line : AsItIs.line("PanelServiceRename", r.detail()));
                 } catch (Throwable t) {
                     LOGGER.warning("[PanelServiceRename] " + dir + "/" + p[0] + ": " + t);
                 }
@@ -165,7 +166,7 @@ public final class PanelServiceRename {
         Path newScript = Path.of(PanelRcScript.PATH);
         if (Files.exists(newScript, LinkOption.NOFOLLOW_LINKS))
             return new Report(Outcome.LEFT, "both " + oldScript + " and " + newScript + " exist: " + oldScript + " left as it is");
-        String text = Files.readString(oldScript, StandardCharsets.UTF_8);
+        String text = FileText.read(oldScript);
         if (!RcScriptRepair.writtenByPanel(text))
             return new Report(Outcome.LEFT, oldScript + " was not written by the panel: left as it is");
         Map<String, String> def = defaults(text, oldName);
@@ -196,7 +197,7 @@ public final class PanelServiceRename {
                 MOVED_JARS.put(oldJar, newJar);
             }
             // 2. the new script
-            Files.writeString(temp, newText, StandardCharsets.UTF_8);
+            Files.write(temp, FileText.bytes(newText));
             String syntax = sv.syntax(temp);
             if (syntax != null) throw new IllegalStateException("sh -n refuses the new script: " + syntax);
             Files.setPosixFilePermissions(temp, PosixFilePermissions.fromString("rwxr-xr-x"));
@@ -258,7 +259,7 @@ public final class PanelServiceRename {
             Path run = Path.of(newJar).resolveSibling("run.sh");
             try {
                 if (Files.isRegularFile(run, LinkOption.NOFOLLOW_LINKS)) {
-                    String r = Files.readString(run, StandardCharsets.UTF_8);
+                    String r = FileText.read(run);
                     String n = r.replace(oldJar, newJar);
                     if (!n.equals(r)) {
                         PanelMarker.replaceKeeping(run, n);

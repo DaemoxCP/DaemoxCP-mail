@@ -96,6 +96,15 @@ public class I18nTest {
             if (k.endsWith(".other") && !it.containsKey(k.substring(0, k.length() - 6) + ".one")) plurals.add(k);
         }
         check("every Italian plural has .one and .other" + (plurals.isEmpty() ? "" : ": " + plurals), plurals.isEmpty());
+        // An example names nobody's real network (29/12/2026: one of the firewall's was a real one, called an abuser's):
+        // the addresses kept for documentation or for private networks, and the public services a text is about
+        List<String> real = new ArrayList<>();
+        for (Map<String, String> texts : List.of(it, en)) for (Map.Entry<String, String> text : texts.entrySet()) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![\\d.])\\d{1,3}(\\.\\d{1,3}){3}(?![\\d.])").matcher(text.getValue());
+            while (m.find()) if (!m.group().matches("(0|10|127|255|192\\.0\\.2|192\\.168|198\\.51\\.100|203\\.0\\.113|169\\.254|172\\.(1[6-9]|2\\d|3[01]))\\..*")
+                    && !Set.of("1.1.1.1", "8.8.8.8", "104.16.0.0", "104.23.255.255").contains(m.group())) real.add(text.getKey() + " " + m.group());
+        }
+        check("no example with somebody's real address" + (real.isEmpty() ? "" : ": " + real), real.isEmpty());
         // The same rules for every language, Italian included: only keys Italian has, no empty text, the same
         // {values}, only the plural forms the language has, valid date patterns, the .html sentences with the
         // text tags only, the plain texts without < > &. Another language may be partial: what it lacks is
@@ -134,6 +143,14 @@ public class I18nTest {
         String dateKey = it.entrySet().stream().filter(e -> e.getValue().contains("yyyy")).map(Map.Entry::getKey).findFirst().orElseThrow();
         check("a broken date pattern (" + dateKey + ")", fails("es", Map.of(dateKey, it.get(dateKey) + " {"), it, "not a date pattern"));
 
+        // The name of a job is kept with its turn, and the page may be in another language than who began it (30/12/2026).
+        List<String> asBegun = new ArrayList<>();
+        for (String lang : List.of("en", "it")) I18n.inLanguage(lang, () -> {
+            for (String k : it.keySet()) if (k.startsWith("server.") && k.contains(".turn") && !it.get(k).contains("{") && !I18n.forReader(it.get(k)).equals(I18n.t(lang, k))) asBegun.add(lang + " " + k);
+            return null;
+        });
+        check("the name of a job begun in Italian, in the language of who reads it " + asBegun, asBegun.isEmpty() && it.keySet().stream().anyMatch(k -> k.startsWith("server.") && k.contains(".turn")));
+        check("  what is no text of the dictionary stays as it is", I18n.forReader("somebody's own words").equals("somebody's own words") && I18n.forReader("").isEmpty());
         System.out.println("\n== Any number of languages ==");
         Set<String> asked = new TreeSet<>();
         List<String> found = I18n.discover(code -> { asked.add(code); return Set.of("es", "fr", "de").contains(code); });

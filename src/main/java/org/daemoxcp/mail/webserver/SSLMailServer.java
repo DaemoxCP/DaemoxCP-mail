@@ -25,7 +25,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.*;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -217,7 +216,7 @@ public class SSLMailServer {
         "mtasts_plan", "watch", "watch_changes", "openssl_expiry", "port465_status",
         "python_preflight", "python_leftovers", "java_preflight", "java_status", "roundcube_preflight",
         "roundcube_diag", "roundcube_nginx_preview", "package_preflight", "job_status", "interruption_status",
-        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status", "dns_status", "dns_check");
+        "journal_list", "journal_read", "package_turn", "provider_firewall", "smtp_out", "install_check", "time_status", "dns_status", "dns_check", "hand_status");
 
     /** The declared routes, with their access: the tests check that they are all there. */
     final Map<String, Access> routes = new java.util.LinkedHashMap<>();
@@ -345,7 +344,7 @@ public class SSLMailServer {
         context("/api/postfix-aliases-health", Access.api(SYSTEM_VIEW, SYSTEM_MANAGE), aliasHandlers::handleApiPostfixAliases);
         context("/admins", Access.page(ADMINS), pages::handleProtectedPage);
         // The vault key: exporting or changing it requires vault.manage (and a recent confirmation).
-        context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key")), adminHandlers::handleApiAdmins);
+        context("/api/admins", Access.api(ADMINS, ADMINS, Access.actions(VAULT, "vault_backup_key", "vault_rotate_key", "vault_copies")), adminHandlers::handleApiAdmins);
         context("/settings", Access.page(SETTINGS), pages::handleProtectedPage);
         context("/api/report", Access.api(SETTINGS).reading("identity", "preview", "status", "send_status"), adminHandlers::handleApiReport);
         context("/api/hostname", Access.api(SETTINGS).reading("check_dns"), settingsHandlers::handleApiHostname);
@@ -354,6 +353,7 @@ public class SSLMailServer {
         context("/api/ssh-keys", Access.api(SSH_KEYS), settingsHandlers::handleApiSshKeys);
         // POP3 on or off: Dovecot, the pf ports and those of the country rules (Pop3, PfPolicy).
         context("/api/pop3", Access.api(SETTINGS), settingsHandlers::handleApiPop3);
+        context("/api/filter-stopped", Access.api(SETTINGS), settingsHandlers::handleApiFilterStopped);
         // IPv4, IPv6 or both: Postfix, Dovecot, nginx and pf (IpFamily). SSH never follows the choice.
         context("/api/ip-family", Access.api(SETTINGS), settingsHandlers::handleApiIpFamily);
         // The server's addresses and the guide between IPv4 and IPv6, in both directions (ServerAddresses).
@@ -809,7 +809,7 @@ public class SSLMailServer {
         try {
             java.time.LocalDateTime dt = java.time.LocalDateTime.parse(iso);
             java.time.Duration diff = java.time.Duration.between(dt, java.time.LocalDateTime.now());
-            String formatted = dt.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+            String formatted = I18n.dateTime(dt.atZone(java.time.ZoneId.systemDefault()), false);
             long minutes = diff.toMinutes();
             if (minutes < 1)        return formatted + " " + I18n.tr("server.ago.now");
             else if (minutes < 60)  return formatted + " " + I18n.tr("server.ago.min", java.util.Map.of("n", String.valueOf(minutes)));
@@ -850,24 +850,31 @@ public class SSLMailServer {
      * address, or a folder on the path from / to the mailbox's one that others can change, RootOnlyPath of
      * finding 221), with the reason in the panel log. Then Dovecot carries on with the previous rules.
      */
+    enum Rules { WRITTEN, NOT_WRITTEN, BY_HAND }
+
+    /** For a mailbox just made: whatever an earlier one of the same address left there. */
     boolean regenerateSieveScript(int mailboxId) {
-        return regenerateSieveScript(mailboxId, new ArrayList<>());
+        return regenerateSieveScript(mailboxId, new ArrayList<>(), true) == Rules.WRITTEN;
     }
 
     /** The same, with the names of the rules sievec refuses, which are left out (SieveGenerator.acceptedScript). */
-    boolean regenerateSieveScript(int mailboxId, List<String> leftOut) {
+    Rules regenerateSieveScript(int mailboxId, List<String> leftOut, boolean always) {
         if (sieveGenerator == null) {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no Sieve generator (MySQL was not there at start)");
-            return false;
+            return Rules.NOT_WRITTEN;
         }
         MailDatabase.Mailbox mailbox = Main.mailDatabase.mailboxStore.getMailboxById(mailboxId);
         if (mailbox == null) {
             LOGGER.warning("Sieve rules of mailbox " + mailboxId + " not written: no such mailbox");
-            return false;
+            return Rules.NOT_WRITTEN;
         }
+        org.daemoxcp.mail.system.HandEdits.Place place = org.daemoxcp.mail.system.HandPlaces.filters(mailboxId, mailbox.email);
+        if (!always && org.daemoxcp.mail.system.HandEdits.theirs(place)) return Rules.BY_HAND;
         String script = sieveGenerator.acceptedScript(mailboxId, Main.mailDatabase.mailRuleStore, leftOut);
         if (!leftOut.isEmpty()) LOGGER.warning("Sieve rules of mailbox " + mailboxId + ": sievec refuses " + leftOut.size() + " of them, left out");
-        return sieveGenerator.saveSieveScript(mailbox.email, script);
+        if (!sieveGenerator.saveSieveScript(mailbox.email, script)) return Rules.NOT_WRITTEN;
+        org.daemoxcp.mail.system.HandEdits.settle(List.of(place));
+        return Rules.WRITTEN;
     }
 
     // ============== REQUEST SIZE LIMITING ==============

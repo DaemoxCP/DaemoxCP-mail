@@ -6,9 +6,7 @@
 
         // Dates arrive in UTC (ISO with the Z): they are shown in the browser's time zone.
         function accDate(iso) {
-            if (!iso) return '-';
-            const d = new Date(iso);
-            return isNaN(d) ? iso : d.toLocaleString(window.I18N_LANG || undefined);
+            return iso ? panelDateTime(iso) : '-';
         }
         async function accPost(action, body) {
             const r = await fetch('/api/account', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -272,6 +270,22 @@
         function vaultAlert(kind, icon, text) {
             return '<div class="alert alert-' + kind + ' py-2 small mb-0"><i class="fas ' + icon + ' me-1" aria-hidden="true"></i>' + escHtml(text) + '</div>';
         }
+        // Whether a readable copy is kept. Every page says what is true for the choice, so this one follows at once.
+        async function vaultCopies(keep) {
+            if (!await (keep ? panelConfirm(t('set.confirmCopiesOn')) : panelConfirmDanger(t('set.confirmCopiesOff')))) return;
+            const out = document.getElementById('vaultCopiesResult');
+            out.innerHTML = '<div class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('set.copiesChanging')) + '</div>';
+            let data;
+            try { data = await withIdentity({ action: 'vault_copies', keep: keep }); }
+            catch (e) { out.innerHTML = vaultAlert('danger', 'fa-times-circle', t('common.networkError', { message: e.message })); return; }
+            if (data === null) { out.innerHTML = ''; return; }
+            if (!data.success) { out.innerHTML = vaultAlert('danger', 'fa-times-circle', data.error || t('common.unknownError')); return; }
+            document.documentElement.dataset.passwordCopies = keep ? 'on' : 'off';
+            // A key shown before is of no use any more, or is no longer the one in use
+            document.getElementById('vaultBackupResult').innerHTML = '';
+            document.getElementById('vaultRotateResult').innerHTML = '';
+            out.innerHTML = vaultAlert('success', 'fa-check-circle', data.message);
+        }
         async function vaultBackupKey() {
             const out = document.getElementById('vaultBackupResult');
             out.innerHTML = '<div class="text-muted small"><i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>' + escHtml(t('set.exporting')) + '</div>';
@@ -297,7 +311,7 @@
         function vaultCopyBackupKey() {
             const v = document.getElementById('vaultBackupKeyValue').value;
             if (!v) return;
-            navigator.clipboard.writeText(v).then(() => panelSay('success', t('set.keyCopied'))).catch(() => {});
+            panelCopy(v, () => panelSay('success', t('set.keyCopied')));
         }
         function vaultDownloadBackupKey() {
             const field = document.getElementById('vaultBackupKeyValue');

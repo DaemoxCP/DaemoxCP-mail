@@ -5,6 +5,7 @@ import java.util.*;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.Fail2banManager;
 import org.daemoxcp.mail.util.ErrorText;
+import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -93,7 +94,7 @@ final class Fail2banRepairs {
                 try {
                     java.nio.file.Path loaderConf = java.nio.file.Paths.get("/boot/loader.conf");
                     String content = java.nio.file.Files.exists(loaderConf)
-                        ? java.nio.file.Files.readString(loaderConf) : "";
+                        ? FileText.read(loaderConf) : "";
                     if (!content.contains("pf_load=")) {
                         WholeFile.write(loaderConf,
                             content + (content.endsWith("\n") || content.isEmpty() ? "" : "\n") + "pf_load=\"YES\"\n");
@@ -111,6 +112,9 @@ final class Fail2banRepairs {
     JSONObject startPfService() {
         JSONObject r = new JSONObject();
         try {
+            if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) return r.put("success", false).put("message", I18n.tr("server.installCheck.ipfw.text"));
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             // PRE-FLIGHT 1: check that pf.conf exists
             java.nio.file.Path pfConfPath = java.nio.file.Paths.get("/etc/pf.conf");
             if (!java.nio.file.Files.exists(pfConfPath)) {
@@ -139,6 +143,8 @@ final class Fail2banRepairs {
                 ok = false;
                 out += "\n\n" + I18n.tr("server.pf.stillDisabled");
             }
+            // The panel's file is as it was when pf was last on: the ports and the choices of now go in.
+            if (ok) org.daemoxcp.mail.security.PfPolicy.ensureAtBoot();
             r.put("success", ok);
             r.put("message", ok ? I18n.tr("server.pf.started") : I18n.tr("server.pf.startFailed", Map.of("exit", start.exitCode())));
             r.put("output", out);
@@ -153,6 +159,9 @@ final class Fail2banRepairs {
     JSONObject enablePfAtBoot() {
         JSONObject r = new JSONObject();
         try {
+            if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) return r.put("success", false).put("message", I18n.tr("server.installCheck.ipfw.text"));
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             org.daemoxcp.mail.util.Shell.Result run = Fail2banHealthHandlers.run(10, "/usr/sbin/sysrc", "pf_enable=YES");
             r.put("success", run.success());
             r.put("message", run.success() ? I18n.tr("server.pf.bootEnabled") : exitText("sysrc", run, 10));
@@ -175,6 +184,9 @@ final class Fail2banRepairs {
     JSONObject createPfConfMinimal() {
         JSONObject r = new JSONObject();
         try {
+            if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) return r.put("success", false).put("message", I18n.tr("server.installCheck.ipfw.text"));
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             if (java.nio.file.Files.exists(org.daemoxcp.mail.security.PfConfFile.path(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 r.put("success", false);
                 r.put("message", I18n.tr("server.pf.confExistsUseAnchor"));
@@ -197,6 +209,93 @@ final class Fail2banRepairs {
             r.put("message", I18n.tr("server.errorWith", Map.of("error", ErrorText.detail("createPfConfMinimal", e))));
             return r;
         }
+    }
+
+    /** What came of the firewall's steps: whether one failed, and what is to be said of them, or null. */
+    private record Firewall(boolean failed, String said) {}
+
+    /** The firewall's part of {@link #runFixAll()}: the module, pf.conf, the lines of the bans, pf on. */
+    private Firewall firewallSteps(org.json.JSONArray steps) {
+        boolean anyFailed = false;
+        // Step 5a: PRE-step -- check that we are NOT in a jail, and load the pf module
+        if (health.isRunningInsideFreebsdJail()) {
+            steps.put(health.server.services.buildErrorStep("load_pf_module",
+                I18n.tr("server.f2bfix.inJail")));
+            return new Firewall(true, I18n.tr("server.f2bfix.inJailDone"));
+        }
+        // ipfw is somebody's choice: pf is not turned on beside it, as at the installation. Until 29/12/2026 this did.
+        if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) {
+            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.f2bfix.startPf")).put("message", I18n.tr("server.installCheck.ipfw.text")));
+            return new Firewall(false, I18n.tr("server.installCheck.ipfw.text"));
+        }
+        // Their rules are in a file of their own: as with ipfw, what to add is said, and nothing is turned on or written.
+        String otherFile = org.daemoxcp.mail.security.PfPolicy.theirFile();
+        if (otherFile != null) {
+            String said = health.theirRules(otherFile);
+            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.f2bfix.startPf")).put("message", said));
+            return new Firewall(false, said);
+        }
+        if (!health.isPfModuleLoaded()) {
+            JSONObject res = loadPfModule();
+            steps.put(health.server.services.buildStep("load_pf_module", I18n.tr("server.f2bfix.loadModule"), res));
+            if (!res.optBoolean("success")) {
+                // Without the pf module, all the following steps would fail: stop here
+                return new Firewall(true, I18n.tr("server.f2bfix.moduleFailed"));
+            }
+        } else {
+            steps.put(health.server.services.buildSkipStep("load_pf_module", I18n.tr("server.pf.alreadyLoaded")));
+        }
+
+        // Step 5b: create /etc/pf.conf if missing
+        boolean pfConfExists = java.nio.file.Files.exists(java.nio.file.Paths.get("/etc/pf.conf"));
+        if (!pfConfExists) {
+            JSONObject res = createPfConfMinimal();
+            steps.put(health.server.services.buildStep("create_pf_conf", I18n.tr("server.f2bfix.createConf"), res));
+            if (!res.optBoolean("success")) anyFailed = true;
+            pfConfExists = res.optBoolean("success");
+        } else {
+            steps.put(health.server.services.buildSkipStep("create_pf_conf", I18n.tr("server.f2bfix.confExists")));
+        }
+
+        // Step 6: the lines of the bans
+        if (pfConfExists) {
+            boolean linesPresent = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines().isEmpty();
+            if (!linesPresent) {
+                JSONObject res = addPfAnchorF2b();
+                steps.put(health.server.services.buildStep("add_pf_anchor", I18n.tr("server.f2bfix.addAnchor"), res));
+                if (!res.optBoolean("success")) anyFailed = true;
+            } else {
+                steps.put(health.server.services.buildSkipStep("add_pf_anchor", I18n.tr("server.f2bfix.anchorPresent")));
+            }
+        }
+
+        // Rules nobody here has read, and pf off: whoever wrote them turns it on, from its own row or from a terminal (as in DaemoxCP Web).
+        // Until 29/12/2026 this turned it on, with the rules that might leave SSH out.
+        boolean theirs = pfConfExists && !health.isPfRunning()
+                && org.daemoxcp.mail.security.PfPolicy.whose() == org.daemoxcp.mail.security.PfPolicy.Whose.OTHERS;
+        if (theirs) {
+            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.f2bfix.startPf")).put("message", I18n.tr("server.f2bfix.pfYours")));
+            return new Firewall(anyFailed, I18n.tr("server.f2bfix.pfYours"));
+        }
+
+        // Step 7: enable pf at boot
+        if (pfConfExists && !health.isPfEnabledAtBoot()) {
+            JSONObject res = enablePfAtBoot();
+            steps.put(health.server.services.buildStep("enable_pf_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "pf")), res));
+            if (!res.optBoolean("success")) anyFailed = true;
+        } else if (pfConfExists) {
+            steps.put(health.server.services.buildSkipStep("enable_pf_at_boot", I18n.tr("server.repair.step.bootAlready", Map.of("service", "pf"))));
+        }
+
+        // Step 8: start pf
+        if (pfConfExists && !health.isPfRunning()) {
+            JSONObject res = startPfService();
+            steps.put(health.server.services.buildStep("start_pf", I18n.tr("server.f2bfix.startPf"), res));
+            if (!res.optBoolean("success")) anyFailed = true;
+        } else if (pfConfExists) {
+            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.repair.step.running", Map.of("service", "pf"))));
+        }
+        return new Firewall(anyFailed, null);
     }
 
     /**
@@ -252,7 +351,7 @@ final class Fail2banRepairs {
             java.nio.file.Path mailLocal = java.nio.file.Paths.get("/usr/local/etc/fail2ban/jail.d/mail.local");
             boolean mailFileOk = false;
             if (java.nio.file.Files.exists(mailLocal)) {
-                String c = java.nio.file.Files.readString(mailLocal);
+                String c = FileText.read(mailLocal);
                 mailFileOk = c.contains("[dovecot]") && c.contains("[postfix-auth]");
             }
             // Runtime check: all 4 jails active?
@@ -325,74 +424,9 @@ final class Fail2banRepairs {
             anyFailed = true;
         }
 
-        // Step 5a: PRE-step -- check that we are NOT in a jail, and load the pf module
-        boolean inJail = health.isRunningInsideFreebsdJail();
-        if (inJail) {
-            steps.put(health.server.services.buildErrorStep("load_pf_module",
-                I18n.tr("server.f2bfix.inJail")));
-            // skip all the pf steps
-            r.put("success", false);
-            r.put("steps", steps);
-            r.put("message", I18n.tr("server.f2bfix.inJailDone"));
-            return r;
-        }
-        boolean pfModuleLoaded = health.isPfModuleLoaded();
-        if (!pfModuleLoaded) {
-            JSONObject res = loadPfModule();
-            steps.put(health.server.services.buildStep("load_pf_module", I18n.tr("server.f2bfix.loadModule"), res));
-            if (!res.optBoolean("success")) {
-                anyFailed = true;
-                // Without the pf module, all the following steps would fail: stop here
-                r.put("success", false);
-                r.put("steps", steps);
-                r.put("message", I18n.tr("server.f2bfix.moduleFailed"));
-                return r;
-            }
-            pfModuleLoaded = true;
-        } else {
-            steps.put(health.server.services.buildSkipStep("load_pf_module", I18n.tr("server.pf.alreadyLoaded")));
-        }
-
-        // Step 5b: create /etc/pf.conf if missing
-        boolean pfConfExists = java.nio.file.Files.exists(java.nio.file.Paths.get("/etc/pf.conf"));
-        if (!pfConfExists) {
-            JSONObject res = createPfConfMinimal();
-            steps.put(health.server.services.buildStep("create_pf_conf", I18n.tr("server.f2bfix.createConf"), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-            pfConfExists = res.optBoolean("success");
-        } else {
-            steps.put(health.server.services.buildSkipStep("create_pf_conf", I18n.tr("server.f2bfix.confExists")));
-        }
-
-        // Step 6: the lines of the bans
-        if (pfConfExists) {
-            boolean linesPresent = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines().isEmpty();
-            if (!linesPresent) {
-                JSONObject res = addPfAnchorF2b();
-                steps.put(health.server.services.buildStep("add_pf_anchor", I18n.tr("server.f2bfix.addAnchor"), res));
-                if (!res.optBoolean("success")) anyFailed = true;
-            } else {
-                steps.put(health.server.services.buildSkipStep("add_pf_anchor", I18n.tr("server.f2bfix.anchorPresent")));
-            }
-        }
-
-        // Step 7: enable pf at boot
-        if (pfConfExists && !health.isPfEnabledAtBoot()) {
-            JSONObject res = enablePfAtBoot();
-            steps.put(health.server.services.buildStep("enable_pf_at_boot", I18n.tr("server.step.enableBoot", Map.of("service", "pf")), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-        } else if (pfConfExists) {
-            steps.put(health.server.services.buildSkipStep("enable_pf_at_boot", I18n.tr("server.repair.step.bootAlready", Map.of("service", "pf"))));
-        }
-
-        // Step 8: start pf
-        if (pfConfExists && !health.isPfRunning()) {
-            JSONObject res = startPfService();
-            steps.put(health.server.services.buildStep("start_pf", I18n.tr("server.f2bfix.startPf"), res));
-            if (!res.optBoolean("success")) anyFailed = true;
-        } else if (pfConfExists) {
-            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.repair.step.running", Map.of("service", "pf"))));
-        }
+        // Steps 5 to 8: the firewall
+        Firewall firewall = firewallSteps(steps);
+        if (firewall.failed()) anyFailed = true;
 
         // Step 9: start Fail2ban
         if (f2bInstalled && !health.isFail2banRunning()) {
@@ -405,27 +439,31 @@ final class Fail2banRepairs {
 
         r.put("success", !anyFailed);
         r.put("steps", steps);
-        r.put("message", I18n.tr(anyFailed ? "server.repair.someFailed" : "server.f2bfix.allDone"));
+        if (firewall.said() != null && (firewall.failed() || !anyFailed)) r.put("message", firewall.said());
+        else if (anyFailed) r.put("message", I18n.tr("server.repair.someFailed"));
+        else r.put("message", I18n.tr("server.f2bfix.allDone"));
         return r;
     }
 
     /**
      * Adds to /etc/pf.conf the lines of the bans it does not have ({@code Fail2banAutoSetup.missingBanLines}). Safe operation:
      *  - does not remove existing rules
-     *  - adds them at the end: their rules have "quick", so they apply there too
+     *  - adds them above the first rule: below one of somebody's own with "quick" they would not be looked at
      *  - only a text pfctl accepts replaces pf.conf, in one step, with a copy of the one before (PfConfFile)
      *  - if pf is running it loads it, and if pf refuses it the pf.conf of before goes back
      */
     JSONObject addPfAnchorF2b() {
         JSONObject r = new JSONObject();
         try {
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             java.nio.file.Path pfConfPath = org.daemoxcp.mail.security.PfConfFile.path();
             if (!java.nio.file.Files.exists(pfConfPath)) {
                 r.put("success", false);
                 r.put("message", I18n.tr("server.f2bfix.anchorNoConf"));
                 return r;
             }
-            String content = java.nio.file.Files.readString(pfConfPath);
+            String content = FileText.read(pfConfPath);
             java.util.List<String> missing = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines(content);
             if (missing.isEmpty()) {
                 r.put("success", true);
