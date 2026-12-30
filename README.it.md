@@ -737,6 +737,9 @@ Puoi anche tenere un `pf.conf` tutto tuo. Allora il pannello non lo tocca, e **q
 - le regole della pagina *Firewall*: paesi, indirizzi ammessi e bloccati;
 - ciò che non è fatto entrare, scartato.
 
+Le tue regole possono stare anche in un altro file, quello che `pf_rules` nomina in `rc.conf`. È tuo allo stesso modo: il pannello non
+scrive un `/etc/pf.conf` accanto e non accende `pf`, e la pagina *Fail2ban* dice che cosa serve ai blocchi; quelle righe ce le metti tu.
+
 `java -jar daemoxcp-mail.jar --pf-rules`, da `/home/panel`, stampa le regole che il pannello scriverebbe, e non cambia niente. Se
 il firewall del server è `ipfw`, il pannello lo lascia stare e non accende `pf` accanto: allora i blocchi di fail2ban hanno bisogno
 di una tua regola in `ipfw`.

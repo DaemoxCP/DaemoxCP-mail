@@ -92,16 +92,22 @@ public final class LinkTarget {
                 # A file or a folder of the configuration that is a link to somebody's own: a copy takes the link's place, so that
                 # what is written from here on goes there, and theirs stays as it is. The copy is root's, and only root changes it.
                 for linked in %s; do
-                    [ -L "$linked" ] || continue
-                    if [ -e "$linked" ]; then
+                    if [ -L "$linked" ]; then
                         rm -rf "$linked.unlinked"
-                        cp -RHp "$linked" "$linked.unlinked" || exit 1
-                        chown -RP root "$linked.unlinked"
-                        find "$linked.unlinked" ! -type l -perm +022 -exec chmod go-w {} +
-                        echo "  $linked was a link: $(readlink -f "$linked") stays as it is, a copy of it takes the link's place"
+                        if [ -e "$linked" ]; then
+                            # Made in a folder only root enters: whoever theirs belongs to must not reach it before it is root's, and
+                            # a program of theirs that runs as its owner must not become one that runs as root.
+                            mkdir -m 700 "$linked.unlinked"
+                            cp -RHp "$linked" "$linked.unlinked/copy" || exit 1
+                            chown -RP root "$linked.unlinked/copy"
+                            find "$linked.unlinked/copy" ! -type l -perm +06022 -exec chmod go-w,ug-s {} +
+                            echo "  $linked was a link: $(readlink -f "$linked") stays as it is, a copy of it takes the link's place"
+                        fi
+                        rm "$linked"
                     fi
-                    rm "$linked"
-                    [ ! -e "$linked.unlinked" ] || mv "$linked.unlinked" "$linked"
+                    # Also the one of an attempt cut just before this line: with the link gone, the copy is whole.
+                    [ -e "$linked" ] || [ ! -e "$linked.unlinked/copy" ] || mv "$linked.unlinked/copy" "$linked"
+                    rm -rf "$linked.unlinked"
                 done
                 """.formatted(String.join(" ", paths));
     }

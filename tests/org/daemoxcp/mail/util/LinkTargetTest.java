@@ -59,7 +59,12 @@ public class LinkTargetTest {
             Files.createSymbolicLink(conf.resolve("folder"), own);
             Files.createSymbolicLink(conf.resolve("lost"), dir.resolve("missing"));
             Files.writeString(conf.resolve("plain"), "plain\n");
-            Path script = Files.writeString(dir.resolve("unlink.sh"), "set -e\n" + LinkTarget.shell(conf + "/file", conf + "/folder", conf + "/folder/in.conf", conf + "/lost", conf + "/plain", conf + "/none")
+            // A program of theirs that runs as its owner, in the folder; and a copy left by an attempt cut before it was put in place.
+            Path runs = Files.writeString(own.resolve("runs"), "#!/bin/sh\n");
+            Files.setAttribute(runs, "unix:mode", 06755);
+            Files.createDirectory(conf.resolve("cut.unlinked"));
+            Files.writeString(conf.resolve("cut.unlinked/copy"), "whole\n");
+            Path script = Files.writeString(dir.resolve("unlink.sh"), "set -e\n" + LinkTarget.shell(conf + "/file", conf + "/folder", conf + "/folder/in.conf", conf + "/lost", conf + "/plain", conf + "/none", conf + "/cut")
                     + "echo new > " + conf + "/file; echo new > " + conf + "/folder/in.conf\n");
             Process p = new ProcessBuilder("/bin/sh", script.toString()).redirectErrorStream(true).start();
             String said = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -69,7 +74,10 @@ public class LinkTargetTest {
                     && !Files.isSymbolicLink(conf.resolve("file")) && !Files.isSymbolicLink(conf.resolve("folder"))
                     && PosixFilePermissions.toString(Files.getPosixFilePermissions(conf.resolve("file"))).equals("rw-r-----"));
             check("  a link inside a folder is still one, one that led nowhere is gone, nothing is left over", Files.isSymbolicLink(conf.resolve("folder/inner"))
-                    && !Files.exists(conf.resolve("lost"), java.nio.file.LinkOption.NOFOLLOW_LINKS) && Files.readString(conf.resolve("plain")).equals("plain\n") && conf.toFile().list().length == 3);
+                    && !Files.exists(conf.resolve("lost"), java.nio.file.LinkOption.NOFOLLOW_LINKS) && Files.readString(conf.resolve("plain")).equals("plain\n") && conf.toFile().list().length == 4);
+            check("  a program that runs as its owner does not in the copy, which is root's; theirs still does", ((int) Files.getAttribute(conf.resolve("folder/runs"), "unix:mode") & 07777) == 0755
+                    && ((int) Files.getAttribute(conf.resolve("folder/runs"), "unix:uid")) == 0 && ((int) Files.getAttribute(runs, "unix:mode") & 07777) == 06755);
+            check("  the copy of an attempt cut before it was put in place is there now", Files.readString(conf.resolve("cut")).equals("whole\n"));
 
             // A folder of another user, holding first the file, then a link to one of root's
             var nobody = dir.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName("nobody");
