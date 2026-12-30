@@ -53,25 +53,27 @@ public class PfSetupTest {
 
         OUT.println("\n== The diagnosis: which piece is missing, and in the order that matters ==");
         check("everything in place: no reason",
-                Fail2banAutoSetup.whyBansWouldNotBite(true, true, true, true).isEmpty());
+                Fail2banAutoSetup.whyBansWouldNotBite(true, "/etc/pf.conf", true, true, true).isEmpty());
         check("without the module in the kernel, it says so (and it is the first: without it, pfctl"
                 + " does not even talk to the kernel)",
-                Fail2banAutoSetup.whyBansWouldNotBite(false, true, true, true).contains("kernel module"));
+                Fail2banAutoSetup.whyBansWouldNotBite(false, "/etc/pf.conf", true, true, true).contains("kernel module"));
         check("the module is blamed before everything else",
-                Fail2banAutoSetup.whyBansWouldNotBite(false, false, false, false).contains("kernel module"));
+                Fail2banAutoSetup.whyBansWouldNotBite(false, "/etc/pf.conf", false, false, false).contains("kernel module"));
         check("without /etc/pf.conf, it says so",
-                Fail2banAutoSetup.whyBansWouldNotBite(true, false, true, true).contains("/etc/pf.conf does not exist"));
+                Fail2banAutoSetup.whyBansWouldNotBite(true, "/etc/pf.conf", false, true, true).contains("/etc/pf.conf does not exist"));
         check("without the anchor, it says so",
-                Fail2banAutoSetup.whyBansWouldNotBite(true, true, false, true).contains("f2b/*"));
+                Fail2banAutoSetup.whyBansWouldNotBite(true, "/etc/pf.conf", true, false, true).contains("f2b/*"));
         check("with pf off, it says so",
-                Fail2banAutoSetup.whyBansWouldNotBite(true, true, true, false).contains("Status: Disabled"));
+                Fail2banAutoSetup.whyBansWouldNotBite(true, "/etc/pf.conf", true, true, false).contains("Status: Disabled"));
+        check("with the rules in a file of their own, that is the one named",
+                Fail2banAutoSetup.whyBansWouldNotBite(true, "/usr/local/etc/pf.conf", true, false, true).startsWith("/usr/local/etc/pf.conf does not name"));
         // No incomplete combination must give "all is well": it is what the panel did, that is
         // keeping quiet.
         int silences = 0;
         for (int c = 0; c < 16; c++) {
             boolean m = (c & 1) != 0, f = (c & 2) != 0, a = (c & 4) != 0, e = (c & 8) != 0;
             boolean everything = m && f && a && e;
-            if (!everything && Fail2banAutoSetup.whyBansWouldNotBite(m, f, a, e).isEmpty()) silences++;
+            if (!everything && Fail2banAutoSetup.whyBansWouldNotBite(m, "/etc/pf.conf", f, a, e).isEmpty()) silences++;
         }
         check("none of the 15 incomplete combinations passes in silence", silences == 0);
 

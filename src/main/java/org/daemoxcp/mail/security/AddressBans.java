@@ -232,12 +232,13 @@ public final class AddressBans {
             bans.put(new JSONObject().put("address", b.address()).put("jail", b.jail()).put("note", b.note())
                     .put("since", b.since() == null ? JSONObject.NULL : b.since().toString())
                     .put("until", b.until() == null ? JSONObject.NULL : b.until().toString()));
+        String theirs = PfPolicy.theirFile();
         boolean pfOn = PfConfFile.enabled(), installed = manager.isInstalled(), running = installed && manager.isRunning();
         return new JSONObject().put("success", true).put("bans", bans).put("notRead", new JSONArray(all.notRead()))
                 .put("now", Instant.now().toString()).put("installed", installed).put("running", running)
                 .put("refused", installed && !running ? Fail2banRefusal.now() : "")
                 .put("strange", new JSONArray(strange())).put("file", file.toString()).put("table", table)
-                .put("pf", pfOn).put("ipfw", !pfOn && InTheWay.ipfw()).put("rule", pfOn && ruleLoaded())
+                .put("pf", pfOn).put("ipfw", !pfOn && InTheWay.ipfw()).put("rule", pfOn && ruleLoaded()).put("theirFile", theirs == null ? "" : theirs)
                 .put("guard", SshAndBans.status());
     }
 

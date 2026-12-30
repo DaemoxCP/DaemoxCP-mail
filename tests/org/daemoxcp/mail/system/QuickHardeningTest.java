@@ -355,14 +355,14 @@ public class QuickHardeningTest {
 
     static final Path RC_CONF = Path.of("/etc/rc.conf");
 
-    /** rc.conf as it was found, byte for byte, written whole and moved in place (same owner and mode). */
+    /** rc.conf as it was found, byte for byte, written whole and moved in place (same owner and mode); a link stays a link. */
     static void putBack(byte[] found) throws Exception {
         if (java.util.Arrays.equals(Files.readAllBytes(RC_CONF), found)) return;
-        Path t = Files.createTempFile(RC_CONF.getParent(), ".rc.conf.", ".test");
+        Path real = RC_CONF.toRealPath(), t = Files.createTempFile(real.getParent(), ".rc.conf.", ".test");
         Files.write(t, found);
         Shell.run(Duration.ofSeconds(10), "chown", "root:wheel", t.toString());
         Shell.run(Duration.ofSeconds(10), "chmod", "644", t.toString());
-        Files.move(t, RC_CONF, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.move(t, real, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
     }
 
     static String mode(Path p) {

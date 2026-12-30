@@ -8234,6 +8234,7 @@
   "securityPage.unbanned": "{address} is no longer banned.",
   "securityPage.warn.pfOff": "pf, the server's firewall, is off: an address banned by hand is refused only by the panel and the webmail, and one banned by the mail's jails by nobody. Among the checks of this page there is the row «pf (firewall) running»: «Fix» starts it.",
   "securityPage.warn.ipfw": "This server's firewall is ipfw: the panel leaves it as it is, and does not turn pf on beside it. An address banned by hand is refused only by the panel and the webmail, and one banned by the mail's jails by nobody: their bans work through pf.",
+  "securityPage.warn.theirFile": "pf reads its rules from {file}, a file of yours that the panel does not write, and for now they do not block the table {table}: only the panel and the webmail refuse the addresses banned by hand. Among the checks of this page, the row «pf reads your own file» says what is missing.",
   "securityPage.warn.notInstalled": "fail2ban is not installed: nobody is banned automatically. The bans by hand work all the same.",
   "securityPage.warn.stopped": "fail2ban is not running: nobody is banned automatically, and the bans it made are not listed here.",
   "securityPage.warn.refused": "fail2ban does not start, because it refuses its own configuration: {said}. Until that is corrected nobody is banned automatically, and the bans it made are not listed here.",

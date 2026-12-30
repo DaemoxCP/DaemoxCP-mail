@@ -8234,6 +8234,7 @@
   "securityPage.unbanned": "{address} non è più bloccato.",
   "securityPage.warn.pfOff": "pf, il firewall del server, è spento: un indirizzo bloccato a mano lo rifiutano solo il pannello e la webmail, e uno bloccato dalle jail della posta non lo rifiuta nessuno. Fra i controlli di questa pagina c'è la riga «pf (firewall) attivo»: «Risolvi» lo accende.",
   "securityPage.warn.ipfw": "Il firewall di questo server è ipfw: il pannello lo lascia com'è, e non accende pf accanto. Un indirizzo bloccato a mano lo rifiutano solo il pannello e la webmail, e uno bloccato dalle jail della posta non lo rifiuta nessuno: i loro blocchi passano da pf.",
+  "securityPage.warn.theirFile": "pf legge le regole da {file}, un file tuo che il pannello non scrive, e per ora non bloccano la tabella {table}: gli indirizzi bloccati a mano li rifiutano solo il pannello e la webmail. Fra i controlli di questa pagina, la riga «pf legge un file tuo» dice cosa manca.",
   "securityPage.warn.notInstalled": "fail2ban non è installato: nessuno viene bloccato in automatico. I blocchi a mano funzionano lo stesso.",
   "securityPage.warn.stopped": "fail2ban è fermo: nessuno viene bloccato in automatico, e i blocchi che ha fatto lui non sono in questo elenco.",
   "securityPage.warn.refused": "fail2ban non parte, perché rifiuta la sua configurazione: {said}. Finché non viene corretta nessuno viene bloccato in automatico, e i blocchi che ha fatto lui non sono in questo elenco.",

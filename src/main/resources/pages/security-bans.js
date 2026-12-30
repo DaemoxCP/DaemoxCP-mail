@@ -52,6 +52,8 @@
         function bansWarnings() {
             const s = bansState, say = [];
             if (s.ipfw) say.push(t('securityPage.warn.ipfw'));
+            // Their rules are in a file the panel does not write: no button of this page can put the lines there
+            else if (s.theirFile && !(s.pf && s.rule)) say.push(t('securityPage.warn.theirFile', { file: s.theirFile, table: s.table }));
             else if (!s.pf) say.push(t('securityPage.warn.pfOff'));
             else if (!s.rule) say.push(t('securityPage.warn.noRule', { table: s.table }));
             if (!s.installed) say.push(t('securityPage.warn.notInstalled'));

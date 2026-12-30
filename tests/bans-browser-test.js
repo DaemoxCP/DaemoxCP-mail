@@ -255,6 +255,9 @@ async function serve(route) {
         state = { ...whole(), pf: false, ipfw: true, rule: false };
         await page.reload();
         check('ipfw is the firewall: said, and no button that turns pf on is named', await page.waitForFunction(w => document.getElementById('bansWarnings').textContent.includes(w), T['securityPage.warn.ipfw'], { timeout: 5000 }).then(() => true, () => false) && !(await text('bansWarnings')).includes(T['securityPage.warn.pfOff']));
+        state = { ...whole(), rule: false, theirFile: '/usr/local/etc/pf.conf' };
+        await page.reload();
+        check('pf reads a file of theirs: it is named, and no "Fix" is promised', await page.waitForFunction(w => document.getElementById('bansWarnings').textContent.includes(w), say('securityPage.warn.theirFile', { file: '/usr/local/etc/pf.conf', table: 'permaban' }), { timeout: 5000 }).then(() => true, () => false) && !(await text('bansWarnings')).includes(say('securityPage.warn.noRule', { table: 'permaban' })));
         const said = "While reading from '/usr/local/etc/fail2ban/jail.local' [line 12]: section '<i>x</i>' already exists";
         state = { ...whole(), running: false, refused: said };
         await page.reload();

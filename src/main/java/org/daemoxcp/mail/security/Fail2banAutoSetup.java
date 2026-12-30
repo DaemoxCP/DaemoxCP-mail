@@ -236,7 +236,7 @@ public final class Fail2banAutoSetup {
      * <p>Four pieces must be there <strong>together</strong>, and the order matters because the
      * first one missing makes it pointless to look at the following ones: the pf module in the
      * kernel (without it, {@code pfctl} cannot even talk to the kernel and answers
-     * {@code /dev/pf: No such file or directory}), the file {@code /etc/pf.conf}, the line
+     * {@code /dev/pf: No such file or directory}), the file pf reads ({@code /etc/pf.conf}, or somebody's own), the line
      * {@code anchor "f2b/*"} inside that file, and pf turned on.
      *
      * <p>Measured on a freshly installed FreeBSD 15.1, with the mail panel installed and
@@ -247,14 +247,14 @@ public final class Fail2banAutoSetup {
      * <p>Pure function, because this is the thing to test: the four readings from the system
      * are in the methods below.
      */
-    public static String whyBansWouldNotBite(boolean moduleLoaded, boolean confExists,
+    public static String whyBansWouldNotBite(boolean moduleLoaded, String file, boolean confExists,
                                              boolean anchorPresent, boolean pfEnabled) {
         if (!moduleLoaded)
             return "the pf kernel module is not loaded, so pfctl cannot talk to the kernel at all";
         if (!confExists)
-            return "/etc/pf.conf does not exist, so pf has no ruleset to put the bans in";
+            return file + " does not exist, so pf has no ruleset to put the bans in";
         if (!anchorPresent)
-            return "/etc/pf.conf does not name anchor \"f2b/*\", and an anchor pf never looks at"
+            return file + " does not name anchor \"f2b/*\", and an anchor pf never looks at"
                     + " is where fail2ban writes its block rules";
         if (!pfEnabled)
             return "pf is not running (pfctl says Status: Disabled)";
@@ -317,13 +317,14 @@ public final class Fail2banAutoSetup {
                     anchor = hasF2bAnchor(FileText.read(inUse));
                 } catch (IOException ignored) { }
             }
-            String why = whyBansWouldNotBite(pfModuleLoaded(), conf, anchor, pfEnabled());
+            String why = whyBansWouldNotBite(pfModuleLoaded(), inUse.toString(), conf, anchor, pfEnabled());
             if (why.isEmpty()) return;
             // What does not work and how to fix it, in one warning: the log of the service and, at a start from the
             // menu, the terminal (until 16/12/2026 also two yellow lines on standard output, with escape codes in the log)
             // A state of the server, also when somebody took pf away by hand: INFO, or no update of the panel would pass.
             LOGGER.info("[Fail2banAutoSetup] Fail2ban can record bans but NOTHING WILL BE BLOCKED: " + why
-                    + ". The Fail2ban page says what is missing and puts it in place.");
+                    + (PfPolicy.theirFile() == null ? ". The Fail2ban page says what is missing and puts it in place."
+                    : ". That file is not the panel's, and stays as it is: the Fail2ban page says which lines the bans need in it."));
         } catch (Throwable t) {
             LOGGER.warning("[Fail2banAutoSetup] pf check failed: " + t.getMessage());
         }

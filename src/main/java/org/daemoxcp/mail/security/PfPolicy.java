@@ -462,10 +462,10 @@ public final class PfPolicy {
         boolean tableChanged = CloudflareRanges.writeTableAtBoot();
         try {
             Path conf = PfConfFile.path();
-            if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PfConfFile.pfctl))) return;
+            String theirs = theirFile();     // looked at first: with their own file there may be no /etc/pf.conf at all
+            if (theirs == null && !Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PfConfFile.pfctl))) return;
             if ("1".equals(Shell.run(Duration.ofSeconds(10), "sysctl", "-n", "security.jail.jailed").outputTrim())) return;
             if (!Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-s", "info").output().contains("Status: Enabled")) return;
-            String theirs = theirFile();
             if (theirs != null) {
                 LOGGER.info("[PfPolicy] pf reads its rules from " + theirs + " (pf_rules in rc.conf): left as it is");
                 return;
