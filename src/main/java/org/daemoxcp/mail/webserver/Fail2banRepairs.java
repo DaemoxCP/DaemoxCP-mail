@@ -113,6 +113,8 @@ final class Fail2banRepairs {
         JSONObject r = new JSONObject();
         try {
             if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) return r.put("success", false).put("message", I18n.tr("server.installCheck.ipfw.text"));
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             // PRE-FLIGHT 1: check that pf.conf exists
             java.nio.file.Path pfConfPath = java.nio.file.Paths.get("/etc/pf.conf");
             if (!java.nio.file.Files.exists(pfConfPath)) {
@@ -158,6 +160,8 @@ final class Fail2banRepairs {
         JSONObject r = new JSONObject();
         try {
             if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) return r.put("success", false).put("message", I18n.tr("server.installCheck.ipfw.text"));
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             org.daemoxcp.mail.util.Shell.Result run = Fail2banHealthHandlers.run(10, "/usr/sbin/sysrc", "pf_enable=YES");
             r.put("success", run.success());
             r.put("message", run.success() ? I18n.tr("server.pf.bootEnabled") : exitText("sysrc", run, 10));
@@ -181,6 +185,8 @@ final class Fail2banRepairs {
         JSONObject r = new JSONObject();
         try {
             if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) return r.put("success", false).put("message", I18n.tr("server.installCheck.ipfw.text"));
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             if (java.nio.file.Files.exists(org.daemoxcp.mail.security.PfConfFile.path(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
                 r.put("success", false);
                 r.put("message", I18n.tr("server.pf.confExistsUseAnchor"));
@@ -221,6 +227,13 @@ final class Fail2banRepairs {
         if (!health.isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) {
             steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.f2bfix.startPf")).put("message", I18n.tr("server.installCheck.ipfw.text")));
             return new Firewall(false, I18n.tr("server.installCheck.ipfw.text"));
+        }
+        // Their rules are in a file of their own: as with ipfw, what to add is said, and nothing is turned on or written.
+        String otherFile = org.daemoxcp.mail.security.PfPolicy.theirFile();
+        if (otherFile != null) {
+            String said = health.theirRules(otherFile);
+            steps.put(health.server.services.buildSkipStep("start_pf", I18n.tr("server.f2bfix.startPf")).put("message", said));
+            return new Firewall(false, said);
         }
         if (!health.isPfModuleLoaded()) {
             JSONObject res = loadPfModule();
@@ -442,6 +455,8 @@ final class Fail2banRepairs {
     JSONObject addPfAnchorF2b() {
         JSONObject r = new JSONObject();
         try {
+            String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+            if (theirs != null) return r.put("success", false).put("message", I18n.tr("server.pf.otherFile", Map.of("file", theirs)));
             java.nio.file.Path pfConfPath = org.daemoxcp.mail.security.PfConfFile.path();
             if (!java.nio.file.Files.exists(pfConfPath)) {
                 r.put("success", false);

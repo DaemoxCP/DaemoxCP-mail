@@ -564,11 +564,24 @@ final class Fail2banHealthHandlers {
         return r;
     }
 
+    /** Somebody keeps pf's rules in a file of their own: which, and the lines the bans need in it, when they are not there. */
+    String theirRules(String file) {
+        java.util.List<String> lines = org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines();
+        String said = I18n.tr("server.pf.otherFile", Map.of("file", file));
+        return lines.isEmpty() ? said : said + " " + I18n.tr("server.pf.otherLines", Map.of("lines", String.join("  |  ", lines)));
+    }
+
     /** The rows of the firewall. With ipfw, and pf off, one only: the panel neither turns pf on beside it, nor offers to. */
     private void pfChecks(JSONArray checks) {
         if (!isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) {
             checks.put(server.makeCheck("pf-ipfw", I18n.tr("server.pf.checkIpfw"), false, I18n.tr("server.installCheck.ipfw.text"),
                 I18n.tr("server.pf.impactIpfw"), null, null));
+            return;
+        }
+        String theirs = org.daemoxcp.mail.security.PfPolicy.theirFile();
+        if (theirs != null) {
+            boolean applied = isPfRunning() && org.daemoxcp.mail.security.Fail2banAutoSetup.missingBanLines().isEmpty();
+            checks.put(server.makeCheck("pf-other-file", I18n.tr("server.pf.checkOther"), applied, theirRules(theirs), applied ? null : I18n.tr(isPfRunning() ? "server.pf.impactAnchor" : "server.pf.impactRunning"), null, null));
             return;
         }
         // ========== pf check (FreeBSD firewall) ==========

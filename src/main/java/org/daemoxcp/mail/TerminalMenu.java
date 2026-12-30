@@ -334,7 +334,7 @@ final class TerminalMenu {
         boolean panels = whose != PfPolicy.Whose.OTHERS;
         String closed = panels ? closes.get() : "";
         p.gap().text(tr("console.setup.time")).gap().text(tr(panels ? "console.setup.pf" : ipfw.getAsBoolean() ? "console.setup.ipfw" : "console.setup.pfYours",
-                Map.of("ports", PfPolicy.portsLetIn())));
+                Map.of("ports", PfPolicy.portsLetIn(), "file", rules.get())));
         if (!closed.isEmpty()) p.gap().text("! " + tr("console.setup.closes", Map.of("list", closed)));
         for (String w : warnings) p.gap().text("! " + w);
         return p.gap().buttons(tr("console.install"), tr("console.back")).show(gui) == Page.BUTTON;
@@ -347,10 +347,12 @@ final class TerminalMenu {
     /** What pf, turned on, keeps the network from reaching; whether the server's firewall is ipfw. The tests have their own. */
     static java.util.function.Supplier<String> closes = PfPolicy::closes;
     static java.util.function.BooleanSupplier ipfw = org.daemoxcp.mail.system.InTheWay::ipfw;
+    /** The file pf reads its rules from; the tests have their own. */
+    static java.util.function.Supplier<String> rules = org.daemoxcp.mail.system.InTheWay::rulesFile;
 
     /** Before the panel is turned on: what its start changes on the server, and why. */
     private boolean goesOn(String title) {
-        Map<String, Object> v = Map.of("service", PanelRcScript.NAME, "ports", PfPolicy.portsLetIn());
+        Map<String, Object> v = Map.of("service", PanelRcScript.NAME, "ports", PfPolicy.portsLetIn(), "file", rules.get());
         return new Page(title).on(gui).text(tr("console.start.service", v)).gap().text(tr("console.start.keeps"))
                 .text("  - " + tr(firewall.get() != PfPolicy.Whose.OTHERS ? "console.start.keeps.pf" : ipfw.getAsBoolean() ? "console.start.keeps.ipfw" : "console.start.keeps.pfYours", v))
                 .text("  - " + tr("console.start.keeps.users")).text("  - " + tr("console.start.keeps.network")).text("  - " + tr("console.start.keeps.mail"))

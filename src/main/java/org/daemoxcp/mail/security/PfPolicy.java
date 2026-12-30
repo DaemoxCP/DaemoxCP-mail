@@ -278,7 +278,13 @@ public final class PfPolicy {
     /** Whose the server's pf.conf is: nobody's (there is none), the panel's, or somebody else's, which the panel leaves alone. */
     public enum Whose { NOBODYS, PANELS, OTHERS }
 
+    /** The file pf reads, when it is not the panel's: somebody keeps their rules elsewhere (pf_rules in rc.conf). Null otherwise. */
+    public static String theirFile() {
+        return PfConfFile.path().equals(Path.of("/etc/pf.conf")) ? org.daemoxcp.mail.system.InTheWay.otherRules() : null;
+    }
+
     public static Whose whose() {
+        if (theirFile() != null) return Whose.OTHERS;
         Path conf = PfConfFile.path();
         try {
             if (!Files.isRegularFile(conf)) return Fail2banAutoSetup.pfEnabled() || org.daemoxcp.mail.system.InTheWay.ipfw() ? Whose.OTHERS : Whose.NOBODYS;
@@ -459,6 +465,11 @@ public final class PfPolicy {
             if (!Files.isRegularFile(conf) || !Files.isExecutable(Path.of(PfConfFile.pfctl))) return;
             if ("1".equals(Shell.run(Duration.ofSeconds(10), "sysctl", "-n", "security.jail.jailed").outputTrim())) return;
             if (!Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-s", "info").output().contains("Status: Enabled")) return;
+            String theirs = theirFile();
+            if (theirs != null) {
+                LOGGER.info("[PfPolicy] pf reads its rules from " + theirs + " (pf_rules in rc.conf): left as it is");
+                return;
+            }
             String current = FileText.read(conf);
             Ports ports = currentPorts();
             int cloudflareOnly = cloudflareOnlyPort();
@@ -666,7 +677,7 @@ public final class PfPolicy {
     public static String refusedNow() {
         try {
             Path conf = PfConfFile.path();
-            return Files.isRegularFile(conf) && (Fail2banAutoSetup.pfEnabled() || !org.daemoxcp.mail.system.InTheWay.ipfw()) ? PfConfFile.refused(FileText.read(conf)) : "";
+            return theirFile() == null && Files.isRegularFile(conf) && (Fail2banAutoSetup.pfEnabled() || !org.daemoxcp.mail.system.InTheWay.ipfw()) ? PfConfFile.refused(FileText.read(conf)) : "";
         } catch (Exception e) {
             return "";
         }

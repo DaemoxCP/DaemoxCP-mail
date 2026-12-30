@@ -45,6 +45,8 @@ public final class PfConfFile {
 
     /** Replaces pf.conf with "next" if pfctl accepts it; when it does not, pf.conf is not touched and no copy is made. */
     public static Replaced replace(String next) throws IOException {
+        String theirs = PfPolicy.theirFile();
+        if (theirs != null) return new Replaced(null, "pf reads its rules from " + theirs + " (pf_rules in rc.conf), not from " + conf);
         Path tmp = written(next);
         try {
             Shell.Result check = Shell.run(LIMIT, pfctl, "-nf", tmp.toString());

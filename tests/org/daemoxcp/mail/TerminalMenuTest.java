@@ -258,6 +258,7 @@ public class TerminalMenuTest {
         System.out.println("\n== " + lang + ": the pages ==");
         TerminalMenu.closes = () -> "";
         TerminalMenu.ipfw = () -> false;
+        TerminalMenu.rules = () -> "/usr/local/etc/pf.conf";
         TerminalMenu.firewall = () -> PfPolicy.Whose.NOBODYS;
         MenuAnswers.mailName(name -> null);
         MenuChoices.set(MenuChoices.ADMIN, "");
@@ -336,7 +337,7 @@ public class TerminalMenuTest {
             check("the installation: its name, all it puts, how long it takes, the buttons", page(t(lang, "console.setup.intro", Map.of("name", MAIL)), "[x] " + t(lang, "console.setup.what.mail"),
                     "[x] " + t(lang, "console.setup.what.filters"), "[x] " + t(lang, "console.setup.what.webmail"), "[x] " + t(lang, "console.setup.what.mysql"), "[x] " + t(lang, "console.setup.what.guard"),
                     t(lang, "console.setup.time"), t(lang, "console.install"), t(lang, "console.back")));
-            check("  and what it does to the firewall (" + whose + ")", page(t(lang, whose != PfPolicy.Whose.OTHERS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn()))));
+            check("  and what it does to the firewall (" + whose + ")", page(t(lang, whose != PfPolicy.Whose.OTHERS ? "console.setup.pf" : "console.setup.pfYours", Map.of("ports", PfPolicy.portsLetIn(), "file", "/usr/local/etc/pf.conf"))));
             key(KeyType.Escape);
             check("  Esc: nothing began", page(menu1) && org.daemoxcp.mail.system.SetupState.read() == null);
         }
@@ -365,7 +366,7 @@ public class TerminalMenuTest {
         check("installed: said, with where to install again", page(t(lang, "console.setup.allHere")));
         key(KeyType.Enter);
         page(menu1);
-        Map<String, Object> on = Map.of("service", "daemoxcp_mail", "ports", PfPolicy.portsLetIn());
+        Map<String, Object> on = Map.of("service", "daemoxcp_mail", "ports", PfPolicy.portsLetIn(), "file", "/usr/local/etc/pf.conf");
         for (PfPolicy.Whose whose : List.of(PfPolicy.Whose.NOBODYS, PfPolicy.Whose.OTHERS)) {
             TerminalMenu.firewall = () -> whose;
             key('4');

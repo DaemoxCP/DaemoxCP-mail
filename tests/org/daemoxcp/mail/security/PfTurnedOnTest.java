@@ -100,7 +100,8 @@ public class PfTurnedOnTest {
 
         System.out.println("== In the code ==");
         // ipfw is somebody's choice: whoever turns pf on looks first (on 29/12/2026 a button of DaemoxCP Mail's did not).
-        List<String> found = new ArrayList<>(), blind = new ArrayList<>(), open = new ArrayList<>(), alone = new ArrayList<>();
+        // The same for rules somebody keeps in a file of their own (pf_rules in rc.conf): "service pf start" would load those.
+        List<String> found = new ArrayList<>(), blind = new ArrayList<>(), elsewhere = new ArrayList<>(), open = new ArrayList<>(), alone = new ArrayList<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             for (Path f : (Iterable<Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 String text = Files.readString(f), name = f.getFileName().toString();
@@ -110,10 +111,12 @@ public class PfTurnedOnTest {
                 if (!TURNS_ON.matcher(text).find()) continue;
                 found.add(f.getFileName().toString());
                 if (!text.contains("InTheWay.ipfw()") && !text.contains("sysrc -n firewall_enable")) blind.add(f.getFileName().toString());
+                if (!text.contains("theirFile()") && !text.contains("sysrc -n pf_rules")) elsewhere.add(f.getFileName().toString());
             }
         }
         check("the classes that turn pf on: " + found, found.size() >= 2);
         check("  each looks first whether ipfw is this server's firewall " + blind, blind.isEmpty());
+        check("  and whether pf reads somebody's own file " + elsewhere, elsewhere.isEmpty());
         check("  each closes what was open before, or its callers do, once the page is answered " + open, open.isEmpty());
         check("ipfw is in pf's place only while pf is off: whoever asks looks at both " + alone, alone.isEmpty());
         System.out.println(failed == 0 ? "ALL GREEN" : failed + " CHECKS FAILED");

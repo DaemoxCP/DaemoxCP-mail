@@ -899,10 +899,11 @@ public class PfFirewallManager {
 
     /** The lines this needs in a pf.conf that is not the panel's; null if it is the panel's, or has them all. */
     private String missingInOthers() throws IOException {
-        Path pfConf = PfConfFile.path();
+        String theirs = PfPolicy.theirFile();
+        Path pfConf = theirs == null ? PfConfFile.path() : Path.of(theirs);
         if (state.mode == Mode.DISABLED || !Files.exists(pfConf)) return null;
         String content = FileText.read(pfConf);
-        return PfPolicy.panels(content) ? null : missingLines(content, tableLimit());
+        return theirs == null && PfPolicy.panels(content) ? null : missingLines(content, tableLimit());
     }
 
     /** The same, from the text; null if nothing is missing. Pure. */
@@ -925,7 +926,7 @@ public class PfFirewallManager {
      */
     private void ensureAnchorInPfConf() throws IOException {
         Path pfConf = PfConfFile.path();
-        if (!Files.exists(pfConf)) return;
+        if (!Files.exists(pfConf) || PfPolicy.theirFile() != null) return;
         String content = FileText.read(pfConf);
         if (!PfPolicy.panels(content)) return;
         long targetLimit = tableLimit();

@@ -37,6 +37,10 @@ elif [ "$(sysctl -n net.inet.ip.fw.enable 2>/dev/null)" = 1 ] || sysrc -n firewa
     # This machine already has a firewall. Turning on a second one is not done by surprise.
     echo "${YELLOW}  ipfw is this machine's firewall: left as it is, and pf not turned on.${NC}"
     echo "  To use fail2ban's bans, add an ipfw rule for its table, or switch to pf."
+elif [ "$(sysrc -n pf_rules 2>/dev/null || echo /etc/pf.conf)" != /etc/pf.conf ]; then
+    # pf reads somebody's own file: another one is not written beside it, and pf is not turned on with rules nobody here has read.
+    echo "${YELLOW}  pf reads its rules from $(sysrc -n pf_rules) (pf_rules in rc.conf): left as it is.${NC}"
+    echo "  The panel's Fail2ban page says which lines the bans need."
 else
     if ! kldstat 2>/dev/null | grep -q pf.ko; then
         # Without the module, pfctl does not talk to the kernel: not even the syntax test starts

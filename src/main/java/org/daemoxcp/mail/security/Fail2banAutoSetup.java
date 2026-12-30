@@ -152,7 +152,7 @@ public final class Fail2banAutoSetup {
     /** The lines of the bans in the panel's own pf.conf; in somebody else's they are only said. */
     static void banLinesInPfConf() throws IOException {
         Path pfConf = PfConfFile.path();
-        if (Files.exists(pfConf)) {
+        if (Files.exists(pfConf) && PfPolicy.theirFile() == null) {
             String content = FileText.read(pfConf);
             java.util.List<String> missing = missingBanLines(content);
             if (!missing.isEmpty() && !PfPolicy.panels(content)) {
@@ -310,10 +310,11 @@ public final class Fail2banAutoSetup {
             }
             if (insideFreebsdJail()) return;          // in a jail pf is not a choice made here
             boolean anchor = false;
-            boolean conf = Files.exists(Paths.get("/etc/pf.conf"));
+            Path inUse = Paths.get(org.daemoxcp.mail.system.InTheWay.rulesFile());
+            boolean conf = Files.exists(inUse);
             if (conf) {
                 try {
-                    anchor = hasF2bAnchor(FileText.read(Paths.get("/etc/pf.conf")));
+                    anchor = hasF2bAnchor(FileText.read(inUse));
                 } catch (IOException ignored) { }
             }
             String why = whyBansWouldNotBite(pfModuleLoaded(), conf, anchor, pfEnabled());
@@ -386,7 +387,8 @@ public final class Fail2banAutoSetup {
     /** Those of the pf.conf that is there now; all of them when there is none, or it cannot be read. */
     public static java.util.List<String> missingBanLines() {
         try {
-            return missingBanLines(FileText.read(PfConfFile.path()));
+            String theirs = PfPolicy.theirFile();
+            return missingBanLines(FileText.read(theirs == null ? PfConfFile.path() : Path.of(theirs)));
         } catch (IOException e) {
             return missingBanLines("");
         }
