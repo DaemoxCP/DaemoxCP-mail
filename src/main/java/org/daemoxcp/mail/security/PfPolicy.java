@@ -226,7 +226,7 @@ public final class PfPolicy {
         b.append("# did not see how it began (flags any, sloppy), and it goes on, also idle for a day (tcp.opening) and when its\n");
         b.append("# address is banned (keep state). At most 1000 of them, or packets of no connection would fill pf's memory. The second line\n");
         b.append("# is for all the others.\n");
-        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" flags any keep state (max 1000, sloppy, tcp.opening 86400)\n");
+        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(OPEN_BEFORE).append("\n");
         b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" flags S/SA keep state\n\n");
         b.append("# Mail, web (the certificates' HTTP challenge, MTA-STS), webmail, panel.\n");
         b.append("pass in ").append(fam).append("proto tcp to port ").append(list(open)).append(" keep state\n");
@@ -400,6 +400,9 @@ public final class PfPolicy {
         if (org.daemoxcp.mail.system.Pop3.wanted()) services.addAll(List.of(110, 995));
         return new Ports(ssh, services);
     }
+
+    /** The end of SSH's first line: a session open already when the rules are loaded goes on. */
+    static final String OPEN_BEFORE = " flags any keep state (max 1000, sloppy, tcp.opening 86400)";
 
     /** pf has just been turned on, or has begun to close: what was open before is closed, with somebody's own rules only on the panel's port. */
     public static void closeWhatWasOpen() {
@@ -659,11 +662,11 @@ public final class PfPolicy {
         return render(currentPorts(), null, org.daemoxcp.mail.system.IpFamily.pfKeyword(), org.daemoxcp.mail.system.IpFamily.pfBlocksSmtpOut6(), cloudflareOnlyPort());
     }
 
-    /** Why pf refuses pf.conf as it is now, or "" (no pf.conf, or ipfw's server, too): for the installation's check. */
+    /** Why pf refuses pf.conf as it is now, or "" (no pf.conf, or a server whose firewall is ipfw alone, too): for the installation's check. */
     public static String refusedNow() {
         try {
             Path conf = PfConfFile.path();
-            return Files.isRegularFile(conf) && !org.daemoxcp.mail.system.InTheWay.ipfw() ? PfConfFile.refused(FileText.read(conf)) : "";
+            return Files.isRegularFile(conf) && (Fail2banAutoSetup.pfEnabled() || !org.daemoxcp.mail.system.InTheWay.ipfw()) ? PfConfFile.refused(FileText.read(conf)) : "";
         } catch (Exception e) {
             return "";
         }

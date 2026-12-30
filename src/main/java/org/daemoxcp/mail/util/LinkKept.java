@@ -24,7 +24,8 @@ import java.util.regex.Pattern;
  * change (measured on 29/12/2026; sysrc also gives the new file the link's own permissions, 0755). After a command that may
  * have done so, what it wrote goes in the file of theirs, and the link comes back. Where {@link LinkTarget} refuses that
  * file, the link comes back all the same and the command counts as failed, with the reason; so it does when the link refused is the
- * folder they are in, and the file says again what it said. The same class in both panels.
+ * folder they are in, and the file says again what it said. In that folder what a script or a package wrote stays: they take minutes,
+ * and in them somebody may have changed the file by hand. The same class in both panels.
  */
 public final class LinkKept {
 

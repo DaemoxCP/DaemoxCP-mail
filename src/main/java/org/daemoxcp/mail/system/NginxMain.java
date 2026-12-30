@@ -458,9 +458,10 @@ __NOT_PASSED_ON__
 
     /** Written, read by nginx and tried; put back as it was with a problem, which it says. */
     private static String apply(String current, String next, String domain, String port) throws Exception {
+        Answer before = ask(domain, port);
         String problem = write(next);
         if (problem != null) return problem + ": nothing changed";
-        String check = reloadAndCheck(domain, port);
+        String check = reloadAndCheck(domain, port, wanted(current, next, before));
         if (check == null) return null;
         WholeFile.write(conf, current);
         NginxReload.run(Duration.ofSeconds(30), "reload");
@@ -493,27 +494,57 @@ __NOT_PASSED_ON__
         }
     }
 
-    /** Reload, then a real request to the webmail: the new headers are there, the nginx version is not. */
-    static String reloadAndCheck(String domain, String port) throws InterruptedException {
+    /** What nginx answers on the webmail's port: at all, with nosniff, without its version, and nothing to another name. */
+    record Answer(boolean there, boolean nosniff, boolean quiet, boolean othersRefused) {}
+
+    private static Answer ask(String domain, String port) {
+        String h = headers(domain, port, domain);
+        return new Answer(h.startsWith("http/"), h.contains("x-content-type-options: nosniff"), !h.matches("(?s).*\\nserver: nginx/[0-9].*"),
+                // Another name on the same port: the default_server block closes without an answer (444), no Roundcube.
+                !headers("not-the-webmail.invalid", port, "not-the-webmail.invalid").startsWith("http/"));
+    }
+
+    private static String headers(String name, String port, String host) {
+        return Shell.run(Duration.ofSeconds(15), "curl", "-skI", "--max-time", "8", "--resolve", name + ":" + port + ":127.0.0.1",
+                "https://" + host + ":" + port + "/").output().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * What must be true after the change: what was true before it and what it adds, not all that the panel would write. Who has chosen to
+     * tell nginx's version, or taken a header away, keeps it so: until 30/12/2026 the panel's next change in the file was undone for it,
+     * and an update of the panel went back (found by the trial of the update). Pure.
+     */
+    static Answer wanted(String current, String next, Answer before) {
+        return new Answer(before.there, wanted(current, next, before.nosniff, "add_header\\s+X-Content-Type-Options\\s.*"),
+                wanted(current, next, before.quiet, "server_tokens\\s+off\\s*;.*") && !says(next, "server_tokens\\s+(on|build)\\s*;.*"),
+                wanted(current, next, before.othersRefused, "return\\s+444\\s*;.*"));
+    }
+
+    private static boolean wanted(String current, String next, boolean before, String line) {
+        return says(next, line) && (before || !says(current, line));
+    }
+
+    private static boolean says(String text, String line) { return text.lines().anyMatch(l -> l.strip().matches(line)); }
+
+    /** Reload, then a real request to the webmail: what is wanted is there. */
+    private static String reloadAndCheck(String domain, String port, Answer wanted) throws InterruptedException {
         if (!NginxReload.run(Duration.ofSeconds(30), "reload").success()) return "service nginx reload failed";
-        String last = "the webmail did not answer";
+        if (!wanted.there) return null;   // it did not answer before either: nginx has read the file, and there is nothing to compare
+        String last = null;
         for (int i = 0; i < 10; i++) {
             Thread.sleep(500);
-            Shell.Result r = Shell.run(Duration.ofSeconds(15), "curl", "-skI", "--max-time", "8", "--resolve",
-                    domain + ":" + port + ":127.0.0.1", "https://" + domain + ":" + port + "/");
-            String h = r.output().toLowerCase(java.util.Locale.ROOT);
-            if (!h.startsWith("http/")) { last = "the webmail did not answer"; continue; }
-            if (!h.contains("x-content-type-options: nosniff")) { last = "the webmail's answer has no nosniff header"; continue; }
-            if (h.matches("(?s).*\\nserver: nginx/[0-9].*")) { last = "nginx still says its version"; continue; }
-            // Another name on the same port: the default_server block closes without an answer (444), no Roundcube.
-            Shell.Result other = Shell.run(Duration.ofSeconds(15), "curl", "-skI", "--max-time", "8", "--resolve",
-                    "not-the-webmail.invalid:" + port + ":127.0.0.1", "https://not-the-webmail.invalid:" + port + "/");
-            if (other.output().toLowerCase(java.util.Locale.ROOT).startsWith("http/")) {
-                last = "another name still gets an answer on port " + port; continue;
-            }
-            return null;
+            last = missing(wanted, ask(domain, port), port);
+            if (last == null) return null;
         }
         return last;
+    }
+
+    /** What is wanted and is not there, or null. Pure. */
+    static String missing(Answer wanted, Answer now, String port) {
+        if (!now.there) return "the webmail did not answer";
+        if (wanted.nosniff && !now.nosniff) return "the webmail's answer has no nosniff header";
+        if (wanted.quiet && !now.quiet) return "nginx still says its version";
+        return wanted.othersRefused && !now.othersRefused ? "another name still gets an answer on port " + port : null;
     }
 
     private static String firstLine(String s) {

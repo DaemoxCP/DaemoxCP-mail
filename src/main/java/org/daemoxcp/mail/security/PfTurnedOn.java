@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.security;
 
+import org.daemoxcp.mail.util.AtStop;
 import org.daemoxcp.mail.util.Shell;
 
 import java.net.InetAddress;
@@ -11,6 +12,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,37 +38,118 @@ public final class PfTurnedOn {
 
     private PfTurnedOn() {}
 
+    /** Pages at work (hold), since when none is, the closings that wait for them, and whether the program is ending. */
+    private static final Object TURN = new Object();
+    private static int pages, waiting;
+    private static long free;
+    static boolean ending;
+    private static boolean told;
+
+    // A variable only so that the tests see when it is done, and nothing is closed there.
+    static IntConsumer closing = PfTurnedOn::close;
+
+    /** A page at work: what was open before pf, its own connection too, is closed after it has answered. */
+    public interface Hold extends AutoCloseable {
+        @Override void close();
+    }
+
+    /** For a page whose work may turn pf on, from its beginning until it has answered. */
+    public static Hold hold() {
+        synchronized (TURN) { pages++; }
+        return () -> {
+            synchronized (TURN) {
+                pages--;
+                free = System.nanoTime();
+                TURN.notifyAll();
+            }
+        };
+    }
+
     /**
-     * Closes them in a moment, when the answer to who asked for the firewall has left. With {@code only} above 0 those of that port alone:
-     * with rules of somebody else's nobody knows what they let in. When the system does not say where sshd listens nothing is closed: a
-     * session of SSH's might be among them.
+     * Closes them two seconds from now, or after the page that is at work has answered; at once when the program ends before (an
+     * installation, --panel-port). With {@code only} above 0 those of that port alone: with rules of somebody else's nobody knows what they
+     * let in.
      */
     public static void closeWhatWasOpen(int only) {
-        Shell.Result listening = Shell.run(Duration.ofSeconds(15), "sockstat", "-46l", "-P", "tcp");
-        if (!listening.success() || listening.output().isBlank()) {
-            LOGGER.info("[PfTurnedOn] sockstat did not say where sshd listens: the connections open before pf are left as they are");
-            return;
-        }
-        Collection<Integer> ssh = PfPolicy.sshPorts(listening.output());
         Thread t = new Thread(() -> {
             try {
-                Thread.sleep(2000);
-                // First who is there, then whom pf knows: one that begins in between is known, or not in the list
-                String listed = Shell.run(Duration.ofSeconds(30), TCPDROP, "-l", "-a").output();
-                Set<List<String>> known = known(Shell.run(Duration.ofSeconds(30), "/sbin/pfctl", "-ss").output());
-                List<List<String>> open = toClose(listed, known, ssh, only, ownAddresses());
-                // All together: a browser told on one of them asks again on the next, and gives up at the third
-                long closed = open.parallelStream()
-                        .filter(c -> Shell.run(Duration.ofSeconds(10), TCPDROP, c.get(0), c.get(1), c.get(2), c.get(3)).success()).count();
-                LOGGER.info("[PfTurnedOn] pf was turned on: " + closed + " connections open before it closed, SSH's left alone");
+                synchronized (TURN) {
+                    long latest = System.nanoTime() + Duration.ofMinutes(2).toNanos();
+                    while (!ending && System.nanoTime() - latest < 0 && (pages > 0 || System.nanoTime() - free < Duration.ofSeconds(2).toNanos())) TURN.wait(100);
+                }
+                closing.accept(only);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Throwable e) {
                 LOGGER.info("[PfTurnedOn] the connections open before pf were not closed: " + e.getMessage());
+            } finally {
+                synchronized (TURN) {
+                    waiting--;
+                    TURN.notifyAll();
+                }
             }
         }, "pf-turned-on");
         t.setDaemon(true);
+        boolean first;
+        synchronized (TURN) {
+            waiting++;
+            free = System.nanoTime();
+            first = !told;
+            told = true;
+        }
         t.start();
+        if (first) AtStop.run(PfTurnedOn::atStop);
+    }
+
+    /** The program ends: nobody waits for an answer any more, and what was to be closed is closed before it is gone. */
+    static void atStop() {
+        synchronized (TURN) {
+            ending = true;
+            TURN.notifyAll();
+            long latest = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+            try {
+                while (waiting > 0 && System.nanoTime() - latest < 0) TURN.wait(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static void close(int only) {
+        try {
+            Shell.Result sockets = Shell.run(Duration.ofSeconds(15), "sockstat", "-46", "-P", "tcp");
+            Set<Integer> ssh = sockets.success() ? sshHere(sockets.output()) : null;
+            if (ssh == null) {
+                LOGGER.info("[PfTurnedOn] sockstat did not say which connections are SSH's: those open before pf are left as they are");
+                return;
+            }
+            // First who is there, then whom pf knows: one that begins in between is known, or not in the list
+            String listed = Shell.run(Duration.ofSeconds(30), TCPDROP, "-l", "-a").output();
+            Set<List<String>> known = known(Shell.run(Duration.ofSeconds(30), "/sbin/pfctl", "-ss").output());
+            List<List<String>> open = toClose(listed, known, ssh, only, ownAddresses());
+            // All together: a browser told on one of them asks again on the next, and gives up at the third
+            long closed = open.parallelStream()
+                    .filter(c -> Shell.run(Duration.ofSeconds(10), TCPDROP, c.get(0), c.get(1), c.get(2), c.get(3)).success()).count();
+            LOGGER.info("[PfTurnedOn] pf was turned on: " + closed + " connections open before it closed, SSH's left alone");
+        } catch (SocketException e) {
+            LOGGER.info("[PfTurnedOn] the connections open before pf were not closed: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The ports of this server that are SSH's, from {@code sockstat -46 -P tcp}: sshd's, and those of its sessions, which go on with sshd
+     * stopped or moved to another port. Null when that is not an answer of sockstat's. Pure.
+     */
+    static Set<Integer> sshHere(String sockstat) {
+        if (!sockstat.contains("LOCAL ADDRESS")) return null;
+        Set<Integer> out = new HashSet<>();
+        for (String line : sockstat.split("\n")) {
+            String[] f = line.strip().split("\\s+");
+            if (f.length < 6 || !f[1].startsWith("sshd")) continue;
+            String port = f[5].substring(f[5].lastIndexOf(':') + 1);
+            if (port.matches("[0-9]{1,5}")) out.add(Integer.parseInt(port));
+        }
+        return out;
     }
 
     /**

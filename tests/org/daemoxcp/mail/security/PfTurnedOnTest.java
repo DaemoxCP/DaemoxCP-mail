@@ -27,8 +27,8 @@ public class PfTurnedOnTest {
     /** Those that close nothing themselves: the menu's and the page's callers do, and for the installation the panel's first start. */
     private static final Set<String> CALLERS_CLOSE = Set.of("Fail2ban.java", "Fail2banRepairs.java", "MailInstallFirewall.java");
 
-    /** Those that ask after having seen pf off, or only to say what the server's firewall is. */
-    private static final Set<String> NOT_ALONE = Set.of("PfPolicy.java", "InstallCheck.java", "InTheWay.java");
+    /** Those that only say what the server's firewall is. */
+    private static final Set<String> NOT_ALONE = Set.of("InstallCheck.java", "InTheWay.java");
 
     public static void main(String[] args) throws Exception {
         String listed = """
@@ -70,12 +70,41 @@ public class PfTurnedOnTest {
         check("the connections pf knows: " + known.size(), known.size() == 4 && known.contains(List.of("2001:db8::10", "443", "2001:db8:1::5", "51002")));
         check("only those pf does not know are closed", PfTurnedOn.toClose(listed, known, Set.of(22, 2222), 0, Set.of("192.0.2.10", "2001:db8::10")).equals(
                 List.of(List.of("192.0.2.10", "40112", "198.51.100.20", "22"), List.of("192.0.2.10", "993", "198.51.100.8", "51001"))));
+        // Whose a connection is, not which port sshd has now: its sessions go on with sshd stopped, or moved.
+        String sockets = """
+                USER          COMMAND      PID FD PROTO LOCAL ADDRESS         FOREIGN ADDRESS
+                ann           sshd-sessi 22838  7 tcp4  192.0.2.10:2222       198.51.100.7:62993
+                root          sshd       27027  6 tcp6  *:22                  *:*
+                root          ssh        27100  3 tcp4  192.0.2.10:40112      198.51.100.20:22
+                www           nginx       1200  9 tcp6  2001:db8::10:443      2001:db8:1::5:51002
+                """;
+        check("SSH's ports: sshd's, and those of the sessions open where it no longer listens " + PfTurnedOn.sshHere(sockets), PfTurnedOn.sshHere(sockets).equals(Set.of(22, 2222)));
+        check("  sockstat says nothing: not known, and nothing is closed", PfTurnedOn.sshHere("") == null);
+
+        System.out.println("== When ==");
+        List<Integer> closed = java.util.Collections.synchronizedList(new ArrayList<>());
+        PfTurnedOn.closing = closed::add;
+        PfTurnedOn.Hold page = PfTurnedOn.hold();
+        PfTurnedOn.closeWhatWasOpen(0);
+        Thread.sleep(3000);
+        check("a page still at work on the rest: nothing is closed, its own connection would be", closed.isEmpty());
+        page.close();
+        Thread.sleep(1000);
+        check("  nor as soon as it answers", closed.isEmpty());
+        Thread.sleep(2000);
+        check("  two seconds later it is", closed.equals(List.of(0)));
+        PfTurnedOn.closeWhatWasOpen(2096);
+        long asked = System.nanoTime();
+        PfTurnedOn.atStop();
+        check("a program that ends first (an installation) closes before it is gone, without the wait", closed.equals(List.of(0, 2096)) && System.nanoTime() - asked < 1_500_000_000L);
+
+        System.out.println("== In the code ==");
         // ipfw is somebody's choice: whoever turns pf on looks first (on 29/12/2026 a button of DaemoxCP Mail's did not).
         List<String> found = new ArrayList<>(), blind = new ArrayList<>(), open = new ArrayList<>(), alone = new ArrayList<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             for (Path f : (Iterable<Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 String text = Files.readString(f), name = f.getFileName().toString();
-                if (!NOT_ALONE.contains(name)) text.lines().filter(l -> l.contains("InTheWay.ipfw()") && !l.contains("fRunning()") && !l.contains("fActive()") && !l.contains("pfOn"))
+                if (!NOT_ALONE.contains(name)) text.lines().filter(l -> l.contains("InTheWay.ipfw()") && !l.contains("unning") && !l.contains("fActive()") && !l.contains("fEnabled()") && !l.contains("pfOn"))
                         .forEach(l -> alone.add(name + ": " + l.strip()));
                 if ((TURNS_ON.matcher(text).find() || text.contains("Fail2ban.install(true")) && !text.contains("closeWhatWasOpen") && !CALLERS_CLOSE.contains(name)) open.add(name);
                 if (!TURNS_ON.matcher(text).find()) continue;

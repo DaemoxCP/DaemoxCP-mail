@@ -185,12 +185,13 @@ final class PfWritten {
                     for (String p : (all.group(1) != null ? all.group(1) : all.group(2)).strip().split("[,\\s]+")) if (!p.isEmpty()) there.add(Integer.parseInt(p));
             }
         if (!there.containsAll(open)) return false;
-        Set<String> lists = new java.util.HashSet<>();   // SSH's, which has two lines, and the services'
+        int lists = 0;
         for (String rule : rules(pfConf)) {
             Matcher m = PORTS.matcher(rule);
             if (!m.matches()) continue;
-            lists.add(m.group(1).strip());
-            if (lists.size() > 2) return false;
+            // SSH has two lines with the same ports: the panel's own first one does not count, beside its second.
+            boolean first = rule.endsWith(PfPolicy.OPEN_BEFORE) && rules(pfConf).contains(rule.replace(PfPolicy.OPEN_BEFORE, " flags S/SA keep state"));
+            if (!first && ++lists > 2) return false;
             List<String> ports = List.of(m.group(1).strip().split("[,\\s]+"));
             if (!ports.contains("22")) for (String p : ports) if (!p.isEmpty() && !known.contains(Integer.parseInt(p))) return false;
         }

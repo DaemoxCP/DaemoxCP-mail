@@ -116,6 +116,10 @@ public class PfWrittenTest {
             check("  and taken back: as if none had been", !PfWritten.wroteOne() && PfWritten.withComments(first, theirs).equals(first));
             check("a version that kept nothing, and a port the panel opens now taken away: somebody's",
                     PfWritten.plausible(first, java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)) && !PfWritten.plausible(first.replace("80, 443", "443"), java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)));
+            String limited = "pass in proto tcp to port { 22 } keep state (max-src-conn 5)\n";
+            check("  or a rule on SSH's own port added by hand", !PfWritten.plausible(first + limited, java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)));
+            check("  or the panel's line for SSH twice, once with another port", !PfWritten.plausible(first + "pass in proto tcp to port { 22, 8022 }" + PfPolicy.OPEN_BEFORE + "\n",
+                    java.util.Set.of(80, 443), java.util.Set.of(22, 80, 443)));
             PfWritten.add(mine);
 
             System.out.println("4. the administrator's own rules");

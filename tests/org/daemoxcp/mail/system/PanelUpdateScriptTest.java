@@ -374,7 +374,13 @@ public class PanelUpdateScriptTest {
         check("  at an older start only (one of a version that went back, say): stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
         Files.writeString(log, start + "WARNING: [B] how this server is made now\n");
         check("  other words: stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
-        Files.writeString(before, start + "DaemoxCP Mail started: the web part answers on port 2096\nWARNING: [D] said weeks after its start\n");
+        String web = "DaemoxCP Mail started: the web part answers on port 2096\n", acme = "INFO: [ACME] Checking certificate status at startup...\n";
+        for (String over : List.of(web + "WARNING: [C] of the certificates' thread\n" + acme, acme + "WARNING: [C] of the certificates' thread\n" + web)) {
+            Files.writeString(before, start + over);
+            Files.writeString(log, start + "WARNING: [C] of the certificates' thread\n");
+            check("  between the start's two last lines, whichever comes first: go", update("--check-log", log.toString(), "first", before.toString()).code() == 0);
+        }
+        Files.writeString(before, start + web + acme + "WARNING: [D] said weeks after its start\n");
         Files.writeString(log, start + "WARNING: [D] said weeks after its start\n");
         check("  said after its start was over: stopped, it is not what a start says", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
 

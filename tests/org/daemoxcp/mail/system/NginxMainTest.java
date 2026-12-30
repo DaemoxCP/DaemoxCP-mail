@@ -189,6 +189,21 @@ public class NginxMainTest {
             }
         }
 
+        System.out.println("\n== 5. After a change: what it adds and what was true, no more");
+        String panels = "http {\n    server_tokens off;\n    server {\n        listen 8443 ssl default_server;\n        return 444;\n    }\n"
+                + "    server {\n        add_header X-Content-Type-Options \"nosniff\" always;\n    }\n}\n", more = panels + "# more\n";
+        NginxMain.Answer all = new NginxMain.Answer(true, true, true, true), told = new NginxMain.Answer(true, true, false, true);
+        check("the panel's own file: all of it", NginxMain.wanted(panels, more, all).equals(all));
+        String on = more.replace("server_tokens off", "server_tokens on");
+        check("who has chosen to tell nginx's version: it is not asked to be silent", NginxMain.wanted(on, on + "# x\n", told).equals(told)
+                && NginxMain.missing(NginxMain.wanted(on, on + "# x\n", told), told, "8443") == null);
+        String none = more.replaceAll("(?m)^.*(server_tokens|add_header).*\n", "");
+        NginxMain.Answer bare = new NginxMain.Answer(true, false, false, true);
+        check("  or taken the two lines away: nor for the header", NginxMain.missing(NginxMain.wanted(none, none + "# x\n", bare), bare, "8443") == null);
+        check("the lines come back: both are asked for", NginxMain.wanted(none, more, bare).equals(all)
+                && "nginx still says its version".equals(NginxMain.missing(NginxMain.wanted(none, more, bare), told, "8443")));
+        check("  a comment is not a line", NginxMain.wanted(none, none + "# server_tokens off;\n", bare).equals(new NginxMain.Answer(true, false, false, true)));
+        check("another name answered now, and not before: a fault", NginxMain.missing(all, new NginxMain.Answer(true, true, true, false), "8443") != null);
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

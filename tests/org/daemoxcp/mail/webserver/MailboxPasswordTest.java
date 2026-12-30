@@ -249,6 +249,28 @@ public class MailboxPasswordTest {
                 try (ResultSet who = s.executeQuery("SELECT username FROM audit_log WHERE action = 'MAILBOX_PASSWORD_REVEALED' ORDER BY id DESC LIMIT 1")) {
                     check("  and so does the database's copy of it", who.next() && who.getString(1).equals("vault-test"));
                 }
+                java.util.function.Supplier<JSONObject> open = () -> {
+                    try {
+                        return new JSONObject(send("POST", "/api/webmail/open", new JSONObject().put("email", email).toString(), json,
+                                "Cookie", session, "X-CSRF-Token", csrf).body());
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                };
+                // Making one writes the webmail's key where there is none: only on a server that has it.
+                boolean webmail = Files.exists(Path.of("/var/db/daemoxcp-mail/roundcube_sso.key"));
+                if (!webmail) System.out.println("  NOT RUN HERE: a mailbox opened by an administrator (no webmail on this server)");
+                if (webmail) srv.ssoManager = new org.daemoxcp.mail.integration.RoundcubeSsoManager() {
+                    @Override public SsoToken generateToken(String address, String ip) {
+                        SsoToken t = new SsoToken();
+                        t.success = true;
+                        t.redirectUrl = "https://webmail.example.net/?_sso=one";
+                        return t;
+                    }
+                };
+                if (webmail) r = open.get();
+                if (webmail) check("a mailbox opened by an administrator: the way in, and who did it in the log", r.optBoolean("success") && r.has("redirect_url")
+                        && Files.readAllLines(audit).stream().anyMatch(l -> l.contains("[MAILBOX_OPENED_BY_ADMINISTRATOR] ") && l.contains(" user=vault-test ") && l.contains("email=" + email)));
                 Path kept = dir.resolve("audit.kept");
                 Files.move(audit, kept);
                 Files.createDirectory(audit);
@@ -257,6 +279,9 @@ public class MailboxPasswordTest {
                     r = reveal.apply(id);
                     check("the line can be written nowhere: the password is not shown: " + r.optString("error"), !r.optBoolean("success") && !r.has("password")
                             && r.optString("error").equals(org.daemoxcp.mail.i18n.I18n.t("en", "server.mailbox.notLogged")));
+                    if (webmail) r = open.get();
+                    if (webmail) check("  nor is a mailbox opened: " + r.optString("error"), !r.optBoolean("success") && !r.has("redirect_url")
+                            && r.optString("error").equals(org.daemoxcp.mail.i18n.I18n.t("en", "server.mailbox.openNotLogged")));
                 } finally {
                     s.executeUpdate("RENAME TABLE audit_log_away TO audit_log");
                     Files.delete(audit);

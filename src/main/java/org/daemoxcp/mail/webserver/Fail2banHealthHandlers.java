@@ -46,6 +46,12 @@ final class Fail2banHealthHandlers {
 
     /** Endpoint for Fail2ban diagnosis and automatic setup. */
     void handleApiFail2banHealth(HttpExchange exchange) throws IOException {
+        try (org.daemoxcp.mail.security.PfTurnedOn.Hold page = org.daemoxcp.mail.security.PfTurnedOn.hold()) {
+            answer(exchange);
+        }
+    }
+
+    private void answer(HttpExchange exchange) throws IOException {
         if (!server.isAuthenticated(exchange)) {
             server.sendJsonError(exchange, 401, I18n.tr("server.unauthorized"));
             return;

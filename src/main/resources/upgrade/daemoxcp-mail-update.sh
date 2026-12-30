@@ -119,10 +119,13 @@ migration_lines() {
 }
 
 # What the running panel wrote at its last start in the same words is a state of this server: the update did not make it,
-# and going back would not take it away. Its last start begins at the line below; without it nothing counts as said.
+# and going back would not take it away. Its last start begins at the first line below, without which nothing counts as said, and
+# ends when both the web part answers and the thread of the certificates has got to them (boot() reads up to there too).
 said_before() {
-    awk '/^Starting in web-only mode/ { split("", said); on = 1; next }
-         /started: the web part answers on port/ { on = 0 }
+    awk '/^Starting in web-only mode/ { split("", said); on = 1; web = 0; acme = 0; next }
+         /started: the web part answers on port/ { web = 1 }
+         /\[ACME\] Checking certificate status at startup/ { acme = 1 }
+         web && acme { on = 0 }
          on && /^(WARNING|SEVERE): \[[A-Za-z0-9]+\] / { said[$0] = 1 }
          END { for (l in said) print l }' "$1"
 }
