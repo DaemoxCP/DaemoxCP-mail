@@ -62,11 +62,19 @@ public class HandEditsTest {
         return l.size() == 1 && java.util.Objects.equals(l.get(0).yours(), yours) && java.util.Objects.equals(l.get(0).panels(), panels) && !l.get(0).kept();
     }
 
+    /** A class with a text made around a value, for the jar of before. */
+    static class Written {
+        static String text(int n) { return "four\n# kept for the test: " + n + ", and so on\n"; }
+    }
+
     static void jar(Path at, String version) throws IOException {
         Files.createDirectories(at.getParent());
         try (var z = new ZipOutputStream(Files.newOutputStream(at))) {
             z.putNextEntry(new ZipEntry("build-info.properties"));
             z.write(("version=" + version + "\nbuild=7\n").getBytes());
+            z.closeEntry();
+            z.putNextEntry(new ZipEntry("org/daemoxcp/Written.class"));
+            try (var in = HandEditsTest.class.getResourceAsStream("HandEditsTest$Written.class")) { in.transferTo(z); }
             z.closeEntry();
         }
     }
@@ -116,6 +124,16 @@ public class HandEditsTest {
         HandEdits.previous = () -> "1.0.9";
         Files.writeString(file("d"), "# of 1.0.9\nfour\n");
         check("only its comments differ: the panel's own, brought up to date", HandEdits.tend(whole("d").since("1.0.9")) && is("d").equals(wanted));
+        HandEdits.wrote = () -> { throw new IOException("not read"); };
+        Files.writeString(file("d4"), "# another\nfour\n");
+        check("  that version's program is there and cannot be read: left as it is", !HandEdits.tend(whole("d4").since("1.0.9")) && is("d4").equals("# another\nfour\n"));
+        HandEdits.wrote = () -> java.util.Set.of("# of 1.0.9", ": the addresses that are refused, one for each line", "four", "made");
+        Files.writeString(file("d2"), "# of 1.0.9\n# Made by the panel: the addresses that are refused, one for each line.\nfour\n");
+        check("  with that version's program at hand, also of lines it made of pieces", HandEdits.tend(whole("d2").since("1.0.9")) && is("d2").equals(wanted));
+        String noted = "# of 1.0.9\nfour\n# four, because the old router made five\n";
+        Files.writeString(file("d3"), noted);
+        check("  a comment of somebody's own: it stays, and the page shows it", !HandEdits.tend(whole("d3").since("1.0.9")) && is("d3").equals(noted) && listed(whole("d3").since("1.0.9"), noted, wanted));
+        HandEdits.wrote = () -> null;
         Files.writeString(file("e"), "of before\n");
         int before = copies().size();
         check("the version of before did not write it: today's news, with a copy", HandEdits.tend(whole("e").since("1.1.0")) && is("e").equals(wanted) && copies().size() == before + 1);
@@ -130,6 +148,44 @@ public class HandEditsTest {
         Files.createDirectories(file("up/panel-20261229-000000"));
         check("the version of before is in the last jar the updates put aside", "1.0.9".equals(HandEdits.before(file("up"), "panel-"))
                 && HandEdits.before(file("up"), "other-") == null && HandEdits.before(file("nowhere"), "panel-") == null);
+        java.util.Set<String> texts = HandEdits.texts(file("up"), "panel-");
+        check("  and the texts of its classes, cut where a value goes: " + texts.size(), texts.contains("# kept for the test:") && texts.contains(", and so on")
+                && texts.stream().noneMatch(t -> t.contains("\n") || t.isBlank()) && HandEdits.texts(file("nowhere"), "panel-") == null);
+
+        System.out.println("\n== 3b. Back to a panel that kept no notes, and here again");
+        HandEdits.in(file("again"));
+        Path noteFile = file("again/by-hand.json"), drawing = file("again/drawn/site"), rules = file("again/pf.conf.written");
+        HandEdits.updatesIn(file("up"), "panel-");
+        Files.writeString(file("r"), "of before\n");
+        HandEdits.tend(whole("r").since("1.0.8"));
+        HandEdits.again(whole("r"));
+        HandEdits.settle(List.of(whole("r")));
+        Files.createDirectories(drawing.getParent());
+        Files.writeString(drawing, "a site\n");
+        Files.writeString(rules, "a fingerprint\n");
+        String noted3 = Files.readString(noteFile);
+        check("the notes say after which update they were begun", noted3.contains("panel-20261228-101011"));
+        HandEdits.updatesIn(file("up"), "panel-");
+        check("  the same one: they stay", Files.readString(noteFile).equals(noted3) && Files.exists(drawing) && Files.exists(rules));
+        jar(file("up/panel-20261230-000000/previous.jar"), "1.1.0");
+        HandEdits.updatesIn(file("up"), "panel-");
+        check("  after a panel that keeps them too: they stay", Files.readString(noteFile).equals(noted3) && Files.exists(drawing) && Files.exists(rules));
+        jar(file("up/panel-20261231-000000/previous.jar"), "1.0.9");
+        write(file("r"), "# four of 1.0.9\n" + wanted);
+        check("  the older panel's text would be taken for a hand's", HandEdits.theirs(whole("r")));
+        HandEdits.updatesIn(file("up"), "panel-");
+        check("after one that kept none ran again: the notes are begun anew", Files.readString(noteFile).contains("panel-20261231-000000")
+                && !Files.readString(noteFile).contains("left") && !Files.exists(drawing) && !Files.exists(rules));
+        HandEdits.wrote = () -> java.util.Set.of("# four of 1.0.9");
+        check("  and what it wrote is the panel's news", HandEdits.tend(whole("r").since("1.0.9")) && is("r").equals(wanted));
+        HandEdits.previous = () -> null;
+        HandEdits.wrote = () -> null;
+        file("up/panel-20261231-000000/previous.jar").toFile().delete();
+        file("up/panel-20261230-000000/previous.jar").toFile().delete();
+        HandEdits.updatesIn(file("nowhere"), "panel-");
+        HandEdits.previous = () -> null;
+        HandEdits.wrote = () -> null;
+        HandEdits.in(dir);
 
         System.out.println("\n== 4. A change in a file of somebody's");
         Files.writeString(file("g"), "theirs 1\ntokens on\ntheirs 2\n");

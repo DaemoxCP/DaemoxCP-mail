@@ -190,7 +190,7 @@ public final class HeaderFromCheck {
     }
 
     static void reload() throws InterruptedException {
-        Shell.run(Duration.ofSeconds(120), "service", "rspamd", "reload");
+        RspamdReload.run();
         Thread.sleep(1000);
     }
 

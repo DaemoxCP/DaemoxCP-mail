@@ -383,10 +383,12 @@ light_back() {
 back_folder() {
     BACK_ERROR=
     # The addresses the webmail and the panel refuse, and the program fail2ban keeps them with: a version before 1.0.9 does
-    # not know them, and an address banned now would stay out of the webmail after its ban. One that does makes them again
-    # at its start, from what fail2ban bans then.
-    rm -f /usr/local/libexec/daemoxcp-mail/banned-visitors
-    rm -rf /var/db/daemoxcp-mail/banned
+    # not know them, and an address banned now would stay out of the webmail after its ban. One that does goes on with them:
+    # a file it finds missing would be, for it, one the administrator took away.
+    if ! unzip -l "$WORK/previous.jar" 2>/dev/null | grep -q '/security/BannedVisitors\.class$'; then
+        rm -f /usr/local/libexec/daemoxcp-mail/banned-visitors
+        rm -rf /var/db/daemoxcp-mail/banned
+    fi
     if [ -d "$PANEL_DIR" ]; then
         mv "$PANEL_DIR" "$PANEL_DIR.$1-$STAMP" \
             || { BACK_ERROR="cannot set aside $PANEL_DIR"; return 1; }

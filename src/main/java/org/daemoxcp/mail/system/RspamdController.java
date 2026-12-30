@@ -201,7 +201,7 @@ public final class RspamdController {
                 return Shell.run(Duration.ofSeconds(60), RSPAMADM, "configtest").success();
             }
             @Override public void reload() {
-                Shell.run(Duration.ofSeconds(120), "service", "rspamd", "reload");
+                RspamdReload.run();
             }
             @Override public int status(String host, String password) {
                 try {

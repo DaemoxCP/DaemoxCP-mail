@@ -72,7 +72,7 @@ public final class BanPlaces {
 
     private static Place postfixLevel(int n, Path file) {
         return Place.change("ban-postfix-level-" + n, file, t -> t == null ? null : Fail2banJailSetup.withPostfixLevel(t),
-                () -> Fail2banJailSetup.refreshPostfixLevel(List.of(file), new Fail2banManager()));
+                () -> Fail2banJailSetup.refreshPostfixLevel(List.of(file), new Fail2banManager())).since(BEFORE);
     }
 
     static Place webmailFilter() {
@@ -82,17 +82,17 @@ public final class BanPlaces {
     }
 
     static Place visitors() {
-        return Place.whole("ban-visitors", BannedVisitors.script, BannedVisitors::scriptText, BannedVisitors::ensureQuietly);
+        return Place.whole("ban-visitors", BannedVisitors.script, BannedVisitors::scriptText, BannedVisitors::ensureQuietly).since(BEFORE);
     }
 
     static Place connections() {
         return Place.whole("ban-connections", Fail2banOpenConnections.script, () -> Fail2banOpenConnections.installed() ? Fail2banOpenConnections.scriptText() : null,
-                quietly("ban-connections", Fail2banOpenConnections::ensureScript));
+                quietly("ban-connections", Fail2banOpenConnections::ensureScript)).since(BEFORE);
     }
 
     static Place action() {
         return Place.whole("ban-action", Fail2banOpenConnections.actionLocal, () -> Fail2banOpenConnections.installed() ? Fail2banOpenConnections.actionText() : null,
-                quietly("ban-action", Fail2banOpenConnections::ensureAction));
+                quietly("ban-action", Fail2banOpenConnections::ensureAction)).since(BEFORE);
     }
 
     static Place banLog() {
@@ -103,9 +103,8 @@ public final class BanPlaces {
         return Place.whole("log-acme", AcmeLog.conf, AcmeLog::wanted, AcmeLog::ensureQuietly).since(BEFORE);
     }
 
-    /** New after 1.0.9. */
     static Place nginxLogs() {
-        return Place.whole("log-nginx", NginxLogs.conf, NginxLogs::wanted, NginxLogs::ensureQuietly);
+        return Place.whole("log-nginx", NginxLogs.conf, NginxLogs::wanted, NginxLogs::ensureQuietly).since(BEFORE);
     }
 
     /** At a start: the signing configuration. */

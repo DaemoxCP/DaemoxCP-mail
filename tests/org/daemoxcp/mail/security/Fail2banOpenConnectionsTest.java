@@ -470,6 +470,8 @@ public class Fail2banOpenConnectionsTest {
 
             // A ban that closes SSH too (the choice of the Fail2ban page, and every server set up before it): the open
             // session goes on, or whoever got a code wrong five times loses the terminal they would repair it from.
+            // Let in again first: on a server set up before 1.1.0 the ban above closes SSH to a new one too.
+            Fail2banClient.run(LIMIT, "set", "recidive", "unbanip", peer);
             Process open = connect(jail, host, 22);
             held.add(open);
             check("a new SSH connection answers", firstLine(open.getInputStream(), 15000).startsWith("SSH-2.0-"));

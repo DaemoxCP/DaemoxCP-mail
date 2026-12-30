@@ -7,6 +7,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.lang.classfile.ClassFile;
+import java.lang.classfile.constantpool.Utf8Entry;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -28,10 +30,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
+import java.util.zip.ZipFile;
 
 /**
  * What an administrator changes by hand in the server's configuration stays (29/12/2026). Until then the panel put its own
@@ -47,8 +51,9 @@ import java.util.regex.Pattern;
  *       both texts. Only the page's button writes the panel's, after putting a copy of the other aside;</li>
  *   <li>different, in a file that somebody made a link to one of theirs: it stays too, whatever is noted;</li>
  *   <li>never noted, at the first start after an earlier version: if that version already wrote the same there at each of its
- *       starts, somebody changed it since, and it stays; otherwise it is this version's news, written with a copy of what was
- *       there. After that start ({@link #started}) it is something new of the panel's.</li>
+ *       starts, somebody changed it since, and it stays, also when all they wrote is a comment ({@link #commented}); otherwise it is
+ *       this version's news, written with a copy of what was there. After that start ({@link #started}) it is something new of the
+ *       panel's.</li>
  * </ul>
  * A choice that has its own place on a page (POP3, for one) follows the file: the page shows what is written there.
  *
@@ -188,6 +193,50 @@ public final class HandEdits {
     /** The panel's version that ran here before the last update, or null: {@link #before(Path, String)}. */
     static Text previous = () -> null;
 
+    /** The texts in that version's program ({@link #texts(Path, String)}), read once and only while they are needed; null: not known. */
+    static Callable<Set<String>> wrote = () -> null;
+    private static Set<String> read;
+
+    /** Where the panel's updates put the program they replace. */
+    static void updatesIn(Path folder, String prefix) {
+        previous = () -> before(folder, prefix);
+        wrote = () -> texts(folder, prefix);
+        synchronized (HandEdits.class) { read = null; }
+        try {
+            if (Files.isWritable(folder())) startAgain(folder, prefix);
+        } catch (Exception e) {
+            LOGGER.info("[HandEdits] whether an older panel ran here since " + file + " was written is not known: " + e.getMessage());
+        }
+    }
+
+    /** The first version that keeps these notes, of either panel. */
+    private static final String KEEPS_NOTES = "1.1.0";
+
+    /** Noted with the rest: the update that brought this panel in the place of one that kept none. Null when none did. */
+    private static final String AFTER = "@after";
+    private static String after;
+
+    /**
+     * A panel that keeps no notes writes its own at each start. When one ran here after this one (somebody went back to it, or an update
+     * did, and then updated again), these notes are of texts it has replaced since: each of them would seem changed by hand. They go, with
+     * the panel's drawings beside them, and the server is looked at as after a first update.
+     */
+    private static synchronized void startAgain(Path updates, String prefix) throws IOException {
+        after = null;
+        Path last = last(updates, prefix);
+        if (last == null || reaches(before(updates, prefix), KEEPS_NOTES)) return;
+        after = last.getParent().getFileName().toString();
+        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS) || after.equals(read().optString(AFTER))) return;
+        Path drawn = folder().resolve("drawn");
+        if (Files.isDirectory(drawn, LinkOption.NOFOLLOW_LINKS))
+            try (var in = Files.list(drawn)) {
+                for (Path f : in.toList()) Files.deleteIfExists(f);
+            }
+        for (String f : List.of("pf.conf.written.text", "pf.conf.written")) Files.deleteIfExists(folder().resolve(f));
+        place(file, (new JSONObject().put(AFTER, after).toString(1) + "\n").getBytes(StandardCharsets.UTF_8));
+        LOGGER.info("[HandEdits] an older panel ran here since the notes were written: they are made anew, as after a first update");
+    }
+
     /** The place the page's button is writing now: nobody's by hand meanwhile, whatever is there. */
     private static final ThreadLocal<String> asked = new ThreadLocal<>();
 
@@ -206,21 +255,60 @@ public final class HandEdits {
 
     /** Where the panel's updates keep what they replaced: the version of the last jar of before; null when there is none. */
     static String before(Path updates, String prefix) throws IOException {
-        if (!Files.isDirectory(updates)) return null;
-        Path last = null;
-        try (var in = Files.list(updates)) {
-            for (Path d : in.toList())
-                if (d.getFileName().toString().startsWith(prefix) && Files.isRegularFile(d.resolve("previous.jar"))
-                        && (last == null || d.getFileName().toString().compareTo(last.getFileName().toString()) > 0)) last = d;
-        }
+        Path last = last(updates, prefix);
         if (last == null) return null;
-        try (var jar = new java.util.zip.ZipFile(last.resolve("previous.jar").toFile())) {
+        try (var jar = new ZipFile(last.toFile())) {
             var entry = jar.getEntry("build-info.properties");
             if (entry == null) return null;
             var info = new java.util.Properties();
             try (var in = jar.getInputStream(entry)) { info.load(in); }
             return info.getProperty("version");
         }
+    }
+
+    private static Path last(Path updates, String prefix) throws IOException {
+        if (!Files.isDirectory(updates)) return null;
+        try (var in = Files.list(updates)) {
+            return in.filter(d -> d.getFileName().toString().startsWith(prefix)).map(d -> d.resolve("previous.jar")).filter(Files::isRegularFile)
+                    .max(java.util.Comparator.comparing(j -> j.getParent().getFileName().toString())).orElse(null);
+        }
+    }
+
+    /** What the panel's own classes in that jar hold as text, line by line and cut where a value goes: what it wrote in its files is made of them. */
+    static Set<String> texts(Path updates, String prefix) throws IOException {
+        Path last = last(updates, prefix);
+        if (last == null) return null;
+        Set<String> out = new HashSet<>();
+        try (var jar = new ZipFile(last.toFile())) {
+            for (var e : java.util.Collections.list(jar.entries())) {
+                if (!e.getName().startsWith("org/daemoxcp/") || !e.getName().endsWith(".class")) continue;
+                byte[] program;
+                try (var in = jar.getInputStream(e)) { program = in.readAllBytes(); }
+                for (var c : ClassFile.of().parse(program).constantPool())
+                    if (c instanceof Utf8Entry text)
+                        for (String l : text.stringValue().split("[\n\u0001]|%[0-9$]*[sd]|@@\\w+@@")) if (!l.isBlank()) out.add(l.strip());
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Somebody wrote a comment of their own: one that is in neither this version's text nor the texts of the one before. That version made
+     * its lines of pieces: one that is for the half at least of long pieces of its is its own. False when they are not known.
+     */
+    static boolean commented(String now, String wanted) throws Exception {
+        List<String> comments = only(lines(now), lines(wanted)).stream().map(String::strip).filter(l -> l.matches(COMMENT)).toList();
+        if (comments.isEmpty()) return false;
+        Set<String> texts;
+        synchronized (HandEdits.class) { texts = read = read == null ? wrote.call() : read; }
+        return texts != null && comments.stream().anyMatch(c -> !texts.contains(c) && !ofPieces(c, texts));
+    }
+
+    private static boolean ofPieces(String line, Set<String> texts) {
+        String rest = line;
+        for (String t : texts.stream().filter(t -> t.length() >= 12 && line.contains(t)).sorted(java.util.Comparator.comparing(String::length).reversed()).toList())
+            rest = rest.replace(t, "");
+        return rest.length() * 2 <= line.length();
     }
 
     /** The first version is the second, or a later one. Pure. */
@@ -254,7 +342,8 @@ public final class HandEdits {
         if (p.mine != null) return !p.mine.test(s.now);
         JSONObject noted = noted(p);
         String left = noted.optString("left", null);
-        if (left == null) return !looked() && s.wanted != null && s.now != null && reaches(previous.get(), p.since) && !said(s.now).equals(said(s.wanted));
+        if (left == null) return !looked() && s.wanted != null && s.now != null && reaches(previous.get(), p.since)
+                && (!said(s.now).equals(said(s.wanted)) || commented(s.now, s.wanted));
         if (left.equals(CHANGED_BEFORE)) return s.wanted != null;
         if (p.version != null && noted.has("version") && !noted.getString("version").equals(p.version.get())) return false;
         if (s.all == null) return !left.equals(print(s.now));
@@ -408,6 +497,7 @@ public final class HandEdits {
             }
             out.put(LOOKED, new JSONObject().put("by", "a start"));
             note(out);
+            synchronized (HandEdits.class) { read = null; }
         } catch (Exception e) {
             LOGGER.info("[HandEdits] " + file + " was not written: " + e.getMessage());
         }
@@ -593,9 +683,11 @@ public final class HandEdits {
         return out;
     }
 
-    /** The lines that are not comments: those alone, when all one knows is the panel's version of before, whose comments may be others. */
+    private static final String COMMENT = "(#|;|//|--( |$)).*";
+
+    /** The lines that are not comments: the panel's version of before may have written the same with others. */
     static List<String> said(String text) {
-        return lines(text).stream().filter(l -> !l.strip().matches("(#|;|//|--( |$)).*")).toList();
+        return lines(text).stream().filter(l -> !l.strip().matches(COMMENT)).toList();
     }
 
     private static final Pattern SECRET = Pattern.compile("(?i)^(.*(?:password|passwd|secret|des_key|(?<!ssl_certificate)_key|token|X-[A-Za-z-]*Key)[A-Za-z0-9_'\"\\]]*\\s*(?:=>|=|:|\\s)\\s*)\\S.*$");
@@ -625,6 +717,7 @@ public final class HandEdits {
 
     private static synchronized void note(Map<String, JSONObject> places) throws IOException {
         JSONObject all = read();
+        if (after != null) all.put(AFTER, after);
         places.forEach(all::put);
         place(file, (all.toString(1) + "\n").getBytes(StandardCharsets.UTF_8));
     }

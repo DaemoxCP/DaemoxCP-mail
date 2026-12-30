@@ -651,9 +651,10 @@ the webmail only `server_name` and the certificate. When the panel cannot tell w
 notes cannot be read, it writes over nothing. From the terminal: `grep HandEdits /var/db/daemoxcp-mail/panel.log`.
 
 **What this does not cover.** The versions up to 1.0.9 wrote these settings again at every start. After 1.0.9, the panel's first start
-takes as yours whatever differs from what that version wrote. After an older one, which wrote some of them otherwise, it writes its own,
+takes as yours whatever differs from what that version wrote, your comments too; only a file you had taken away whole comes back, once.
+After an older one, which wrote some of them otherwise, it writes its own,
 with a copy of what was there in `/var/db/daemoxcp-mail/by-hand/`. If you go back to one of those versions, it writes over your changes
-again at every start. The button
+again at every start. If you then update again, the panel looks at everything as after the first update. The button
 that installs the mail's jails writes the port, the log, the action and whether each jail is on; the numbers you gave them and what you
 added stay. The installation and the reinstallation (menu 3, and 7) write all these files from the start, after asking, with a copy of the ones of before in
 `/var/db/daemoxcp-mail/config-before-install-<date>.tar.gz`; a file of yours that a link led to stays as it is.

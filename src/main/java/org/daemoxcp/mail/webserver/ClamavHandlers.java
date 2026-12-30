@@ -455,7 +455,7 @@ final class ClamavHandlers {
             org.daemoxcp.mail.system.HandPlaces.writeAntivirus();
             // Reload rspamd. The page said "rspamd reloaded" also when the reload failed: until rspamd reloads, it runs
             // with its old settings, without the antivirus
-            org.daemoxcp.mail.util.Shell.Result reload = run(120, "/usr/sbin/service", "rspamd", "reload");
+            org.daemoxcp.mail.util.Shell.Result reload = org.daemoxcp.mail.system.RspamdReload.run();
             r.put("success", true);
             r.put("message", reload.success() ? I18n.tr("server.clamav.confWritten")
                     : I18n.tr("server.clamav.confWrittenNoReload", Map.of("code", String.valueOf(reload.exitCode()))));

@@ -390,8 +390,7 @@ public class DkimManager {
     Path rspamdConfig = Paths.get(RSPAMD_DKIM_CONFIG);
 
     /** How rspamd is reloaded, with a time limit: the tests put a fake in place. */
-    java.util.function.Supplier<org.daemoxcp.mail.util.Shell.Result> rspamdReload =
-        () -> org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(120), "service", "rspamd", "reload");
+    java.util.function.Supplier<org.daemoxcp.mail.util.Shell.Result> rspamdReload = org.daemoxcp.mail.system.RspamdReload::run;
 
     /** The line that makes Rspamd sign only the domains with their own key (system.DkimFallback). */
     public static final String NO_FALLBACK = "try_fallback = false;";

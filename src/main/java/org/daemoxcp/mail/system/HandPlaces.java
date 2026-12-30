@@ -39,7 +39,7 @@ public final class HandPlaces {
     static {
         // Where the updates of the panel keep the jar of before: beside its folder.
         Path here = Path.of("").toAbsolutePath().getParent();
-        if (here != null) HandEdits.previous = () -> HandEdits.before(here, "panel-upgrade-");
+        if (here != null) HandEdits.updatesIn(here, "panel-upgrade-");
     }
 
     private HandPlaces() {}
@@ -213,7 +213,7 @@ public final class HandPlaces {
     }
 
     static Place realIp() {
-        return Place.whole("realip", NginxRealIp.file, NginxRealIp::wanted, NginxRealIp::ensureAtBoot);
+        return Place.whole("realip", NginxRealIp.file, NginxRealIp::wanted, NginxRealIp::ensureAtBoot).since(BEFORE);
     }
 
     /** The port the mail programs' settings are asked to: in whichever file nginx reads. */
@@ -225,7 +225,7 @@ public final class HandPlaces {
     /** The site of port 443; null when nginx does not read one of the panel's. */
     static Place publicSite() {
         Path file = WebProtection.site();
-        return file == null ? null : Place.change("public-site", file, t -> t == null ? null : WebProtection.overLimitSaid(t), WebProtection::overLimitAtBoot);
+        return file == null ? null : Place.change("public-site", file, t -> t == null ? null : WebProtection.overLimitSaid(t), WebProtection::overLimitAtBoot).since(BEFORE);
     }
 
     static Place policy() {
@@ -319,7 +319,7 @@ public final class HandPlaces {
         return Place.whole("antivirus", ANTIVIRUS, () -> rspamd() ? antivirusWanted(HandEdits.text(ANTIVIRUS)) : null, () -> {
             try {
                 writeAntivirus();
-                Shell.run(Duration.ofSeconds(120), "service", "rspamd", "reload");
+                RspamdReload.run();
             } catch (IOException e) {
                 LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[HandPlaces] " + ANTIVIRUS + " not written: " + e.getMessage());
             }

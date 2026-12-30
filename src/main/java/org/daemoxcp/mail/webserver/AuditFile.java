@@ -127,7 +127,8 @@ public final class AuditFile {
 
     /**
      * The administrator whose request this thread serves; "-" when nobody is signed in (a sign-in has its name in the details). Until
-     * 30/12/2026 every line said "system", and the log told what was done and from where, but not by whom.
+     * 30/12/2026 this was "system" on every line: but for the sign-ins and the administrators' own accounts, whose names are in the
+     * details, the log told what was done and from where, not by whom.
      */
     static String who() {
         Object[] request = SSLMailServer.CURRENT_SESSION.get();

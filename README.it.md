@@ -662,9 +662,10 @@ la webmail solo `server_name` e il certificato. Quando il pannello non capisce d
 note non si possono leggere, non scrive sopra a nulla. Dal terminale: `grep HandEdits /var/db/daemoxcp-mail/panel.log`.
 
 **Che cosa questo non copre.** Le versioni fino alla 1.0.9 riscrivevano queste impostazioni a ogni avvio. Dopo la 1.0.9, il primo avvio
-del pannello considera tuo tutto ciò che è diverso da come lo scriveva quella versione. Dopo una più vecchia, che ne scriveva alcune in un
+del pannello considera tuo tutto ciò che è diverso da come lo scriveva quella versione, commenti compresi; solo un file che avevi tolto
+del tutto torna, una volta. Dopo una più vecchia, che ne scriveva alcune in un
 altro modo, scrive le sue, con una copia di ciò che c'era in `/var/db/daemoxcp-mail/by-hand/`. Se torni a una di quelle versioni,
-scriverà di nuovo sopra alle tue modifiche a ogni avvio. Il pulsante
+scriverà di nuovo sopra alle tue modifiche a ogni avvio. Se poi aggiorni di nuovo, il pannello guarda tutto come dopo il primo aggiornamento. Il pulsante
 che installa le jail della posta scrive la porta, il registro, l'azione e se ogni jail è accesa; i numeri che hai dato loro e ciò che hai
 aggiunto restano. L'installazione e la reinstallazione (menu 3, e 7) scrivono tutti questi file da capo, dopo aver chiesto, con una copia
 di quelli di prima in `/var/db/daemoxcp-mail/config-before-install-<data>.tar.gz`; un tuo file a cui portava un collegamento resta com'è.
