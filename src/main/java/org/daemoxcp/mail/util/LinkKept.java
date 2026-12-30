@@ -1,22 +1,38 @@
 package org.daemoxcp.mail.util;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
+
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * rc.conf and Postfix's two files when somebody put a link in their place, to a file of theirs. {@code postconf -e} and
@@ -26,6 +42,11 @@ import java.util.regex.Pattern;
  * file, the link comes back all the same and the command counts as failed, with the reason; so it does when the link refused is the
  * folder they are in, and the file says again what it said. In that folder what a script or a package wrote stays: they take minutes,
  * and in them somebody may have changed the file by hand. The same class in both panels.
+ *
+ * <p>When the power goes in those minutes, or the program is killed, nobody is there to put the link back: on 30/12/2026 a server
+ * whose installation was cut started again with a file of its own as rc.conf, and what the installation had turned on was not in the
+ * file of theirs. So each link has a trace on the disk while a command may replace it, and the next command that looks after the
+ * links puts right first what a trace nobody holds any more tells of.
  */
 public final class LinkKept {
 
@@ -43,6 +64,14 @@ public final class LinkKept {
      */
     private record Link(Path file, Path to, Path target, String refused, byte[] was) {}
 
+    /** The links of the commands under way, one file each, locked by the program that runs the command. */
+    private static final Path TRACES = TURN.resolveSibling("links-at-work");
+
+    /** This program's own traces: never opened a second time, or the lock would go with the first of the two that is closed. */
+    private static final Map<Path, Path> MINE = new ConcurrentHashMap<>();
+
+    private static final Logger LOGGER = Logger.getLogger(LinkKept.class.getName());
+
     /** Two at once on the same link: the second one's change would be lost between the first one's and the link put back. */
     private static final ReentrantLock ONE = new ReentrantLock();
 
@@ -51,6 +80,7 @@ public final class LinkKept {
 
     private final long began = System.nanoTime();
     private final List<Link> links = new ArrayList<>();
+    private final Map<Path, FileChannel> traces = new HashMap<>();
     private boolean held, late;
     private FileChannel turn;
 
@@ -66,6 +96,7 @@ public final class LinkKept {
         if (!theTwo && !script && !packages) return k;
         k.late = !theTwo;
         if (files.stream().noneMatch(f -> Files.isWritable(f.getParent()))) return k;   // the web part, not root: it can replace nothing
+        putRight();
         if (files.stream().allMatch(f -> LinkTarget.link(f) == null)) return k;
         // Packages take minutes, and so does a script (acme.sh asking for a certificate): nobody waits for them, and what they
         // replaced is put right in an instant at the end.
@@ -81,7 +112,123 @@ public final class LinkKept {
                 // taken away in this very instant: there is no link to keep
             }
         }
+        k.trace();
         return k;
+    }
+
+    /** On the disk before the command starts: what each link says, and a fingerprint of the file it leads to. */
+    private void trace() {
+        // Without the panel's folder (the menu's first page) there is no installation to cut yet.
+        if (links.stream().noneMatch(l -> l.to != null) || !Files.isDirectory(TRACES.getParent())) return;
+        boolean mine = !held;
+        if (mine) take();
+        try {
+            if (!Files.isDirectory(TRACES, LinkOption.NOFOLLOW_LINKS))
+                Files.createDirectory(TRACES, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+            for (Link l : links) {
+                if (l.to == null) continue;
+                Path t = TRACES.resolve(UUID.randomUUID().toString());
+                MINE.put(t, l.file);
+                FileChannel c = FileChannel.open(t, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE),
+                        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                traces.put(t, c);
+                c.tryLock();
+                c.write(ByteBuffer.wrap(new JSONObject().put("link", l.file.toString()).put("to", l.to.toString())
+                        .put("was", l.target == null ? "" : fingerprint(l.target)).toString().getBytes(StandardCharsets.UTF_8)));
+                // A quick one ends in the same instant for the disk too; a script's own changes may get there before this.
+                if (late) c.force(true);
+            }
+        } catch (IOException e) {
+            LOGGER.log(LinkTarget.level(e), "[LinkKept] no trace of the links on the disk, a power cut now would leave files in their place: {0}", e.getMessage());
+        } finally {
+            if (mine) leave();
+        }
+    }
+
+    /** The command is over, and its links are in their place. */
+    private void untrace() {
+        traces.forEach((t, c) -> {
+            try {
+                Files.deleteIfExists(t);
+                c.close();
+            } catch (IOException e) {
+                // nobody holds it once this program ends: the link is in its place, and there is nothing to put right
+            }
+            MINE.remove(t);
+        });
+        traces.clear();
+    }
+
+    /** What a power cut, or a program killed, left halfway: the traces nobody holds. */
+    private static void putRight() {
+        List<Path> left = others();
+        if (left.isEmpty()) return;
+        LinkKept k = new LinkKept();
+        k.take();
+        try {
+            for (Path t : left) {
+                try (FileChannel c = FileChannel.open(t, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+                    if (c.tryLock() == null) continue;
+                    ByteBuffer text = ByteBuffer.allocate((int) c.size());
+                    while (text.hasRemaining() && c.read(text) > 0) continue;
+                    JSONObject o = new JSONObject(new String(text.array(), StandardCharsets.UTF_8));
+                    putRight(Path.of(o.getString("link")), Path.of(o.getString("to")), o.getString("was"));
+                    Files.deleteIfExists(t);
+                } catch (NoSuchFileException e) {
+                    // its command ended meanwhile
+                } catch (JSONException e) {
+                    Files.deleteIfExists(t);     // cut while it was being written: its command had not started
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.log(LinkTarget.level(e), "[LinkKept] a link a power cut had taken away is not put back: {0}", e.getMessage());
+        } finally {
+            k.leave();
+        }
+    }
+
+    private static void putRight(Path file, Path to, String was) throws IOException {
+        // sysrc's last step from /tmp is not one instant when that is another file system: the cut may leave nothing at all there.
+        boolean gone = !Files.exists(file, LinkOption.NOFOLLOW_LINKS);
+        if (!files.contains(file) || !gone && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return;
+        Path back = file.resolveSibling("." + file.getFileName() + ".link"), target = null;
+        Files.deleteIfExists(back);
+        Files.createSymbolicLink(back, to);
+        try {
+            try { target = LinkTarget.of(back); } catch (LinkTarget.Refused e) { target = null; }
+            // What sysrc adds goes through the link, until the first value it changes puts a file in its place: theirs may be another than before
+            // the command, but not newer than that file (30/12/2026; its birth is in whole seconds here).
+            if (target != null && !gone && !fingerprint(target).equals(was) && ((FileTime) Files.getAttribute(target, "unix:ctime")).toInstant()
+                    .isAfter(Files.readAttributes(file, PosixFileAttributes.class).creationTime().toInstant().plusSeconds(1))) {
+                LOGGER.log(Level.INFO, "[LinkKept] {0} was a link to {1} until a command was cut halfway; that file was changed since then: both stay as they are",
+                        new Object[]{file, to});
+                return;
+            }
+            if (target != null && !gone) write(target, Files.readAllBytes(file));
+            Files.move(back, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            LOGGER.log(Level.INFO, "[LinkKept] {0} is a link to {1} again, after a command cut halfway", new Object[]{file, to});
+        } catch (NoSuchFileException e) {
+            // the file it led to is not there any more: what is here stays
+        } finally {
+            Files.deleteIfExists(back);
+        }
+    }
+
+    private static List<Path> others() {
+        if (!Files.isDirectory(TRACES, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        try (var all = Files.list(TRACES)) {
+            return all.filter(t -> !MINE.containsKey(t)).toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    private static String fingerprint(Path file) throws IOException {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
     }
 
     /**
@@ -94,6 +241,15 @@ public final class LinkKept {
         try {
             Files.move(file, link, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             GIVEN.put(link, System.nanoTime());
+            // Nor does a command that is cut from now on: its trace of this link goes.
+            for (Path t : others()) {
+                try {
+                    if (Files.readString(t).contains("\"link\":" + JSONObject.quote(link.toString()))) Files.deleteIfExists(t);
+                } catch (NoSuchFileException e) {
+                    // its command ended meanwhile
+                }
+            }
+            for (Map.Entry<Path, Path> t : MINE.entrySet()) if (t.getValue().equals(link)) Files.deleteIfExists(t.getKey());
         } finally {
             k.leave();
         }
@@ -179,6 +335,7 @@ public final class LinkKept {
                 }
             }
         } finally {
+            untrace();
             leave();
             links.clear();
         }

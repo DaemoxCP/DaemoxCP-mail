@@ -23,7 +23,23 @@ public class LinkKeptTest {
 
     private static String mode(Path p) throws Exception { return PosixFilePermissions.toString(Files.getPosixFilePermissions(p, LinkOption.NOFOLLOW_LINKS)); }
 
+    /**
+     * Another program (this class again): a script adds a value, which sysrc writes through the link, and changes one, which puts a file in the
+     * link's place; and the power goes before anybody puts the link back.
+     */
+    private static void cut(Path rc, String what) throws Exception {
+        Process p = new ProcessBuilder(ProcessHandle.current().info().command().orElse("java"), "-Ddaemoxcp.by.hand.dir=" + System.getProperty("daemoxcp.by.hand.dir"),
+                "-cp", System.getProperty("java.class.path"), LinkKeptTest.class.getName(), "cut", rc.toString(), what, "a_enable=NO").inheritIO().start();
+        if (p.waitFor() != 9) throw new IllegalStateException("the program to cut ended by itself: " + p.exitValue());
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length == 4 && args[0].equals("cut")) {
+            LinkKept.files = List.of(Path.of(args[1]));
+            LinkKept.before(List.of("/bin/sh", "/nowhere/install.sh"));
+            if (new ProcessBuilder("/usr/sbin/sysrc", "-f", args[1], args[2], args[3]).start().waitFor() != 0) System.exit(1);
+            Runtime.getRuntime().halt(9);
+        }
         Path dir = Files.createTempDirectory("link-kept").toRealPath();
         try {
             Path etc = Files.createDirectory(dir.resolve("etc")), git = Files.createDirectory(dir.resolve("git"));
@@ -130,6 +146,41 @@ public class LinkKeptTest {
             Files.writeString(mine, "# mine\na_enable=\"NO\"\n");
             Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxr-xr-x"));
             LinkKept.files = List.of(rc, etc.resolve("main.cf"));
+
+            System.out.println("== cut halfway: the power, or the program killed");
+            Path traces = Path.of(System.getProperty("daemoxcp.by.hand.dir")).resolve("links-at-work");
+            check("the commands of before left no trace", !Files.exists(traces) || traces.toFile().list().length == 0);
+            Files.writeString(mine, "# mine\na_enable=\"YES\"\n");
+            cut(rc, "cut_enable=YES");
+            check("a file is in the link's place, and theirs does not know all of it", Files.isRegularFile(rc, LinkOption.NOFOLLOW_LINKS)
+                    && Files.readString(mine).equals("# mine\na_enable=\"YES\"\ncut_enable=\"YES\"\n") && traces.toFile().list().length == 1);
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "cut_enable");
+            check("the next command, even one that only reads: the link is back, and what was written is in the file of theirs", r.outputTrim().equals("YES")
+                    && Files.isSymbolicLink(rc) && Files.readSymbolicLink(rc).equals(mine) && Files.readString(mine).equals("# mine\na_enable=\"NO\"\ncut_enable=\"YES\"\n"));
+            check("  no trace is left", traces.toFile().list().length == 0);
+            cut(rc, "cut_enable=YES");
+            Files.delete(rc);
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "cut_enable");
+            check("cut with nothing at all in the link's place: the link is back", r.outputTrim().equals("YES") && Files.isSymbolicLink(rc));
+            cut(rc, "cut_enable=NO");
+            Thread.sleep(2100);
+            Files.writeString(mine, "# mine, changed after the cut\n");
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "cut_enable");
+            check("they changed their file after the cut: both stay as they are", r.outputTrim().equals("NO") && Files.isRegularFile(rc, LinkOption.NOFOLLOW_LINKS)
+                    && Files.readString(mine).equals("# mine, changed after the cut\n") && traces.toFile().list().length == 0);
+            Files.delete(rc);
+            Files.createSymbolicLink(rc, mine);
+            Files.writeString(mine, "a_enable=\"YES\"\n# mine\n");
+            cut(rc, "cut_enable=YES");
+            LinkKept.replace(rc, Files.writeString(etc.resolve("the-panels"), "a_enable=\"PANEL\"\n"));
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "a_enable");
+            check("its place given to the panel's file after the cut: that stays", r.outputTrim().equals("PANEL") && Files.isRegularFile(rc, LinkOption.NOFOLLOW_LINKS)
+                    && Files.readString(mine).equals("a_enable=\"YES\"\n# mine\ncut_enable=\"YES\"\n") && traces.toFile().list().length == 0);
+            Files.delete(rc);
+            Files.createSymbolicLink(rc, mine);
+            Files.writeString(traces.resolve("half"), "{\"link\":\"/et");
+            r = run("/usr/sbin/sysrc", "-f", rc.toString(), "-n", "a_enable");
+            check("a trace that was not whole yet goes, and nothing else happens", Files.isSymbolicLink(rc) && traces.toFile().list().length == 0);
 
             System.out.println("== no link");
             Files.delete(rc);
