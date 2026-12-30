@@ -3,6 +3,7 @@ package org.daemoxcp.mail.security;
 import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -560,7 +561,7 @@ public final class BanActionRepair {
         Path dir = Paths.get(BACKUP_FOLDER);
         Files.createDirectories(dir);
         Path c = org.daemoxcp.mail.system.ConfigBackups.free(dir, f.getFileName().toString() + ".before-pf-");
-        Files.copy(f, c);
+        DiskCopy.copy(f, c);
         copies.put(c, f);
         return c;
     }
@@ -572,7 +573,7 @@ public final class BanActionRepair {
         for (Path c : done) {
             try {
                 Path orig = BanActionRepair.copies.get(c);
-                if (orig != null) Files.copy(c, orig, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                if (orig != null) DiskCopy.copy(c, orig, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             } catch (Exception ignore) { }
         }
     }

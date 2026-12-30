@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -585,7 +586,7 @@ public final class IpFamily {
     private static void replace(Path p, String content) throws Exception {
         p = org.daemoxcp.mail.util.LinkTarget.of(p);
         Path tmp = p.resolveSibling("." + p.getFileName() + ".ipfamily");
-        Files.copy(p, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        DiskCopy.copy(p, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         Files.write(tmp, FileText.bytes(content));
         Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

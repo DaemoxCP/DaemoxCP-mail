@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.LinkTarget;
 import org.json.JSONArray;
@@ -604,7 +605,7 @@ public final class HandEdits {
                 // A link: its file is not touched, and a copy of it takes the link's place, for the panel to write in.
                 Path link = f.resolveSibling("." + f.getFileName() + ".by-hand"), there = f.resolveSibling("." + f.getFileName() + ".copy");
                 Files.copy(f, link, LinkOption.NOFOLLOW_LINKS, StandardCopyOption.REPLACE_EXISTING);
-                Files.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+                DiskCopy.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
                 LinkTarget.rootsOwn(there);
                 org.daemoxcp.mail.util.LinkKept.replace(f, there);
                 kept.put(f, link);
@@ -613,7 +614,7 @@ public final class HandEdits {
                 if (kept.containsKey(f)) continue;
                 if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) continue;
                 Path there = f.resolveSibling("." + f.getFileName() + ".by-hand");
-                Files.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
+                DiskCopy.copy(f, there, StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING);
                 kept.put(f, there);
             }
             for (Path f : p.away) Files.deleteIfExists(f);
@@ -767,6 +768,9 @@ public final class HandEdits {
         Files.createFile(half, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         try {
             Files.write(half, content);
+            try (java.nio.channels.FileChannel c = java.nio.channels.FileChannel.open(half, java.nio.file.StandardOpenOption.WRITE)) {
+                c.force(true);
+            }
             Files.move(half, to, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(half);

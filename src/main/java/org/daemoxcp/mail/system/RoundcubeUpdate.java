@@ -302,7 +302,7 @@ public final class RoundcubeUpdate {
                     return "unneeded";
                 }
                 String name = file.replaceAll(".*/", "");
-                UpdateManager.ok("cp -p \"$1\" \"$2\"/nginx-\"$3\"", 30, file, backupDir, name);
+                UpdateManager.ok("cp -p \"$1\" \"$2\"/nginx-\"$3\" && fsync \"$2\"/nginx-\"$3\"", 30, file, backupDir, name);
                 java.util.List<String> lines = Files.readAllLines(Paths.get(file));
                 int n = x.getInt("line") - 1;
                 if (n < 0 || n >= lines.size()) { job.write(I18n.tr("server.um.moveNginxRoot.3", java.util.Map.of("file", String.valueOf(file), "p", String.valueOf((n + 1))))); return "failed"; }
@@ -672,7 +672,7 @@ public final class RoundcubeUpdate {
             if (!ts.matches("[0-9]{8}-[0-9]{6}")) throw new IllegalStateException("invalid date");
             backupDir = COPIES + "/" + ts;
             if (!UpdateManager.ok("mkdir -p \"$1\"", 30, backupDir)) throw new IllegalStateException("cannot create " + backupDir);
-            UpdateManager.ok("cp -p \"$1\"/config/config.inc.php \"$2\"/config.inc.php", 30, UpdateManager.RC_DIR, backupDir);
+            UpdateManager.ok("cp -p \"$1\"/config/config.inc.php \"$2\"/config.inc.php && fsync \"$2\"/config.inc.php", 30, UpdateManager.RC_DIR, backupDir);
             JSONObject cp = rcDump(backupDir + "/roundcube.sql");
             if (!cp.optBoolean("ok")) {
                 job.write("    " + cp.optString("error"));

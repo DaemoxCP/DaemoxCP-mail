@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -748,10 +749,10 @@ public final class RoundcubeUser {
             Files.createDirectories(dir);
             try { Files.setPosixFilePermissions(at.backupDir(), PosixFilePermissions.fromString("rwx------")); }
             catch (UnsupportedOperationException ignored) {}
-            Files.copy(www, dir.resolve("www.conf"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            DiskCopy.copy(www, dir.resolve("www.conf"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             for (Path p : nginx)
                 if (Files.isRegularFile(p))
-                    Files.copy(p, dir.resolve(p.toString().replace('/', '_')), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    DiskCopy.copy(p, dir.resolve(p.toString().replace('/', '_')), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             LOGGER.warning("[RoundcubeUser] cannot keep a copy of the old files: " + e.getMessage());
         }

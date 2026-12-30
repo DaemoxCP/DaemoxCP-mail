@@ -437,7 +437,7 @@ public final class Dovecot24Move {
             backupDir = DOVECOT24_BACKUP + "/" + ts;
             if (!UpdateManager.ok("mkdir -p -m 700 \"$1\" && chmod 700 \"$1\" && mkdir -m 700 \"$2\" && mkdir -m 700 \"$2\"/pkg", 30, DOVECOT24_BACKUP, backupDir))
                 throw new IllegalStateException("cannot create " + backupDir);
-            if (!UpdateManager.ok("cp -Rp \"$1\" \"$2\"/etc", 120, UpdateManager.DOVECOT_DIR, backupDir) || !UpdateManager.ok("test -f \"$1\"/etc/dovecot.conf", 15, backupDir))
+            if (!UpdateManager.ok("cp -Rp \"$1\" \"$2\"/etc && sync", 120, UpdateManager.DOVECOT_DIR, backupDir) || !UpdateManager.ok("test -f \"$1\"/etc/dovecot.conf", 15, backupDir))
                 throw new IllegalStateException("the copy of " + UpdateManager.DOVECOT_DIR + " did not succeed");
             for (String n : remove) {
                 String nv = UpdateManager.sh("pkg query %n-%v \"$1\" 2>/dev/null", 20, n).trim();

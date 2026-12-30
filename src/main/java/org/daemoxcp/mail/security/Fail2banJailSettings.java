@@ -8,6 +8,7 @@ import java.util.List;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.system.JailDump;
 import org.daemoxcp.mail.system.JailSection;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -237,7 +238,7 @@ public final class Fail2banJailSettings {
                 boolean active = answers(jailName);
 
                 // Backup before writing
-                Files.copy(path, manager.backupCopy(path));
+                DiskCopy.copy(path, manager.backupCopy(path));
                 WholeFile.write(path, newContent);
 
                 // A filter that is not there, or that fail2ban cannot read: the reload skips the jail, and may still say it
@@ -388,7 +389,7 @@ public final class Fail2banJailSettings {
             String content = there ? FileText.read(path) : "";
             String next = withIgnored(content, jailName, ip, add, inForce);
             if (next.equals(content)) return true;
-            if (there) java.nio.file.Files.copy(path, manager.backupCopy(path));
+            if (there) DiskCopy.copy(path, manager.backupCopy(path));
             WholeFile.write(path, next);
             return true;
         } catch (Exception e) {

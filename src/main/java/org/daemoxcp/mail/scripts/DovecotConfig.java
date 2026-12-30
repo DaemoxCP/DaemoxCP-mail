@@ -184,6 +184,7 @@ public final class DovecotConfig {
             if [ -d "$DOVECOT_ETC" ]; then
                 mkdir -p "$DOVECOT_BAK"
                 cp -Rp "$DOVECOT_ETC/." "$DOVECOT_BAK/" 2>/dev/null
+                sync
                 echo "[CONFIG] Previous configuration saved in $DOVECOT_BAK"
             fi
 

@@ -101,6 +101,8 @@ public final class LinkTarget {
                             cp -RHp "$linked" "$linked.unlinked/copy" || exit 1
                             chown -RP root "$linked.unlinked/copy"
                             find "$linked.unlinked/copy" ! -type l -perm +06022 -exec chmod go-w,ug-s {} +
+                            # On the disk before it takes the link's place: with the power gone in the next seconds its files would be empty.
+                            sync
                             echo "  $linked was a link: $(readlink -f "$linked") stays as it is, a copy of it takes the link's place"
                         fi
                         rm "$linked"

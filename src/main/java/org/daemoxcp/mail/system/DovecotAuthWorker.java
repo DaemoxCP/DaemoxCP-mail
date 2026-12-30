@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 
@@ -160,7 +161,7 @@ public final class DovecotAuthWorker {
         }
         Path file = Path.of(CONF_D, FILE_NAME);
         Path saved = Files.exists(file) ? TemporaryFiles.file(Path.of(CONF_D).getParent(), ".auth-worker-", ".saved") : null;
-        if (saved != null) Files.copy(file, saved, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        if (saved != null) DiskCopy.copy(file, saved, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         try {
             write(file, fileContent(user));
             Shell.Result check = Shell.run(Duration.ofSeconds(15), DOVECONF, "-n");
@@ -241,7 +242,7 @@ public final class DovecotAuthWorker {
     }
 
     private static void putBack(Path file, Path saved, boolean reload) throws Exception {
-        if (saved != null) Files.copy(saved, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        if (saved != null) DiskCopy.copy(saved, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         else Files.deleteIfExists(file);
         if (reload) reload();
     }

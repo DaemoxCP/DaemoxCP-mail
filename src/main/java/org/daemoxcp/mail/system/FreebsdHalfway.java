@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -217,7 +218,7 @@ public final class FreebsdHalfway {
             for (String l : going) {
                 if (!wanted.contains(name(l))) continue;
                 Path from = onDisk(l), to = keptIn.resolve(name(l));
-                Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+                DiskCopy.copy(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
                 if (Files.mismatch(from, to) != -1) return I18n.tr("server.osPatch.halfway.notKept", Map.of("name", name(l)));
             }
             if (!Shell.run(Duration.ofSeconds(60), ldconfig, "-m", keptIn.toString()).success())

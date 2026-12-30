@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -150,7 +151,7 @@ public final class Pop3 {
     private static String apply(Path conf, String current, String next, boolean on) throws Exception {
         conf = org.daemoxcp.mail.util.LinkTarget.of(conf);
         Path tmp = conf.resolveSibling(".dovecot.conf.pop3");
-        Files.copy(conf, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        DiskCopy.copy(conf, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         Files.write(tmp, FileText.bytes(next));
         Files.move(tmp, conf, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         Shell.Result check = Shell.run(Duration.ofSeconds(15), DOVECONF, "-n");

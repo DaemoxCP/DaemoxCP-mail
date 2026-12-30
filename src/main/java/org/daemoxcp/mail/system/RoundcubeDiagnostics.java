@@ -298,7 +298,7 @@ public final class RoundcubeDiagnostics {
                 return r.put("success", false).put("error", I18n.tr("server.um.repairNginxPathInfo.10"));
             String bk = "/var/db/daemoxcp-mail/nginx/" + ts;
             UpdateManager.ok("mkdir -p \"$1\"", 30, bk);
-            if (!UpdateManager.ok("cp -p \"$1\" \"$2\"/nginx.conf", 30, file, bk))
+            if (!UpdateManager.ok("cp -p \"$1\" \"$2\"/nginx.conf && fsync \"$2\"/nginx.conf", 30, file, bk))
                 return r.put("success", false).put("error", I18n.tr("server.um.repairNginxPathInfo.11", java.util.Map.of("file", String.valueOf(file))));
 
             java.util.List<String> out = new ArrayList<>(lines.subList(0, start));

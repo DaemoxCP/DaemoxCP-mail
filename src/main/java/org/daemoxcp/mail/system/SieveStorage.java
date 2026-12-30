@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.scripts.DovecotConfig;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -124,7 +125,7 @@ public final class SieveStorage {
         if (!links.isEmpty())
             return "left as it is: " + links.get(0) + " is a ManageSieve link, so scripts were made to work there by hand";
         Path tmp = MASTER_CONF.resolveSibling(".10-master.conf.sieve");
-        Files.copy(MASTER_CONF, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        DiskCopy.copy(MASTER_CONF, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         Files.write(tmp, FileText.bytes(next));
         Files.move(tmp, MASTER_CONF, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         if (!Shell.run(Duration.ofSeconds(15), DOVECONF, "-n").success())
