@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.TemporaryFiles;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -429,7 +430,7 @@ final class InstallSideEffects {
                 Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
                 Path copy = dir.resolve(p.substring(1));
                 Files.createDirectories(copy.getParent());
-                Files.write(copy, b.content());
+                DiskCopy.write(copy, b.content());
                 String[] perm = b.permissions().split(" ", 2);
                 Files.setPosixFilePermissions(copy, PosixFilePermissions.fromString(perm[0]));
                 String[] og = perm.length > 1 ? perm[1].split(":", 2) : new String[0];

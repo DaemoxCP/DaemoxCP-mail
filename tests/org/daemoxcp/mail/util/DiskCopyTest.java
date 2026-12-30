@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +65,9 @@ public class DiskCopyTest {
                 refused = true;
             }
             check("never over a file that is there, unless told", refused);
+            Files.delete(b);
+            DiskCopy.write(b, "as it was\n".getBytes(java.nio.charset.StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            check("a text kept: written, and only where nothing is when asked so", Files.readString(b).equals("as it was\n"));
             Files.createSymbolicLink(l, Path.of("nowhere"));
             DiskCopy.copy(l, c, LinkOption.NOFOLLOW_LINKS);
             check("a link is copied as a link", Files.isSymbolicLink(c) && Files.readSymbolicLink(c).toString().equals("nowhere"));
@@ -72,6 +76,8 @@ public class DiskCopyTest {
         }
 
         Pattern shell = Pattern.compile("(?<![\\w/.-])(cp -[A-Za-z]*[pR]|tar -c)"), out = Pattern.compile("\\bf?sync\\b");
+        // What was read of a file, written somewhere else before the file is changed.
+        Pattern kept = Pattern.compile("Files\\.write(String)?\\((copy|b|bak|backup|kept|Path\\.of\\((MAIN_)?COPY\\)), ");
         List<String> java = new ArrayList<>(), lines = new ArrayList<>();
         int seen = 0;
         try (var walk = Files.walk(Path.of("src/main/java"))) {
@@ -83,6 +89,7 @@ public class DiskCopyTest {
                     if (s.startsWith("*") || s.startsWith("//") || s.startsWith("/*") || s.startsWith("#")) continue;
                     if (s.contains("Files.copy(") && !name.equals("DiskCopy") && !JAVA.containsKey(name) && !s.contains("(f, link, LinkOption.NOFOLLOW_LINKS"))
                         java.add(name + ":" + (i + 1));
+                    if (kept.matcher(s).find()) java.add(name + ":" + (i + 1));
                     if (!shell.matcher(s).find()) continue;
                     seen++;
                     if (!out.matcher(String.join("\n", text.subList(i, Math.min(text.size(), i + 7)))).find() && SHELL.keySet().stream().noneMatch(s::contains))

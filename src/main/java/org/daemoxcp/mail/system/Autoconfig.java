@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.daemoxcp.mail.i18n.I18n;
 import org.json.JSONObject;
 import org.daemoxcp.mail.Main;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -370,7 +371,7 @@ public class Autoconfig {
 
             Path copy = Path.of("/var/db/daemoxcp-mail/nginx-before-autoconfig.conf");
             Files.createDirectories(copy.getParent());
-            Files.write(copy, FileText.bytes(text));
+            DiskCopy.write(copy, FileText.bytes(text));
             r.put("copy", copy.toString());
 
             String fresh = text;
