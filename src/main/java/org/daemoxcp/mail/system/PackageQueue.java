@@ -377,7 +377,7 @@ public final class PackageQueue {
         Turn t = IN_PROGRESS.get();
         if (t == null) return null;
         long min = (System.currentTimeMillis() - t.start()) / 60000;
-        return t.description() + ", " + (min < 1 ? I18n.tr("server.turn.justStarted")
+        return I18n.forReader(t.description()) + ", " + (min < 1 ? I18n.tr("server.turn.justStarted")
                 : min == 1 ? I18n.tr("server.turn.running.one")
                 : I18n.tr("server.turn.running.other", java.util.Map.of("n", String.valueOf(min))));
     }

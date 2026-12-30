@@ -143,6 +143,14 @@ public class I18nTest {
         String dateKey = it.entrySet().stream().filter(e -> e.getValue().contains("yyyy")).map(Map.Entry::getKey).findFirst().orElseThrow();
         check("a broken date pattern (" + dateKey + ")", fails("es", Map.of(dateKey, it.get(dateKey) + " {"), it, "not a date pattern"));
 
+        // The name of a job is kept with its turn, and the page may be in another language than who began it (30/12/2026).
+        List<String> asBegun = new ArrayList<>();
+        for (String lang : List.of("en", "it")) I18n.inLanguage(lang, () -> {
+            for (String k : it.keySet()) if (k.contains(".turn") && !it.get(k).contains("{") && !I18n.forReader(it.get(k)).equals(I18n.t(lang, k))) asBegun.add(lang + " " + k);
+            return null;
+        });
+        check("the name of a job begun in Italian, in the language of who reads it " + asBegun, asBegun.isEmpty() && it.keySet().stream().anyMatch(k -> k.contains(".turn")));
+        check("  what is no text of the dictionary stays as it is", I18n.forReader("somebody's own words").equals("somebody's own words") && I18n.forReader("").isEmpty());
         System.out.println("\n== Any number of languages ==");
         Set<String> asked = new TreeSet<>();
         List<String> found = I18n.discover(code -> { asked.add(code); return Set.of("es", "fr", "de").contains(code); });

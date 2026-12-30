@@ -412,6 +412,19 @@ public final class I18n {
     }
 
     /**
+     * A sentence kept from somebody else's request (the name of a job, with its turn), in the language of who reads it now; as it
+     * is when it is no whole text of the dictionary. Until 30/12/2026 the name of a job begun by the panel itself was in Italian
+     * for everybody.
+     */
+    public static String forReader(String text) {
+        String lang = current();
+        if (bundle(lang).containsValue(text)) return text;
+        for (String l : LANGUAGES)
+            for (Map.Entry<String, String> e : bundle(l).entrySet()) if (e.getValue().equals(text)) return t(lang, e.getKey());
+        return text;
+    }
+
+    /**
      * Like tn() in the scripts: the plural form of the language (pluralCategory), or key.other; the number goes in
      * as {n}.
      */

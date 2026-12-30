@@ -282,7 +282,7 @@ public final class PackageRecovery {
 
     /** The notice's text in the request's language, for the page and for the report. */
     static String text(JSONObject n) {
-        String what = n.optString("description", "");
+        String what = I18n.forReader(n.optString("description", ""));
         String list = String.join(" ", n.optJSONArray("packages") == null ? List.of()
                 : n.getJSONArray("packages").toList().stream().map(String::valueOf).toList());
         String state = !n.optString("relockedUtc").isEmpty()

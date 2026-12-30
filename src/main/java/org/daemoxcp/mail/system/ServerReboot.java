@@ -59,7 +59,7 @@ public final class ServerReboot {
      */
     static String interrupted() {
         for (JSONObject job : java.util.List.of(PackageQueue.runningRecord(), JobResume.left()))
-            if (recent(job, System.currentTimeMillis())) return job.optString("description") + " (" + job.optString("id") + ")";
+            if (recent(job, System.currentTimeMillis())) return I18n.forReader(job.optString("description")) + " (" + job.optString("id") + ")";
         return VersionJump.goesOnByItself() ? I18n.tr("server.um.jump.turn") : null;
     }
 
