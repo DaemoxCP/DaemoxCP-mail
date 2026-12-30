@@ -150,11 +150,12 @@ public class ReinstallJobTest {
             check("nothing ran, the turn free", !Files.exists(panel.resolve("script-done")) && locked() == lockedBefore && !PackageQueue.statePresent() && takeAndRelease());
 
             System.out.println("\n== J4. The reinstallation itself killed with kill -9 ==");
+            Thread.sleep(1100);     // J5 left a log with this second's name, and two in the same second are refused
             menu = startMenu("j4");
             job = waitJobStep(3);
             check("during J1-J3 and J5 the guardian touched nothing", !Files.exists(notice)
                     && !Files.readString(serviceOut).contains("Interrupted package job detected"));
-            if (job <= 1) throw new IllegalStateException("no reinstallation at step 3: nothing to kill");
+            if (job <= 1) throw new IllegalStateException("no reinstallation at step 3, nothing to kill; the menu said: " + Files.readString(base.resolve("menu-j4.out")));
             sh("kill -9 " + job);
             code = menu.waitFor();
             out = Files.readString(base.resolve("menu-j4.out"));
