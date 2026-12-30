@@ -588,6 +588,15 @@ $config['daemoxcp_mail_sso_token_expiry'] = %d;
         return panelPort > 0 ? WebmailPasswordConfig.apply(next, panelPort, org.daemoxcp.mail.security.PanelSecrets.webmailKey()) : next;
     }
 
+    /** What a way back to a panel of before 1.1.0 left of the panel's lines there: taken away before anybody asks who wrote them. */
+    public static void withoutLeftover() {
+        try {
+            WebmailPasswordConfig.withoutLeftover(Paths.get(ROUNDCUBE_CONFIG));
+        } catch (Exception e) {
+            LOGGER.log(org.daemoxcp.mail.util.LinkTarget.level(e), "[SSO] the lines an older panel left were not taken away: " + e.getMessage());
+        }
+    }
+
     /** The same, written. Never an error of its own: said in the log. */
     public void configure() {
         try {

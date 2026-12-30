@@ -417,7 +417,10 @@ final class BootSequence {
                 SSLMailServer.LOGGER.info("Roundcube detected, checking SSO plugin...");
 
                 // Always reinstall to ensure plugin is up-to-date
-                RoundcubeSsoManager.InstallResult result = server.ssoManager.installPlugin(() -> HandPlaces.tend("webmail-plugins"));
+                RoundcubeSsoManager.InstallResult result = server.ssoManager.installPlugin(() -> {
+                    RoundcubeSsoManager.withoutLeftover();
+                    HandPlaces.tend("webmail-plugins");
+                });
 
                 if (result.success) {
                     SSLMailServer.LOGGER.info("Roundcube SSO plugin installed/updated successfully");

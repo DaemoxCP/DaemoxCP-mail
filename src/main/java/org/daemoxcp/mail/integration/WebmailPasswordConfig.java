@@ -49,7 +49,7 @@ public final class WebmailPasswordConfig {
     public static final String CLEANUP_PATH = "/api/internal/mailbox-cleanup";
 
     /** The lines of the password plugin that the block replaces, written by us or by hand. */
-    private static final Pattern OLD_LINE = Pattern.compile(
+    static final Pattern OLD_LINE = Pattern.compile(
             "(?m)^[ \\t]*\\$config\\[['\"]password_(driver|db_dsn|query|crypt_hash|algorithm|algorithm_prefix|"
             + "httpapi_[a-z_]+|http_client|minimum_length)['\"]\\][ \\t]*=[^\\n]*;[ \\t]*\\r?\\n?");
     private static final Pattern KEY = Pattern.compile("[A-Za-z0-9_-]{20,128}");
@@ -106,6 +106,35 @@ public final class WebmailPasswordConfig {
         return s;
     }
 
+    /**
+     * Without what a panel of before 1.1.0 leaves of this block when somebody goes back to it: its first line said something else, so it
+     * takes only the password's settings out of it and writes its own after. Only when every line left is one of the panel's.
+     */
+    static String oneBlock(String config) {
+        java.util.Set<String> known = new java.util.HashSet<>();
+        block(1, "-".repeat(20)).lines().forEach(l -> known.add(name(l)));
+        String s = config;
+        for (int b = s.indexOf(BEGIN + BEGIN_SAYS); b >= 0; b = s.indexOf(BEGIN + BEGIN_SAYS)) {
+            int e = s.indexOf(END, b);
+            if (e < 0 || s.indexOf(BEGIN, e) < 0) return s;
+            String left = s.substring(b, e + END.length());
+            if (OLD_LINE.matcher(left).find() || !left.lines().allMatch(l -> known.contains(name(l)))) return s;
+            s = s.substring(0, b) + s.substring(e + END.length()).stripLeading();
+        }
+        return s;
+    }
+
+    /** A setting by its name, any other line whole. */
+    private static String name(String line) { return line.startsWith("$config[") ? line.substring(0, line.indexOf(']') + 1) : line; }
+
+    /** {@link #oneBlock(String)} in the file itself. */
+    public static void withoutLeftover(Path written) throws IOException {
+        Path file = org.daemoxcp.mail.util.LinkTarget.of(written);
+        if (!Files.isRegularFile(file)) return;
+        String before = FileText.read(file), after = oneBlock(before);
+        if (!after.equals(before)) write(file, after);
+    }
+
     static String block(int port, String key) {
         return BEGIN + BEGIN_SAYS + "\n"
                 + "$config['password_driver'] = 'httpapi';\n"
@@ -147,6 +176,12 @@ public final class WebmailPasswordConfig {
             restrict(configFile);
             return false;
         }
+        write(configFile, after);
+        return true;
+    }
+
+    /** In one step, with its owner and never readable by the others. */
+    private static void write(Path configFile, String after) throws IOException {
         Path tmp = configFile.resolveSibling(configFile.getFileName() + ".daemoxcp-mail.tmp");
         Files.deleteIfExists(tmp);
         Files.createFile(tmp);
@@ -168,7 +203,6 @@ public final class WebmailPasswordConfig {
         } catch (AtomicMoveNotSupportedException e) {
             Files.move(tmp, configFile, StandardCopyOption.REPLACE_EXISTING);
         }
-        return true;
     }
 
     /** The key is inside (and the webmail's MySQL password): no reading for other users. */

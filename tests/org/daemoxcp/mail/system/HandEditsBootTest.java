@@ -55,6 +55,11 @@ public class HandEditsBootTest {
     /** A place's repair called outside the start, where the panel has just written that file itself. */
     private static final Set<String> JUST_WRITTEN = Set.of("ServerInstallation: MysqlListen");
 
+    /** Places whose first look asks nothing of the version before, and why. */
+    private static final Map<String, String> NO_SINCE = Map.of(
+            "dane", "the repair leaves a value that is not Postfix's own", "nginx-visitors", "a new line of 1.1.0's",
+            "webmail-name", "the repair leaves a name that is not the package's or the panel's");
+
     public static void main(String[] a) throws Exception {
         Path src = Path.of("src/main/java/org/daemoxcp/mail");
         System.out.println("== 1. Who calls the repairs");
@@ -144,7 +149,39 @@ public class HandEditsBootTest {
             if (sources.containsKey(c) && sources.get(c).contains("Files.move(") && !sources.get(c).contains("LinkTarget") && !OWN_MOVES.containsKey(c)) over.add(c);
         check("each class of the page's list that puts a file in its place writes through it (LinkTarget), or is here with its reason: " + over, over.isEmpty());
 
+        System.out.println("\n== 5. The first start after a version that kept no notes");
+        TreeSet<String> silent = new TreeSet<>();
+        int places5 = 0;
+        for (Path f : files) {
+            if (f.getFileName().toString().equals("HandEdits.java")) continue;
+            String source = Files.readString(f);
+            Matcher p = Pattern.compile("Place\\.(?:whole|part|change|elsewhere)\\(\\s*(\"[^\"]*\"|[\\w.]+)").matcher(source);
+            while (p.find()) {
+                places5++;
+                String s = statement(source, p.start());
+                if (!s.contains(".since(") && !s.contains(".mine(") && !s.contains(".shownOnly(")) silent.add(p.group(1).replace("\"", ""));
+            }
+        }
+        check("each place (" + places5 + ") says since which version it is written so, or is here with its reason: " + silent, places5 > 40 && silent.equals(NO_SINCE.keySet()));
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " CHECKS FAILED");
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    /** From there to where it ends: a comma, a semicolon or a bracket of whoever is around it. */
+    private static String statement(String source, int from) {
+        int depth = 0;
+        boolean quoted = false;
+        for (int i = from; i < source.length(); i++) {
+            char c = source.charAt(i);
+            if (quoted) {
+                if (c == '\\') i++;
+                else if (c == '"') quoted = false;
+            } else if (c == '"') quoted = true;
+            else if ("({".indexOf(c) >= 0) depth++;
+            else if (")}".indexOf(c) >= 0) { if (--depth < 0) return source.substring(from, i); }
+            else if ((c == ';' || c == ',') && depth == 0) return source.substring(from, i);
+        }
+        return source.substring(from);
     }
 }

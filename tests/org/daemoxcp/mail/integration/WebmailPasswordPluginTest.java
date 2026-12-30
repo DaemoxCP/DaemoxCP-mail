@@ -64,6 +64,22 @@ public class WebmailPasswordPluginTest {
             Files.writeString(f, twice);
             check("php -l: no syntax errors", run(php, "-l", f.toString()).startsWith("No syntax errors"));
 
+            System.out.println("\n== After a way back to 1.0.9 ==");
+            String now = apply(full), theirs = now.substring(now.indexOf(WebmailPasswordConfig.BEGIN))
+                    .replaceFirst("webmail password changes [^\n]*", "webmail password changes (rewritten by the panel at startup)");
+            String older = WebmailPasswordConfig.OLD_LINE.matcher(now).replaceAll("").stripTrailing() + "\n\n" + theirs;
+            String one = WebmailPasswordConfig.oneBlock(older);
+            check("1.0.9 left two blocks, one is taken away", older.split("// BEGIN daemoxcp-mail", -1).length == 3 && one.split("// BEGIN daemoxcp-mail", -1).length == 2);
+            check("  what is left is 1.0.9's own, and becomes today's", one.contains(theirs) && apply(one).equals(now));
+            check("  not with a line of somebody's in it", WebmailPasswordConfig.oneBlock(older.replaceFirst("// The spam button", "\\$config['mine'] = 1;\n// The spam button"))
+                    .contains("$config['mine'] = 1;\n"));
+            check("  one block alone, or none, is left as it is", WebmailPasswordConfig.oneBlock(now).equals(now) && WebmailPasswordConfig.oneBlock(full).equals(full));
+            Path file = dir.resolve("two.inc.php");
+            Files.writeString(file, older);
+            WebmailPasswordConfig.withoutLeftover(file);
+            check("  the file is written, closed to the others", Files.readString(file).equals(one)
+                    && Files.getPosixFilePermissions(file).stream().noneMatch(p -> p.name().startsWith("OTHERS")));
+
             System.out.println("\n== The current password ==");
             check("password_confirm_current is on (" + value(php, dir, apply(full), "password_confirm_current") + ")",
                     "true".equals(value(php, dir, apply(full), "password_confirm_current")));
