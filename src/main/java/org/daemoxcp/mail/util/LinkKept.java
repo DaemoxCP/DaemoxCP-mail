@@ -70,6 +70,17 @@ public final class LinkKept {
     /** This program's own traces: never opened a second time, or the lock would go with the first of the two that is closed. */
     private static final Map<Path, Path> MINE = new ConcurrentHashMap<>();
 
+    /**
+     * sysrc makes its new file in /tmp, another file system on every FreeBSD installed on ZFS, and its {@code mv} is then a copy: with the
+     * power gone in the next seconds rc.conf came back EMPTY, a link or not, and the server started without its name and its network
+     * (measured on 30/12/2026). Made in /etc, it takes its name in one instant with its text. This function for the scripts, at their
+     * beginning; {@link #beside} for the commands.
+     */
+    public static final String SYSRC = "sysrc() { TMPDIR=/etc /usr/sbin/sysrc \"$@\"; }\n";
+
+    // FreeBSD writes it at every start: what was made after it is not of a command that a power cut stopped. A variable for the tests.
+    static Path started = Path.of("/var/run/dmesg.boot");
+
     private static final Logger LOGGER = Logger.getLogger(LinkKept.class.getName());
 
     /** Two at once on the same link: the second one's change would be lost between the first one's and the link put back. */
@@ -116,6 +127,24 @@ public final class LinkKept {
         return k;
     }
 
+    /** Before a program is started, whoever starts it: sysrc, or a line of shell that has it, makes its new file in /etc ({@link #SYSRC}). */
+    public static void beside(ProcessBuilder pb) {
+        List<String> c = pb.command();
+        if (c.isEmpty()) return;
+        String first = c.getFirst().substring(c.getFirst().lastIndexOf('/') + 1);
+        if (first.equals("sysrc")) pb.environment().put("TMPDIR", "/etc");
+        else if (first.equals("sh") && c.size() > 2 && c.get(1).equals("-c") && c.get(2).contains("sysrc ") && !c.get(2).startsWith(SYSRC)) {
+            List<String> words = new ArrayList<>(c);
+            words.set(2, SYSRC + c.get(2));
+            pb.command(words);
+        }
+    }
+
+    /** Nothing there, or a file with nothing in it: what a cut leaves of a file that came from another file system. */
+    private static boolean nothing(Path f) throws IOException {
+        return !Files.exists(f, LinkOption.NOFOLLOW_LINKS) || Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS) && Files.size(f) == 0;
+    }
+
     /** On the disk before the command starts: what each link says, and a fingerprint of the file it leads to. */
     private void trace() {
         // Without the panel's folder (the menu's first page) there is no installation to cut yet.
@@ -147,11 +176,10 @@ public final class LinkKept {
     /** The command is over, and its links are in their place. */
     private void untrace() {
         traces.forEach((t, c) -> {
-            try {
+            try (c) {
                 Files.deleteIfExists(t);
-                c.close();
             } catch (IOException e) {
-                // nobody holds it once this program ends: the link is in its place, and there is nothing to put right
+                // nobody holds it any more: the link is in its place, and there is nothing to put right
             }
             MINE.remove(t);
         });
@@ -171,7 +199,7 @@ public final class LinkKept {
                     ByteBuffer text = ByteBuffer.allocate((int) c.size());
                     while (text.hasRemaining() && c.read(text) > 0) continue;
                     JSONObject o = new JSONObject(new String(text.array(), StandardCharsets.UTF_8));
-                    putRight(Path.of(o.getString("link")), Path.of(o.getString("to")), o.getString("was"));
+                    putRight(Path.of(o.getString("link")), Path.of(o.getString("to")), o.getString("was"), Files.getLastModifiedTime(t));
                     Files.deleteIfExists(t);
                 } catch (NoSuchFileException e) {
                     // its command ended meanwhile
@@ -186,10 +214,19 @@ public final class LinkKept {
         }
     }
 
-    private static void putRight(Path file, Path to, String was) throws IOException {
-        // sysrc's last step from /tmp is not one instant when that is another file system: the cut may leave nothing at all there.
-        boolean gone = !Files.exists(file, LinkOption.NOFOLLOW_LINKS);
+    private static void putRight(Path file, Path to, String was, FileTime trace) throws IOException {
+        // The last step of a sysrc somebody runs by hand is not one instant, from /tmp: the cut may leave nothing there, or an empty file.
+        boolean gone = nothing(file);
         if (!files.contains(file) || !gone && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return;
+        FileTime born = gone ? null : Files.readAttributes(file, PosixFileAttributes.class).creationTime();
+        if (!gone && Files.exists(started)) {
+            FileTime start = Files.getLastModifiedTime(started);
+            if (trace.compareTo(start) < 0 && born.compareTo(start) > 0) {
+                LOGGER.log(Level.INFO, "[LinkKept] {0} was a link to {1} when a command was cut halfway, and was replaced since then: it stays as it is",
+                        new Object[]{file, to});
+                return;
+            }
+        }
         Path back = file.resolveSibling("." + file.getFileName() + ".link"), target = null;
         Files.deleteIfExists(back);
         Files.createSymbolicLink(back, to);
@@ -197,8 +234,9 @@ public final class LinkKept {
             try { target = LinkTarget.of(back); } catch (LinkTarget.Refused e) { target = null; }
             // What sysrc adds goes through the link, until the first value it changes puts a file in its place: theirs may be another than before
             // the command, but not newer than that file (30/12/2026; its birth is in whole seconds here).
-            if (target != null && !gone && !fingerprint(target).equals(was) && ((FileTime) Files.getAttribute(target, "unix:ctime")).toInstant()
-                    .isAfter(Files.readAttributes(file, PosixFileAttributes.class).creationTime().toInstant().plusSeconds(1))) {
+            // The two the same: cut just before the link came back.
+            if (target != null && !gone && !fingerprint(target).equals(was) && !fingerprint(target).equals(fingerprint(file))
+                    && ((FileTime) Files.getAttribute(target, "unix:ctime")).toInstant().isAfter(born.toInstant().plusSeconds(1))) {
                 LOGGER.log(Level.INFO, "[LinkKept] {0} was a link to {1} until a command was cut halfway; that file was changed since then: both stay as they are",
                         new Object[]{file, to});
                 return;
@@ -313,7 +351,9 @@ public final class LinkKept {
         try {
             if (late && links.stream().anyMatch(l -> !Files.isSymbolicLink(l.file))) take();
             for (Link l : links) {
-                if (Files.isSymbolicLink(l.file) || !Files.isRegularFile(l.file)) continue;
+                // One of the two programs, stopped in the middle of its last step: nothing there. A script may have taken the link away on purpose.
+                boolean gone = !Files.exists(l.file, LinkOption.NOFOLLOW_LINKS);
+                if (Files.isSymbolicLink(l.file) || (gone ? late || l.to == null : !Files.isRegularFile(l.file))) continue;
                 if (l.to != null && GIVEN.containsKey(l.file) && GIVEN.get(l.file) - began > 0) continue;
                 try {
                     if (l.to == null) {
@@ -323,7 +363,7 @@ public final class LinkKept {
                         continue;
                     }
                     if (l.target == null) wrong = l.refused;
-                    else write(l.target, Files.readAllBytes(l.file));
+                    else if (!nothing(l.file)) write(l.target, Files.readAllBytes(l.file));
                     Path back = l.file.resolveSibling("." + l.file.getFileName() + ".link");
                     Files.deleteIfExists(back);
                     Files.createSymbolicLink(back, l.to);

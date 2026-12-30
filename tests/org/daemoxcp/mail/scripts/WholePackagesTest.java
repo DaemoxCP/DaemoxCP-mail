@@ -22,11 +22,13 @@ public class WholePackagesTest {
         if (!ok) failed++;
     }
 
-    /** pkg as the functions call it, from db ("name version time locked"); what it is asked to change goes in did. */
+    /** pkg as the functions call it, from db ("name version time locked", and where it came from); what it is asked to change goes in did. */
     static final String PKG = """
 pkg() {
     case "$1 $2" in
         "query %n %v %t") cut -d' ' -f1-3 "$T/db" ;;
+        "query %n %v %t %R") awk '{ print $1, $2, $3, ($5 == "" ? "FreeBSD-ports" : $5) }' "$T/db" ;;
+        "rquery %n") shift 2; for n in "$@"; do case " $NOT_THERE " in *" $n "*) ;; *) echo "$n" ;; esac; done ;;
         "query %k %n") awk -v n="$3" '$1 == n { print $4, $1 }' "$T/db" ;;
         *) echo "$*" >> "$T/did"; case $1 in install) return ${PKG_ANSWERS:-0} ;; esac ;;
     esac
@@ -79,17 +81,28 @@ zpool() { echo "zpool $*" >> "$T/disk"; }
 
             System.out.println("\n== Tried again after a cut ==");
             run("packages_begin");
-            db("pkg 2.9.2 100 0", "openjdk25 25.0.6 500 1", "zlib 1.3.1 501 1", "nano 8.1 502 0", "clamav 1.5.5 503 0", "openjdk17 17.0.9 504 0");
+            db("pkg 2.9.2 100 0", "openjdk25 25.0.6 500 1", "zlib 1.3.1 501 1", "nano 8.1 502 0", "clamav 1.5.5 503 0", "openjdk17 17.0.9 504 0", "tool-of-theirs 1.0 505 0 unknown-repository");
             String kept = Files.readString(list);
             r = run("packages_begin");
-            check("the new, the updated and the reinstalled ones: again; not what did not change, nor the Java that was here", r.exit() == 0
+            check("the new, the updated and the reinstalled ones: again; not what did not change, nor the Java that was here, nor somebody's own", r.exit() == 0
                     && r.did().equals("unlock -q -y zlib\ninstall -f -y -U clamav nano openjdk17 zlib\nlock -q -y zlib\n"));
-            check("it says so, and which", r.said().contains("cut") && r.said().contains("  clamav nano openjdk17 zlib\n"));
+            check("it says so, and which", r.said().contains("stopped") && r.said().contains("  clamav nano openjdk17 zlib\n"));
             check("the list stays the one of before the cut: cut again, all of them again", Files.readString(list).equals(kept));
             r = run("packages_begin", "PKG_ANSWERS=3");
             check("pkg does not manage: said, answered 1, protected again, the list kept", r.exit() == 1 && r.said().contains("ERROR") && r.said().contains("3")
                     && r.did().endsWith("lock -q -y zlib\n") && Files.readString(list).equals(kept));
+            r = run("packages_begin", "NOT_THERE='nano'");
+            check("one the catalogue does not have any more: said, and it does not stop the others", r.exit() == 0 && r.said().contains("nano was put in")
+                    && r.did().contains("install -f -y -U clamav openjdk17 zlib\n"));
+            r = run("packages_begin", "NOT_THERE='clamav nano openjdk17 zlib'");
+            check("  nor when there is no other", r.exit() == 0 && r.did().isEmpty());
+            r = run("packages_begin", "NOT_THERE='pkg clamav nano openjdk17 zlib'");
+            check("the catalogue cannot be read: said, answered 1, the list kept", r.exit() == 1 && r.said().contains("catalogue") && r.did().isEmpty() && Files.readString(list).equals(kept));
+            r = run("packages_cut");
+            check("asked only which", r.said().equals("clamav\nnano\nopenjdk17\nzlib\n") && r.did().isEmpty());
             db("pkg 2.9.2 100 0", "openjdk25 25.0.5 110 1", "zlib 1.3 120 0", "nano 8.1 130 0");
+            r = run("packages_cut");
+            check("  nothing when nothing was put in", r.exit() == 0 && r.said().isEmpty());
             r = run("packages_begin");
             check("cut before any package was put in: nothing again", r.exit() == 0 && r.did().isEmpty() && r.said().isEmpty());
             run("packages_end");
