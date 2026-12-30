@@ -360,8 +360,9 @@ public final class Shell {
             // of output (e.g. pfctl -T show on 100k+ entries) block and waitFor()
             // waits until the timeout. We solve it by reading stdout in a separate thread.
             final Process pFinal = p;
-            java.util.concurrent.CompletableFuture<String> outputFuture =
-                java.util.concurrent.CompletableFuture.supplyAsync(() -> readOutput(pFinal),
+            final java.io.ByteArrayOutputStream said = new java.io.ByteArrayOutputStream();
+            java.util.concurrent.CompletableFuture<Void> outputFuture =
+                java.util.concurrent.CompletableFuture.runAsync(() -> readOutput(pFinal, said),
                     java.util.concurrent.CompletableFuture.delayedExecutor(0,
                         TimeUnit.MILLISECONDS,
                         java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()));
@@ -370,16 +371,16 @@ public final class Shell {
                 ProcessStop.force(p);
                 // Wait a moment for the kill to reach its target
                 p.waitFor(2, TimeUnit.SECONDS);
-                String partial = "";
-                try { partial = outputFuture.get(2, TimeUnit.SECONDS); } catch (Exception ignored) {}
+                try { outputFuture.get(2, TimeUnit.SECONDS); } catch (Exception ignored) {}
                 LOGGER.log(Level.WARNING, "Shell timeout after {0}ms: {1}",
                     new Object[]{timeout.toMillis(), cmd});
-                return new Result(-1, partial, true, cmd);
+                return new Result(-1, said.toString(StandardCharsets.UTF_8), true, cmd);
             }
             // Process finished -- fetch the output (already read in parallel)
-            String out = "";
-            try { out = outputFuture.get(5, TimeUnit.SECONDS); } catch (Exception ignored) {}
-            return new Result(p.exitValue(), out, false, cmd);
+            // A service it started may keep the output open: what the program wrote is there all the same. Until
+            // 30/12/2026 the whole of it was lost then, and the answer was "done" with nothing said.
+            try { outputFuture.get(5, TimeUnit.SECONDS); } catch (Exception ignored) {}
+            return new Result(p.exitValue(), said.toString(StandardCharsets.UTF_8), false, cmd);
         } catch (IOException e) {
             notRun(cmd, e);
             return new Result(-2, "IOException: " + e.getMessage(), false, cmd);
@@ -480,12 +481,11 @@ public final class Shell {
         else LOGGER.log(Level.WARNING, "Shell IOException: " + cmd, e);
     }
 
-    private static String readOutput(Process p) {
+    private static void readOutput(Process p, java.io.ByteArrayOutputStream said) {
         try {
-            byte[] bytes = p.getInputStream().readAllBytes();
-            return new String(bytes, StandardCharsets.UTF_8);
+            p.getInputStream().transferTo(said);
         } catch (IOException e) {
-            return "";
+            // the program was stopped: what had come is there
         }
     }
 }
