@@ -240,7 +240,7 @@ motivo: [che cosa cambia](#che-cosa-cambia-sul-tuo-server-e-come-toglierlo).
 </tr>
 <tr>
 <td><img src="docs/screenshots/it/dns.png" alt="Pagina DNS: Configura tutto e la sequenza di MTA-STS"><br><sub>DNS: un pulsante scrive i record su Cloudflare; MTA-STS nell'ordine giusto.</sub></td>
-<td><img src="docs/screenshots/it/security.png" alt="Pagina Fail2ban: ogni controllo delle jail e del firewall"><br><sub>Fail2ban: le jail, i registri che leggono, e i ban davvero in pf.</sub></td>
+<td><img src="docs/screenshots/it/security.png" alt="Pagina Fail2ban: gli indirizzi bloccati adesso, un blocco a mano, che cosa chiude un blocco e lo stato di fail2ban"><br><sub>Fail2ban: chi è bloccato e fino a quando, un blocco a mano, e che cosa chiude un blocco.</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/it/updates.png" alt="Pagina Aggiornamenti: FreeBSD, pacchetti, riavvio, ramo dei pacchetti"><br><sub>Aggiornamenti: FreeBSD, pacchetti e riavvio, in ordine, con la protezione.</sub></td>

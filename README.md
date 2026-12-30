@@ -238,7 +238,7 @@ It is **careful**. The panel never changes anything it cannot check, and it says
 </tr>
 <tr>
 <td><img src="docs/screenshots/en/dns.png" alt="DNS page: Set up everything and the MTA-STS sequence"><br><sub>DNS: one button writes the records on Cloudflare; MTA-STS in the right order.</sub></td>
-<td><img src="docs/screenshots/en/security.png" alt="Fail2ban page: every check of the jails and of the firewall"><br><sub>Fail2ban: the jails, the logs they read, and the bans really in pf.</sub></td>
+<td><img src="docs/screenshots/en/security.png" alt="Fail2ban page: the addresses banned now, a ban by hand, what a ban closes, and the state of fail2ban"><br><sub>Fail2ban: who is banned and until when, a ban by hand, and what a ban closes.</sub></td>
 </tr>
 <tr>
 <td><img src="docs/screenshots/en/updates.png" alt="Updates page: FreeBSD, packages, restart, package branch"><br><sub>Updates: FreeBSD, packages and restart, in order, with protection.</sub></td>
