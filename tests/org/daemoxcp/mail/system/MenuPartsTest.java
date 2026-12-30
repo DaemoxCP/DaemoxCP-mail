@@ -64,7 +64,7 @@ public class MenuPartsTest {
             zones++;
             if (((org.json.JSONObject) z).getString("zone").equals(page.getString("zone"))) here++;
         }
-        check("the clock, its zone and every zone once (" + zones + "), the one of now among them", page.getBoolean("success") && page.getString("now").matches("\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d .+")
+        check("the clock as its reader writes it (" + page.getString("now") + "), its zone and every zone once (" + zones + "), the one of now among them", page.getBoolean("success") && page.getString("now").matches("(?!\\d{4}-).*\\b20\\d\\d\\b.*\\d:\\d\\d.* [A-Z0-9+-]{2,6}")
                 && zones == SystemTimeZone.all().size() && (zones == 0 || here == 1));
         for (String wrong : List.of("", "Mars/Olympus", "../../etc/passwd", " Europe/Rome", "Europe/Rome; reboot")) {
             var no = TimeSetup.change(wrong);

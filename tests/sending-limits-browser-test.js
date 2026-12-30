@@ -257,8 +257,13 @@ const READER_FILE = HELPERS + '/read.py';
         remote('service daemoxcp_mail start >/dev/null 2>&1 || true');
         tunnel.kill();
         let back = false;
-        for (let i = 0; i < 120 && !back; i++) { await sleep(1000); back = remote('test -S /var/spool/postfix/private/daemoxcp-sending-limits && sockstat -l | grep -c ":2096 " || true').trim() !== '' && remote('sockstat -l | grep -c ":2096 " || true').trim() !== '0'; }
+        for (let i = 0; i < 120 && !back; i++) { await sleep(1000); back = remote('sockstat -l | grep -c ":2096 " || true').trim() !== '0'; }
         check('the panel is back', back);
+        // The socket's file stays when the panel stops: who listens on it is what counts. The repairs of the start go on for a minute after this
+        const listens = () => remote('sockstat -lu | grep "^root .*java" | grep -c /var/spool/postfix/pr || true').trim() === '1';
+        let watched = listens();
+        for (let i = 0; i < 10 && !watched; i++) { await sleep(1000); watched = listens(); }
+        check('the limits are watched within 10 seconds of that, before the repairs', watched);
         tunnel = spawn('ssh', SSH.concat(['-N', '-o', 'ExitOnForwardFailure=yes', '-L', PORT + ':127.0.0.1:2096', REMOTE]), { stdio: 'ignore' });
         for (let i = 0; i < 40 && !(await portOpen(PORT)); i++) await sleep(250);
         await sleep(3000);

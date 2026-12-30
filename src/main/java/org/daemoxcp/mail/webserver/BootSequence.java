@@ -51,6 +51,9 @@ final class BootSequence {
             // The columns of later versions (the login tables are set up by Main before startup)
             ensureSchemaUpgrades();
 
+            // Before the repairs, which take a while: until it answers, Postfix lets the mailboxes' mail pass without their sending limits.
+            org.daemoxcp.mail.system.SendingLimits.start();
+
             // The Cloudflare tokens written in clear text by earlier versions: encrypted, one row at a time, only
             // if nobody changed it in the meantime (CloudflareTokens). After the columns, which create the table.
             org.daemoxcp.mail.security.CloudflareTokens.ensureAtBoot(Main.mailDatabase);
@@ -232,8 +235,8 @@ final class BootSequence {
             HandPlaces.tend("quota");
             HandPlaces.tend("quota-check");
 
-            // The mailboxes' sending limits: the panel acts as a policy service for Postfix (SendingLimits),
-            // then Postfix asks it before every message that a mailbox sends.
+            // The mailboxes' sending limits: the panel is a policy service for Postfix (SendingLimits, started above), and
+            // Postfix asks it before every message that a mailbox sends.
             if (org.daemoxcp.mail.system.SendingLimits.start()) HandPlaces.tend("limits");
 
             // The counts of sent and received mail, from Postfix's log, every minute (MailLogStats): the
