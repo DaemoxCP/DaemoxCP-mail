@@ -2,6 +2,7 @@ package org.daemoxcp.mail.system;
 
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -183,7 +184,7 @@ public class SubmissionPort {
 
             Path copy = Path.of(COPY);
             Files.createDirectories(copy.getParent());
-            Files.write(copy, FileText.bytes(before));
+            DiskCopy.write(copy, FileText.bytes(before));
             r.put("copy", copy.toString()).put("entry", m.entry).put("line", m.line);
 
             WholeFile.write(p, m.content);

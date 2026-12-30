@@ -351,7 +351,11 @@ public final class PackageQueue {
         // The job has finished (well or badly, but inside its finally): its trace is no longer needed. Handed to the Java
         // upgrade's script it goes on outside the panel: the restarted panel closes the trace when the script has ended,
         // or completes the job if the power went in the middle (InterruptedJobRecovery, 23/12/2026).
-        if (id.equals(runningRecord().optString("id")) && !(statePresent() && jobRecord().optBoolean("expectsRestart"))) deleteRunning();
+        // Not before its last package is on the disk: until then a power cut is still in the middle of it.
+        if (id.equals(runningRecord().optString("id")) && !(statePresent() && jobRecord().optBoolean("expectsRestart"))) {
+            org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofMinutes(2), "/bin/sync");
+            deleteRunning();
+        }
         // First the cross-process lock, then this process's turn: the other way round, another
         // thread could take the turn and find the file still locked by us.
         try {

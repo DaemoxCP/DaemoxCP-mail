@@ -1,5 +1,6 @@
 package org.daemoxcp.mail.scripts;
 
+import org.daemoxcp.mail.util.LinkKept;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -109,7 +110,7 @@ public final class InstallScripts {
                     fi
                 fi
                 # ------------------------------------------------------------------------------------------
-                """.formatted(jarSha256());
+                """.formatted(jarSha256()) + "# Its new file beside rc.conf, not in /tmp: with the power gone right after, rc.conf would be empty.\n" + LinkKept.SYSRC;
         // A script with an indented #! line (one had it, always: it was launched
         // with sh, so nobody had noticed) gets it back at the start of the file.
         if (content.stripLeading().startsWith("#!")) content = content.stripLeading();

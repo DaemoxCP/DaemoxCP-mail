@@ -140,8 +140,11 @@ echo "${GREEN}  Cleanup complete${NC}"
 """
             + PackageInstall.shellFunction() + """
 
+""" + WholePackages.SHELL + """
+
 echo ""
 echo "${YELLOW}[PHASE 2/10] Installing packages...${NC}"
+packages_begin || exit 1
 
 # MySQL
 install_packages mysql84-server mysql84-client
@@ -198,6 +201,7 @@ install_packages roundcube-php84
 # pdo_mysql, silently. All thirteen exist (installed on the FreeBSD 15.1 test VM
 # on 24/10/2026): if one day one disappears from the catalog, the installation must say so.
 install_packages php84-mysqli php84-mbstring php84-intl php84-xml php84-zip php84-pdo php84-pdo_mysql php84-session php84-fileinfo php84-dom php84-iconv php84-curl php84-gd
+packages_end
 
 # Create vmail user
 pw groupshow vmail > /dev/null 2>&1 || pw groupadd vmail -g 5000

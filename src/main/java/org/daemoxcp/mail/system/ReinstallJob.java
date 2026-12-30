@@ -226,6 +226,8 @@ public final class ReinstallJob {
 
     /** At the end of the detached job (Main --reinstall): the outcome, written all or nothing. */
     public static void writeExit(Path exit, boolean ok) {
+        // Done once it is on the disk: with the power gone in the next seconds, nobody would do it again.
+        if (ok) org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofMinutes(2), "/bin/sync");
         try {
             Path tmp = exit.resolveSibling(exit.getFileName() + ".tmp");
             Files.writeString(tmp, ok ? "0\n" : "1\n", StandardCharsets.UTF_8);

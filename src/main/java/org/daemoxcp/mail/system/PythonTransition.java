@@ -592,7 +592,7 @@ public final class PythonTransition {
             for (String d : new String[]{"/usr/local/etc/fail2ban", "/usr/local/etc/letsencrypt"}) {
                 if (!UpdateManager.ok("test -d \"$1\"", 10, d)) { job.write(I18n.tr("server.um.runPythonTransition.5", java.util.Map.of("d", String.valueOf(d)))); continue; }
                 String name = d.substring(d.lastIndexOf('/') + 1);
-                if (!UpdateManager.ok("tar -cf \"$1\"/\"$2\".tar -C \"$3\" . 2>/dev/null", 300, bk, name, d))
+                if (!UpdateManager.ok("tar -cf \"$1\"/\"$2\".tar -C \"$3\" . 2>/dev/null && fsync \"$1\"/\"$2\".tar", 300, bk, name, d))
                     throw new IllegalStateException("copy of " + d + " failed");
                 long n = UpdateManager.number(UpdateManager.sh("tar -tf \"$1\"/\"$2\".tar 2>/dev/null | wc -l", 60, bk, name));
                 if (n < 1) throw new IllegalStateException("the copy of " + d + " is empty");

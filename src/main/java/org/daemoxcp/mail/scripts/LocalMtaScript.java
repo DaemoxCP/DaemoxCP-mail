@@ -42,6 +42,7 @@ public final class LocalMtaScript {
                 # A different mailer.conf is not thrown away: it stays next to it, with the UTC date and time.
                 if [ -f "$LOCAL_MAILER_CONF" ]; then
                     cp -p "$LOCAL_MAILER_CONF" "$LOCAL_MAILER_CONF.before-postfix.$(date -u +%Y%m%dT%H%M%SZ)"
+                    sync
                 fi
                 install -d -m 0755 /usr/local/etc/mail
                 install -m 0644 "$POSTFIX_MAILER_CONF" "$LOCAL_MAILER_CONF"

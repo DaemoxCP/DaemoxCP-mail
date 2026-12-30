@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.security.SafeNames;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -87,6 +88,8 @@ public final class DovecotHome {
             cd / || exit 1
             umask 077
             phase=$1; root=$2; failed=0
+            # What "prepare" copied is on the disk before the first of the originals is removed.
+            [ "$phase" != finish ] || sync
             own='.dovecot.lda-dupes dovecot.svbin dovecot.sieve.log .dovecot.sieve.log'
             user='sieve dovecot.sieve'
             there() { [ -e "$1" ] || [ -L "$1" ]; }
@@ -253,7 +256,7 @@ public final class DovecotHome {
                     + String.join("; ", head(prepare.lines())) + ")";
         }
         Path tmp = authSql.resolveSibling(".auth-sql.conf.ext.home");
-        Files.copy(authSql, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+        DiskCopy.copy(authSql, tmp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
         Files.write(tmp, FileText.bytes(next));
         Files.move(tmp, authSql, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         if (!Shell.run(Duration.ofSeconds(15), DOVECONF, "-n").success())

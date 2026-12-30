@@ -1,5 +1,7 @@
 package org.daemoxcp.mail.system;
 
+import org.daemoxcp.mail.util.DiskCopy;
+
 import java.io.IOException;
 import java.nio.file.CopyOption;
 import java.nio.file.Files;
@@ -77,7 +79,7 @@ public final class ConfigBackups {
         long t = System.currentTimeMillis();
         Path target;
         while (Files.exists(target = dir.resolve(name + ".bak." + t), LinkOption.NOFOLLOW_LINKS)) t++;
-        Files.copy(original, target, options);
+        DiskCopy.copy(original, target, options);
         prune(dir, name, KEEP);
         return target;
     }

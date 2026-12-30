@@ -2,6 +2,7 @@ package org.daemoxcp.mail.security;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.Shell;
 
 import java.io.IOException;
@@ -221,7 +222,7 @@ public final class AcmeUser {
         try {
             Path dir = at.backupDir().resolve("acme-" + LocalDate.now(ZoneOffset.UTC));
             Files.createDirectories(dir);
-            Files.write(dir.resolve(name), org.daemoxcp.mail.util.FileText.bytes(content));
+            DiskCopy.write(dir.resolve(name), org.daemoxcp.mail.util.FileText.bytes(content));
         } catch (IOException e) {
             LOGGER.warning("[AcmeUser] cannot keep a copy of " + name + ": " + e.getMessage());
         }

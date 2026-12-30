@@ -116,7 +116,7 @@ public final class PanelBootStart {
 
             // 1. The copy BEFORE everything: if it fails, nothing goes on.
             if (installed) {
-                UpdateManager.ok("cp -p \"$1\" \"$2\"", 20, path, copy);
+                UpdateManager.ok("cp -p \"$1\" \"$2\" && fsync \"$2\"", 20, path, copy);
                 if (!UpdateManager.ok("test -s \"$1\"", 10, copy))
                     return r.put("success", false)
                             .put("error", I18n.tr("server.um.removePanelRcScript.2", java.util.Map.of("path", String.valueOf(path), "copy", String.valueOf(copy))));
@@ -205,7 +205,7 @@ public final class PanelBootStart {
                 return r.put("success", false)
                         .put("error", I18n.tr("server.um.panelRcScript.3", java.util.Map.of("syntax", String.valueOf(syntaxCheck))));
             }
-            if (exists) UpdateManager.ok("cp -p \"$1\" \"$2\"/\"$3\".rc.previous", 20, path, DataFolderRename.NEW, UpdateManager.RC_NAME);
+            if (exists) UpdateManager.ok("cp -p \"$1\" \"$2\"/\"$3\".rc.previous && fsync \"$2\"/\"$3\".rc.previous", 20, path, DataFolderRename.NEW, UpdateManager.RC_NAME);
             WholeFile.write(Paths.get(path), text);
             UpdateManager.ok("chmod 755 \"$1\"", 15, path);
             UpdateManager.ok("rm -f \"$1\"", 15, tmp);

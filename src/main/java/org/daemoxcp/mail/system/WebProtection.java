@@ -3,6 +3,7 @@ package org.daemoxcp.mail.system;
 import org.daemoxcp.mail.security.Fail2banClient;
 import org.json.JSONObject;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.Shell;
 import org.daemoxcp.mail.util.WholeFile;
@@ -338,7 +339,7 @@ public class WebProtection {
                 return r.put("success", true).put("note", I18n.tr("server.pubweb.installed"));
             if (before != null) {
                 Files.createDirectories(Path.of(COPY).getParent());
-                Files.write(Path.of(COPY), FileText.bytes(before));
+                DiskCopy.write(Path.of(COPY), FileText.bytes(before));
                 r.put("copy", COPY);
             }
 
@@ -531,7 +532,7 @@ public class WebProtection {
 
             Files.createDirectories(Path.of(PROPOSED_FOLDER));
             Files.createDirectories(Path.of(MAIN_COPY).getParent());
-            Files.write(Path.of(MAIN_COPY), FileText.bytes(before));
+            DiskCopy.write(Path.of(MAIN_COPY), FileText.bytes(before));
             r.put("copy", MAIN_COPY);
 
             WholeFile.write(Path.of(main), after);

@@ -266,6 +266,7 @@ public final class Shell {
         if (pb == null) return;
         allowed(pb.command());
         pb.environment().put("PATH", FULL_PATH);
+        LinkKept.beside(pb);
         java.util.List<String> cmd = pb.command();
         if (cmd == null || cmd.isEmpty()) return;
         String prog = cmd.get(0);

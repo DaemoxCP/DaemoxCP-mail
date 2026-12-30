@@ -696,7 +696,7 @@ public final class CompatibilityChecks {
         if (!UpdateManager.ok("test -f \"$1\"", 15, mainCf))
             return r.put("success", false).put("error", I18n.tr("server.um.raisePostfixCompatibilityLevel.5", java.util.Map.of("mainCf", String.valueOf(mainCf))));
         String copy = "/var/db/daemoxcp-mail/main.cf-" + UpdateManager.sh("date '+%Y%m%d-%H%M%S'", 15).trim();
-        UpdateManager.sh("mkdir -p /var/db/daemoxcp-mail && cp -p \"$1\" \"$2\"", 30, mainCf, copy);
+        UpdateManager.sh("mkdir -p /var/db/daemoxcp-mail && cp -p \"$1\" \"$2\" && fsync \"$2\"", 30, mainCf, copy);
         boolean copyOk = UpdateManager.ok("test -s \"$1\"", 15, copy);
         r.put("copy", copy).put("copyOk", copyOk);
         log.append(copyOk ? I18n.tr("server.um.raisePostfixCompatibilityLevel.6", java.util.Map.of("copy", String.valueOf(copy)))

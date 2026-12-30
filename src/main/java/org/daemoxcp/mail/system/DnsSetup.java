@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.system;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.OthersFile;
 import org.daemoxcp.mail.util.Shell;
@@ -327,7 +328,7 @@ public final class DnsSetup {
     private static String put(Way w) throws IOException {
         // What the server had before any panel touched it, once.
         for (Path f : List.of(resolvConf, resolvconfConf))
-            if (Files.isRegularFile(f) && !Files.exists(kept(f)) && !read(f).contains(MARK)) Files.copy(f, kept(f), StandardCopyOption.COPY_ATTRIBUTES);
+            if (Files.isRegularFile(f) && !Files.exists(kept(f)) && !read(f).contains(MARK)) DiskCopy.copy(f, kept(f), StandardCopyOption.COPY_ATTRIBUTES);
         if (w.choice().kind() == DnsChoice.Kind.NETWORK) return network();
         return w.direct() ? direct(w.choice().servers()) : throughOwn(w.choice());
     }

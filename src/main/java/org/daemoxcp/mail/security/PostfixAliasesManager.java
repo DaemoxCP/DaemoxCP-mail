@@ -1,6 +1,7 @@
 package org.daemoxcp.mail.security;
 
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 import java.nio.charset.StandardCharsets;
@@ -155,7 +156,7 @@ public class PostfixAliasesManager {
                     if (src.getParent() != null && !Files.exists(src.getParent())) {
                         Files.createDirectories(src.getParent());
                     }
-                    Files.writeString(src, DEFAULT_ALIASES, StandardCharsets.UTF_8,
+                    DiskCopy.write(src, DEFAULT_ALIASES.getBytes(StandardCharsets.UTF_8),
                         StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
                     r.log.append("✓ ").append(I18n.tr("server.aliases.created", java.util.Map.of("file", String.valueOf(s.aliasFile)))).append("\n");
                     s.sourceExists = true;

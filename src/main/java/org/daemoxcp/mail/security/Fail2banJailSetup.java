@@ -4,6 +4,7 @@ import java.nio.file.*;
 import java.util.List;
 import java.util.regex.*;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.util.DiskCopy;
 import org.daemoxcp.mail.util.FileText;
 import org.daemoxcp.mail.util.WholeFile;
 
@@ -82,7 +83,7 @@ public final class Fail2banJailSetup {
             if (Files.exists(mailJailsPath)) {   // what an administrator set on the jails stays
                 String before = FileText.read(mailJailsPath);
                 mailJailsConfig = keepChosen(before, mailJailsConfig, Fail2banJailSetup::filterThere);
-                if (!mailJailsConfig.equals(before)) Files.copy(mailJailsPath, manager.backupCopy(mailJailsPath));
+                if (!mailJailsConfig.equals(before)) DiskCopy.copy(mailJailsPath, manager.backupCopy(mailJailsPath));
             }
             WholeFile.write(mailJailsPath, mailJailsConfig);
 
@@ -237,7 +238,7 @@ public final class Fail2banJailSetup {
             if (additions.length() > 0) {
                 // Backup
                 Path bak = manager.backupCopy(configPath);
-                Files.copy(configPath, bak);
+                DiskCopy.copy(configPath, bak);
                 WholeFile.write(configPath,
                     config + (config.endsWith("\n") ? "" : "\n")
                         + "\n// === Login logging enabled by DaemoxCP Mail for Fail2ban ===\n"
@@ -397,7 +398,7 @@ public final class Fail2banJailSetup {
             if (!Files.isRegularFile(file)) continue;
             String now = FileText.read(file), wanted = withPostfixLevel(now);
             if (wanted.equals(now)) continue;
-            Files.copy(file, manager.backupCopy(file));
+            DiskCopy.copy(file, manager.backupCopy(file));
             org.daemoxcp.mail.system.PanelMarker.replaceKeeping(file, wanted);
             LOGGER.info("[Fail2banJailSetup] DONE: " + file + ": the jail postfix-auth had postfix[mode=more], which does not"
                     + " count the wrong passwords: postfix[mode=extra], which counts them too");
