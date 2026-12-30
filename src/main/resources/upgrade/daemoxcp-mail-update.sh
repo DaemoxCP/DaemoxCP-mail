@@ -991,7 +991,8 @@ STEP=copy
 status running copy "the panel's folder"
 tar -cpf "$WORK/panel-dir.tar" -C "${PANEL_DIR%/*}" "${PANEL_DIR##*/}" 2>> "$WORK/service.txt" \
     || fail "the copy of $PANEL_DIR failed"
-cp -p "$JAR" "$WORK/previous.jar" || fail "the copy of $JAR failed"
+# On the disk before the new one takes its place: a copy just made is empty after a power cut.
+cp -p "$JAR" "$WORK/previous.jar" && fsync "$WORK/previous.jar" || fail "the copy of $JAR failed"
 ls -1 /var/log/nginx > "$WORK/nginx-logs-before.txt" 2>/dev/null
 stat -f '%Su:%Sg %N' /var/log/php_errors.log > "$WORK/php-errors-owner-before.txt" 2>/dev/null
 for f in /var/log/daemoxcp-mail-auth.log /var/log/mail-panel-auth.log; do

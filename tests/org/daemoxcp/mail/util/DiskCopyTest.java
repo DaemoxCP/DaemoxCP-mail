@@ -75,7 +75,8 @@ public class DiskCopyTest {
             for (Path p : List.of(a, b, l, c, dir)) Files.deleteIfExists(p);
         }
 
-        Pattern shell = Pattern.compile("(?<![\\w/.-])(cp -[A-Za-z]*[pR]|tar -c)"), out = Pattern.compile("\\bf?sync\\b");
+        Pattern shell = Pattern.compile("(?<![\\w/.-])(cp -[A-Za-z]*[pR]|tar -c|mv \"?\\$\\{?(WORK|TMP|tmp|t)\\b)"), out = Pattern.compile("\\bf?sync\\b");
+        // A move out of a temporary folder is a copy too: /tmp and /var/tmp are other file systems on ZFS.
         // What was read of a file, written somewhere else before the file is changed.
         Pattern kept = Pattern.compile("Files\\.write(String)?\\((copy|b|bak|backup|kept|Path\\.of\\((MAIN_)?COPY\\)), ");
         List<String> java = new ArrayList<>(), lines = new ArrayList<>();
