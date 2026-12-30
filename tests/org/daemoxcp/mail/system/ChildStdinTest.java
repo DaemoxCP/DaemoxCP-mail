@@ -46,6 +46,8 @@ public class ChildStdinTest {
 
         // --- 3. runLogged, the way of the long jobs ---
         UpdateManager.Job job = new UpdateManager.Job("stdin-test", "test");
+        // The first job loads the classes and the language files, seconds on a busy machine: not what is measured
+        UpdateManager.runLogged(job, "true", TIMEOUT);
         t = System.currentTimeMillis();
         int exitCode = UpdateManager.runLogged(job, "read x; echo \"read [$x]\"", TIMEOUT);
         duration = System.currentTimeMillis() - t;
