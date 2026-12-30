@@ -29,6 +29,9 @@ public class FullMailServerScript {
     /** The packages it installs, by name, without Dovecot's, which it chooses while it runs. */
     public static java.util.List<String> packages() { return MailInstallPackages.packages(); }
 
+    /** The files and folders it writes, for the question asked before it (InstallQuestion) and for the archive it makes. */
+    public static java.util.List<String> written() { return java.util.List.of(MailInstallPackages.WRITTEN); }
+
     /**
      * The script, phase by phase, each part in a class of its own (CLASS-SPLIT.md, stage 4q). Each part is an
      * expression of its own too: when the whole script was one, its fixed parts ended up in a single

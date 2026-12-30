@@ -195,9 +195,9 @@ final class UpdateHandlers {
                 case "dns_status" -> response = org.daemoxcp.mail.system.DnsSetup.status();
                 case "dns_check" -> response = org.daemoxcp.mail.system.DnsSetup.startCheck();
                 case "dns_change" -> {
-                    String before = String.valueOf(org.daemoxcp.mail.system.DnsSetup.now());
+                    String before = String.valueOf(org.daemoxcp.mail.system.DnsSetup.now()), who = AuditFile.who();
                     response = org.daemoxcp.mail.system.DnsSetup.start(req.optString("kind", ""), req.optString("servers", ""),
-                            (done, now) -> server.audit.logAudit(done ? "SERVER_DNS" : "SERVER_DNS_NOT_CHANGED", ip, before + " -> " + now));
+                            (done, now) -> server.audit.logAudit(who, done ? "SERVER_DNS" : "SERVER_DNS_NOT_CHANGED", ip, before + " -> " + now));
                 }
                 // What is not as the panel writes it (HandPlaces): seen, left as it is, or put as the panel writes it.
                 case "hand_status" -> response = new JSONObject().put("success", true).put("items", org.daemoxcp.mail.system.HandPlaces.shown());

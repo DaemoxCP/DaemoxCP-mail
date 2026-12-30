@@ -858,16 +858,18 @@ public class MailDatabase {
      * @param details Additional details about the action
      * @param username The username performing the action (null for anonymous)
      */
-    public void logAuditEvent(String action, String ipAddress, String details, String username) {
+    public boolean logAuditEvent(String action, String ipAddress, String details, String username) {
         try (PreparedStatement stmt = getConnection().prepareStatement(SqlCatalog.MAIL_LOG_AUDIT_EVENT)) {
             stmt.setString(1, action);
             stmt.setString(2, username);
             stmt.setString(3, ipAddress);
             stmt.setString(4, details);
             stmt.executeUpdate();
+            return true;
         } catch (SQLException e) {
             // Don't propagate - audit logging should not break the application
             LOGGER.warning("Failed to log audit event: " + e.getMessage());
+            return false;
         }
     }
 

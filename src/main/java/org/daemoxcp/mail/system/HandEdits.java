@@ -534,7 +534,10 @@ public final class HandEdits {
             for (Path there : kept.values()) Files.deleteIfExists(there);
             return copy;
         } catch (Exception e) {
-            for (Map.Entry<Path, Path> f : kept.entrySet()) Files.move(f.getValue(), f.getKey(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            for (Map.Entry<Path, Path> f : kept.entrySet()) {
+                if (Files.isSymbolicLink(f.getValue())) org.daemoxcp.mail.util.LinkKept.giveBack(f.getKey(), f.getValue());
+                else Files.move(f.getValue(), f.getKey(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            }
             if (!kept.isEmpty() && p.service != null) org.daemoxcp.mail.util.Shell.run(java.time.Duration.ofSeconds(120), "service", p.service, p.again);
             throw e;
         } finally {

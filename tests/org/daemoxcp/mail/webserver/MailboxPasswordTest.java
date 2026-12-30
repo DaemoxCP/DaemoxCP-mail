@@ -243,6 +243,27 @@ public class MailboxPasswordTest {
             };
             JSONObject r = reveal.apply(id);
             check("the copy that matches the hash is shown", r.optBoolean("success") && second.equals(r.optString("password")));
+            check("  the log says by whom, not only from where", Files.readAllLines(audit).stream()
+                    .anyMatch(l -> l.contains("[MAILBOX_PASSWORD_REVEALED] ip=127.0.0.1 user=vault-test ") && l.contains("email=" + email)));
+            try (java.sql.Statement s = TestSql.mysql().createStatement()) {
+                try (ResultSet who = s.executeQuery("SELECT username FROM audit_log WHERE action = 'MAILBOX_PASSWORD_REVEALED' ORDER BY id DESC LIMIT 1")) {
+                    check("  and so does the database's copy of it", who.next() && who.getString(1).equals("vault-test"));
+                }
+                Path kept = dir.resolve("audit.kept");
+                Files.move(audit, kept);
+                Files.createDirectory(audit);
+                s.executeUpdate("RENAME TABLE audit_log TO audit_log_away");
+                try {
+                    r = reveal.apply(id);
+                    check("the line can be written nowhere: the password is not shown: " + r.optString("error"), !r.optBoolean("success") && !r.has("password")
+                            && r.optString("error").equals(org.daemoxcp.mail.i18n.I18n.t("en", "server.mailbox.notLogged")));
+                } finally {
+                    s.executeUpdate("RENAME TABLE audit_log_away TO audit_log");
+                    Files.delete(audit);
+                    Files.move(kept, audit);
+                }
+            }
+            check("  with the log back, it is", reveal.apply(id).optBoolean("success"));
             check("without the session token: refused", send("POST", "/api/mailbox-password", "{\"id\":" + id + "}", json,
                     "Cookie", session).statusCode() == 403);
             setColumn("password", id, BCrypt.hashpw("Changed-Elsewhere-2026", BCrypt.gensalt(10)));

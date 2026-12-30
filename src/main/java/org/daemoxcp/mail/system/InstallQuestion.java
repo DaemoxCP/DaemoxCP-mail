@@ -76,17 +76,28 @@ public final class InstallQuestion {
         return Files.exists(installed) || halfway.getAsBoolean();
     }
 
-    /** Of what the installation writes (MailInstallPackages.WRITTEN), the files a package leaves whole, or does not make. */
-    static final List<String> FILES = List.of("postfix/main.cf", "postfix/master.cf", "nginx/nginx.conf", "mysql/my.cnf", "redis.conf", "clamd.conf", "php.ini", "php-fpm.conf", "php-fpm.d/www.conf");
+    /** The files the installation writes or deletes in their place: its own list, and Postfix's, every one of which it deletes. */
+    static List<Path> files() {
+        List<Path> r = new ArrayList<>();
+        try (DirectoryStream<Path> postfix = Files.newDirectoryStream(etc.resolve("postfix"), "*.cf")) {
+            for (Path f : postfix) r.add(f);
+        } catch (IOException | java.nio.file.DirectoryIteratorException e) {
+            // no Postfix here
+        }
+        Collections.sort(r);
+        for (String f : org.daemoxcp.mail.scripts.FullMailServerScript.written()) r.add(etc.getParent().resolve(Path.of("/usr/local").relativize(Path.of(f))));
+        return r;
+    }
 
     /**
      * What the installation deletes or writes again on a server whose mail server the panel did not make: the files and
      * folders that hold more than the packages put there. Empty on a clean server. Until 28/12/2026 only the README said
-     * that they are deleted; until the day after MySQL's, Redis', the antivirus' and PHP's were not named.
+     * that they are deleted; until the day after MySQL's, Redis', the antivirus' and PHP's were not named, and until 30/12/2026 the
+     * webmail's and the other files of Postfix's.
      */
     static List<String> others() {
         List<String> r = new ArrayList<>();
-        for (String file : FILES) if (byHand(etc.resolve(file))) r.add(etc.resolve(file).toString());
+        for (Path file : files()) if (byHand(file)) r.add(file.toString());
         for (String folder : List.of("dovecot", "rspamd/local.d", "ssl/mail")) if (holdsMore(etc.resolve(folder))) r.add(etc.resolve(folder) + "/");
         List<String> domains = domains();
         String whose = domains.isEmpty() ? "" : " (" + String.join(", ", domains.subList(0, Math.min(NAMES, domains.size()))) + (domains.size() > NAMES ? ", \u2026" : "") + ")";

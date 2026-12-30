@@ -374,6 +374,9 @@ public class PanelUpdateScriptTest {
         check("  at an older start only (one of a version that went back, say): stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
         Files.writeString(log, start + "WARNING: [B] how this server is made now\n");
         check("  other words: stopped", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
+        Files.writeString(before, start + "DaemoxCP Mail started: the web part answers on port 2096\nWARNING: [D] said weeks after its start\n");
+        Files.writeString(log, start + "WARNING: [D] said weeks after its start\n");
+        check("  said after its start was over: stopped, it is not what a start says", update("--check-log", log.toString(), "first", before.toString()).code() == 1);
 
         // Whose the programs are that the update waits for: another user's can call itself as the panel's do, or "pkg" (29/12/2026).
         System.out.println("== The panel's own programs, and nobody else's ==");

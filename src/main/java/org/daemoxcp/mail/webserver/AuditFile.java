@@ -31,23 +31,31 @@ public final class AuditFile {
      *
      * Line format (parsable by Fail2ban with a simple regex), in UTC:
      *   2026-10-17T21:20:28Z [ACTION] ip=1.2.3.4 user=admin details="..."
+     *
+     * False if it could be written in neither: what must not happen without its line (a password shown) does not.
      */
-    void logAudit(String action, String ipAddress, String details) {
-        String username = getSessionUsername();
+    boolean logAudit(String action, String ipAddress, String details) {
+        return logAudit(who(), action, ipAddress, details);
+    }
+
+    /** As above, for what goes on after its request is answered: {@code username} is {@link #who()}, asked before. */
+    boolean logAudit(String username, String action, String ipAddress, String details) {
+        boolean kept = false;
         // 1) DB
         try {
             if (Main.mailDatabase != null) {
-                Main.mailDatabase.logAuditEvent(action, ipAddress, details, username);
+                kept = Main.mailDatabase.logAuditEvent(action, ipAddress, details, username);
             }
         } catch (Exception e) {
             SSLMailServer.LOGGER.warning("Failed to log audit event to DB: " + e.getMessage());
         }
         // 2) Parallel text file for Fail2ban / log shippers
         try {
-            writeAuditToFile(action, ipAddress, username, details);
+            kept |= writeAuditToFile(action, ipAddress, username, details);
         } catch (Exception e) {
             // Do not propagate -- logging must never break the app
         }
+        return kept;
     }
 
     private static String getAuditLogPath() {
@@ -92,7 +100,7 @@ public final class AuditFile {
                 + " details=\"" + safeDetails + "\"\n";
     }
 
-    private static void writeAuditToFile(String action, String ip, String username, String details) {
+    private static boolean writeAuditToFile(String action, String ip, String username, String details) {
         String path = getAuditLogPath();
         String line = auditLine(action, ip, username, details);
 
@@ -110,13 +118,20 @@ public final class AuditFile {
                 java.nio.file.StandardOpenOption.CREATE,
                 java.nio.file.StandardOpenOption.APPEND
             );
+            return true;
         } catch (java.io.IOException e) {
             // Missing permissions, full disk, etc. -- silent, do not block
+            return false;
         }
     }
 
-    private String getSessionUsername() {
-        // This is a simplified version - ideally pass exchange as parameter
-        return "system";
+    /**
+     * The administrator whose request this thread serves; "-" when nobody is signed in (a sign-in has its name in the details). Until
+     * 30/12/2026 every line said "system", and the log told what was done and from where, but not by whom.
+     */
+    static String who() {
+        Object[] request = SSLMailServer.CURRENT_SESSION.get();
+        return request != null && request[1] instanceof java.util.Optional<?> s && s.orElse(null) instanceof WebSessions.Current c
+                ? c.admin().username() : "-";
     }
 }

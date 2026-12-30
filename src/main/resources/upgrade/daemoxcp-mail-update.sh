@@ -122,6 +122,7 @@ migration_lines() {
 # and going back would not take it away. Its last start begins at the line below; without it nothing counts as said.
 said_before() {
     awk '/^Starting in web-only mode/ { split("", said); on = 1; next }
+         /started: the web part answers on port/ { on = 0 }
          on && /^(WARNING|SEVERE): \[[A-Za-z0-9]+\] / { said[$0] = 1 }
          END { for (l in said) print l }' "$1"
 }

@@ -20,7 +20,9 @@ import java.util.regex.Pattern;
  * in, without a word, and the program at the other end waits for minutes. Seen on 29/12/2026: the page that had just turned the firewall
  * on stayed silent. So they are closed, as tcpdrop(8) does: the other end is told at once, and opens a new one.
  *
- * <p>SSH's are left alone: its rule takes a connection it did not see begin (flags any), and an open session goes on. DaemoxCP Web and DaemoxCP Mail have this same class.
+ * <p>The SSH sessions opened towards this server are left alone: their rule takes a connection it did not see begin (flags any), and they
+ * go on. One this server opened towards another (a backup, zfs send) is closed as the rest: the answers to it come in on a port of its own,
+ * where no rule lets in what pf did not see begin. DaemoxCP Web and DaemoxCP Mail have this same class.
  */
 public final class PfTurnedOn {
 
@@ -36,9 +38,16 @@ public final class PfTurnedOn {
 
     /**
      * Closes them in a moment, when the answer to who asked for the firewall has left. With {@code only} above 0 those of that port alone:
-     * with rules of somebody else's nobody knows what they let in.
+     * with rules of somebody else's nobody knows what they let in. When the system does not say where sshd listens nothing is closed: a
+     * session of SSH's might be among them.
      */
-    public static void closeWhatWasOpen(Collection<Integer> ssh, int only) {
+    public static void closeWhatWasOpen(int only) {
+        Shell.Result listening = Shell.run(Duration.ofSeconds(15), "sockstat", "-46l", "-P", "tcp");
+        if (!listening.success() || listening.output().isBlank()) {
+            LOGGER.info("[PfTurnedOn] sockstat did not say where sshd listens: the connections open before pf are left as they are");
+            return;
+        }
+        Collection<Integer> ssh = PfPolicy.sshPorts(listening.output());
         Thread t = new Thread(() -> {
             try {
                 Thread.sleep(2000);
@@ -61,18 +70,21 @@ public final class PfTurnedOn {
     }
 
     /**
-     * The connections to close, each with its two addresses and ports: not those that began after pf, which it knows, nor SSH's, nor the
-     * server's with itself, which pf does not look at.
+     * The connections to close, each with its two addresses and ports: not those that began after pf, which it knows, nor the SSH sessions
+     * opened towards this server (22 too, where one may be open since before sshd was moved), nor the server's with itself, which pf does
+     * not look at.
      */
     static List<List<String>> toClose(String listed, Set<List<String>> known, Collection<Integer> ssh, int only, Set<String> own) {
         List<List<String>> out = new ArrayList<>();
+        Set<String> mine = new HashSet<>();
+        for (String a : own) mine.add(oneWay(a));
         for (String line : listed.split("\n")) {
             Matcher m = LINE.matcher(line.strip());
             if (!m.matches()) continue;
-            int here = Integer.parseInt(m.group(2)), there = Integer.parseInt(m.group(4));
-            if (ssh.contains(here) || ssh.contains(there) || only > 0 && here != only) continue;
+            int here = Integer.parseInt(m.group(2));
+            if (here == 22 || ssh.contains(here) || only > 0 && here != only) continue;
             String other = m.group(3);
-            if (other.startsWith("127.") || other.equals("::1") || own.contains(other)) continue;
+            if (other.startsWith("127.") || other.equals("::1") || mine.contains(oneWay(other))) continue;
             if (known.contains(List.of(plain(m.group(1)), m.group(2), plain(other), m.group(4)))) continue;
             out.add(List.of(m.group(1), m.group(2), other, m.group(4)));
         }
@@ -92,6 +104,15 @@ public final class PfTurnedOn {
 
     /** An address without the name of its network card. */
     private static String plain(String address) { return address.replaceFirst("%.*", ""); }
+
+    /** An address always written the same way: Java writes 2001:db8:0:0:0:0:0:10, the system's commands 2001:db8::10. */
+    private static String oneWay(String address) {
+        try {
+            return InetAddress.ofLiteral(plain(address)).getHostAddress();
+        } catch (IllegalArgumentException e) {
+            return address;
+        }
+    }
 
     private static Set<String> ownAddresses() throws SocketException {
         Set<String> out = new HashSet<>();

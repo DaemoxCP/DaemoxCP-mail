@@ -702,8 +702,10 @@ final class MailboxHandlers {
                     response.put("success", false).put("error", I18n.tr("server.mailbox.staleCopy"));
                     server.audit.logAudit("MAILBOX_PASSWORD_REVEAL_FAILED", ip, "mailbox_id=" + mid + " email=" + mbox.email + " reason=stale");
                 } else if (plain != null) {
-                    response.put("success", true).put("password", plain);
-                    server.audit.logAudit("MAILBOX_PASSWORD_REVEALED", ip, "mailbox_id=" + mid + " email=" + mbox.email);
+                    // The line first: without it the password is not shown.
+                    if (server.audit.logAudit("MAILBOX_PASSWORD_REVEALED", ip, "mailbox_id=" + mid + " email=" + mbox.email))
+                        response.put("success", true).put("password", plain);
+                    else response.put("success", false).put("error", I18n.tr("server.mailbox.notLogged"));
                 }
             }
         } catch (org.json.JSONException e) {

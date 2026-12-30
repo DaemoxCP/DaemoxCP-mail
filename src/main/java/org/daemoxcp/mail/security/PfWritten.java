@@ -185,11 +185,12 @@ final class PfWritten {
                     for (String p : (all.group(1) != null ? all.group(1) : all.group(2)).strip().split("[,\\s]+")) if (!p.isEmpty()) there.add(Integer.parseInt(p));
             }
         if (!there.containsAll(open)) return false;
-        int lists = 0;
+        Set<String> lists = new java.util.HashSet<>();   // SSH's, which has two lines, and the services'
         for (String rule : rules(pfConf)) {
             Matcher m = PORTS.matcher(rule);
             if (!m.matches()) continue;
-            if (++lists > 2) return false;
+            lists.add(m.group(1).strip());
+            if (lists.size() > 2) return false;
             List<String> ports = List.of(m.group(1).strip().split("[,\\s]+"));
             if (!ports.contains("22")) for (String p : ports) if (!p.isEmpty() && !known.contains(Integer.parseInt(p))) return false;
         }

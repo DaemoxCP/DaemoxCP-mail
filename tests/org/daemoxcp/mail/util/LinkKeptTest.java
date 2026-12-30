@@ -89,6 +89,19 @@ public class LinkKeptTest {
                 check("  a link made again later is kept as always", r.success() && Files.isSymbolicLink(rc));
             }
 
+            System.out.println("== the link put back, when the panel's own did not work");
+            Files.deleteIfExists(dir.resolve("reading"));
+            Path late = Files.writeString(dir.resolve("late.sh"), "touch " + dir + "/reading; sleep 2; /usr/sbin/sysrc -f " + rc + " d_enable=YES\n");
+            Thread later = Thread.ofPlatform().start(() -> run("/bin/sh", late.toString()));
+            while (!Files.exists(dir.resolve("reading"))) Thread.sleep(20);
+            Path aside = Files.createSymbolicLink(etc.resolve("aside"), mine);
+            LinkKept.replace(rc, Files.writeString(etc.resolve("the-panels"), "a_enable=\"PANEL\"\n"));
+            LinkKept.giveBack(rc, aside);
+            later.join();
+            check("what a command begun before writes goes in theirs, and the link stays", Files.isSymbolicLink(rc)
+                    && Files.readString(mine).equals("# mine\na_enable=\"YES\"\nd_enable=\"YES\"\n"));
+            Files.writeString(mine, "# mine\na_enable=\"YES\"\n");
+
             System.out.println("== a file that is not root's alone to change");
             Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxrwxrwx"));
             r = run("/usr/sbin/sysrc", "-f", rc.toString(), "a_enable=NO");
@@ -108,6 +121,13 @@ public class LinkKeptTest {
             r = run("/usr/sbin/sysrc", "-f", dir.resolve("app/rc").toString(), "a_enable=YES");
             check("others can change it: the file says what it said, and the command counts as failed: " + r.outputTrim(), !r.success() && r.outputTrim().contains(git + ", on the way")
                     && Files.readString(mine).equals("# mine\na_enable=\"NO\"\n") && mode(mine).equals("rw-r-----"));
+            Files.deleteIfExists(dir.resolve("reading"));
+            Thread minutesLong = Thread.ofPlatform().start(() -> run("/bin/sh", slow.toString()));
+            while (!Files.exists(dir.resolve("reading"))) Thread.sleep(20);
+            Files.writeString(mine, "# mine\na_enable=\"BY HAND\"\n");
+            minutesLong.join();
+            check("  changed by hand while a script runs: what they wrote stays", Files.readString(mine).equals("# mine\na_enable=\"BY HAND\"\n"));
+            Files.writeString(mine, "# mine\na_enable=\"NO\"\n");
             Files.setPosixFilePermissions(git, PosixFilePermissions.fromString("rwxr-xr-x"));
             LinkKept.files = List.of(rc, etc.resolve("main.cf"));
 

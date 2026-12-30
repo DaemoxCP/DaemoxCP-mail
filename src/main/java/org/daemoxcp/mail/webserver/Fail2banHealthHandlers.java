@@ -558,9 +558,9 @@ final class Fail2banHealthHandlers {
         return r;
     }
 
-    /** The rows of the firewall. With ipfw one only: the panel neither turns pf on beside it, nor offers to. */
+    /** The rows of the firewall. With ipfw, and pf off, one only: the panel neither turns pf on beside it, nor offers to. */
     private void pfChecks(JSONArray checks) {
-        if (org.daemoxcp.mail.system.InTheWay.ipfw()) {
+        if (!isPfRunning() && org.daemoxcp.mail.system.InTheWay.ipfw()) {
             checks.put(server.makeCheck("pf-ipfw", I18n.tr("server.pf.checkIpfw"), false, I18n.tr("server.installCheck.ipfw.text"),
                 I18n.tr("server.pf.impactIpfw"), null, null));
             return;

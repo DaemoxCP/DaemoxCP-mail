@@ -55,11 +55,13 @@ final class WebmailHandlers {
             // Generate SSO token using master user (no password needed)
             RoundcubeSsoManager.SsoToken token = server.ssoManager.generateToken(email, clientIp);
 
-            response.put("success", token.success);
-            response.put("sso", token.success);
-            if (token.success) {
-                // Somebody's mail opened by an administrator: it is written, as a password shown is.
-                server.audit.logAudit("MAILBOX_OPENED_BY_ADMINISTRATOR", clientIp, "email=" + email);
+            // Somebody's mail opened by an administrator: it is written, as a password shown is, and without its line it is not opened.
+            boolean written = token.success && server.audit.logAudit("MAILBOX_OPENED_BY_ADMINISTRATOR", clientIp, "email=" + email);
+            response.put("success", written);
+            response.put("sso", written);
+            if (token.success && !written) {
+                response.put("error", I18n.tr("server.mailbox.openNotLogged"));
+            } else if (token.success) {
                 response.put("redirect_url", token.redirectUrl);
                 response.put("expires_at", token.expiresAt);
             } else {

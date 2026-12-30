@@ -37,7 +37,8 @@ public final class LinkKept {
 
     /**
      * One such link: what it says, the file it leads to, or why that one is not written. Of a file whose folder is the link nothing is
-     * replaced: only when it is refused it is here, with no link of its own ({@code to}) and with what it said before the command.
+     * replaced: only when it is refused it is here, with no link of its own ({@code to}) and with what it said before the command; not
+     * for a script or a package, in whose minutes somebody may have changed the file by hand.
      */
     private record Link(Path file, Path to, Path target, String refused, byte[] was) {}
 
@@ -74,7 +75,7 @@ public final class LinkKept {
                 Path to = Files.isSymbolicLink(f) ? Files.readSymbolicLink(f) : null, target = null;
                 String refused = null;
                 try { target = LinkTarget.of(f); } catch (IOException e) { refused = e.getMessage(); }
-                if (to != null || refused != null && !packages) k.links.add(new Link(f, to, target, refused, to != null ? null : Files.readAllBytes(f)));
+                if (to != null || refused != null && !k.late) k.links.add(new Link(f, to, target, refused, to != null ? null : Files.readAllBytes(f)));
             } catch (IOException e) {
                 // taken away in this very instant: there is no link to keep
             }
@@ -92,6 +93,18 @@ public final class LinkKept {
         try {
             Files.move(file, link, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             GIVEN.put(link, System.nanoTime());
+        } finally {
+            k.leave();
+        }
+    }
+
+    /** The link put back in its place, after {@link #replace}: from now on it is kept as before. */
+    public static void giveBack(Path link, Path kept) throws IOException {
+        LinkKept k = new LinkKept();
+        k.take();
+        try {
+            Files.move(kept, link, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            GIVEN.remove(link);
         } finally {
             k.leave();
         }

@@ -32,7 +32,10 @@ import java.util.regex.Pattern;
  *       touched, and an open session goes on in both cases measured on 29/12/2026: pf turned on under it ("flags any": until
  *       1.0.9 plain "keep state" made state only from a connection's first packet, and froze the session of whoever turned pf on
  *       from the server's terminal), and its address banned (its state goes on: without one a ban that closes SSH too would
- *       cut the administrator's own session). "sloppy", because of a session pf did not see begin it does not know the window.
+ *       cut the administrator's own session). "sloppy", because of a session pf did not see begin it does not know the
+ *       window; tcp.opening, because pf takes it for one still beginning, and would forget it after 30 seconds of silence (measured on
+ *       30/12/2026: banned after 45 idle, it was cut); "max", because that line makes a state of any packet. A session that begins
+ *       after pf has a line of its own, the last.
  *       The blocks that concern it (fail2ban, permaban, the panel's lists) stay the same;</li>
  *   <li>mail: 25, 465, 587, 143, 993. For the client ports the panel's country rules
  *       (anchor panel-fw) come first and they decide, as before;</li>
@@ -219,9 +222,12 @@ public final class PfPolicy {
         b.append("pass in inet proto icmp icmp-type { echoreq, unreach, timex, paramprob }\n");
         b.append("pass in inet6 proto icmp6\n");
         b.append("pass in inet proto udp from port 67 to port 68\n\n");
-        b.append("# SSH: sshd's ports, open to everyone as before. A session already open goes on when this file is loaded\n");
-        b.append("# (flags any), and when its address is banned (keep state); sloppy: pf did not see how it began.\n");
-        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" flags any keep state (sloppy)\n\n");
+        b.append("# SSH: sshd's ports, open to everyone as before. The first line is for a session open already when this file is loaded: pf\n");
+        b.append("# did not see how it began (flags any, sloppy), and it goes on, also idle for a day (tcp.opening) and when its\n");
+        b.append("# address is banned (keep state). At most 1000 of them, or packets of no connection would fill pf's memory. The second line\n");
+        b.append("# is for all the others.\n");
+        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" flags any keep state (max 1000, sloppy, tcp.opening 86400)\n");
+        b.append("pass in proto tcp to port ").append(list(p.ssh())).append(" flags S/SA keep state\n\n");
         b.append("# Mail, web (the certificates' HTTP challenge, MTA-STS), webmail, panel.\n");
         b.append("pass in ").append(fam).append("proto tcp to port ").append(list(open)).append(" keep state\n");
         if (cloudflareOnly > 0) {
@@ -395,12 +401,12 @@ public final class PfPolicy {
         return new Ports(ssh, services);
     }
 
-    /** pf has just been turned on from the page: what was open before is closed, with somebody's own rules only on the panel's port. */
+    /** pf has just been turned on, or has begun to close: what was open before is closed, with somebody's own rules only on the panel's port. */
     public static void closeWhatWasOpen() {
         SortedSet<Integer> panel = new TreeSet<>();
         addPort(panel, configValue("panel_port"));
-        if (whose() == Whose.PANELS) PfTurnedOn.closeWhatWasOpen(currentPorts().ssh(), 0);
-        else if (!panel.isEmpty()) PfTurnedOn.closeWhatWasOpen(currentPorts().ssh(), panel.first());
+        if (whose() == Whose.PANELS) PfTurnedOn.closeWhatWasOpen(0);
+        else if (!panel.isEmpty()) PfTurnedOn.closeWhatWasOpen(panel.first());
     }
 
     private static String configValue(String column) {
@@ -493,6 +499,7 @@ public final class PfPolicy {
             return;
         }
         Path backup = replaced.backup();
+        boolean closed = PfConfFile.inForce();
         Shell.Result load = Shell.run(Duration.ofSeconds(30), PfConfFile.pfctl, "-f", PfConfFile.path().toString());
         String rules = Shell.run(Duration.ofSeconds(15), PfConfFile.pfctl, "-sr").output();
         boolean sshOpen = load.success() && ports.ssh().stream().allMatch(p -> letsIn(rules, p));
@@ -514,6 +521,8 @@ public final class PfPolicy {
         LOGGER.info("[PfPolicy] DONE: pf lets in only SSH " + list(ports.ssh()) + ", " + list(open)
                 + (cloudflareOnly > 0 ? ", the panel's port " + cloudflareOnly + " only from Cloudflare's addresses [" + inTable + " ranges]" : "")
                 + ", essential ICMP, IPv6 neighbours and DHCP replies; the rest is dropped. The previous pf.conf is " + backup);
+        // Until now everything passed, also what pf had not seen begin (the installation turns it on with rules that close nothing).
+        if (!closed) closeWhatWasOpen();
     }
 
     /**

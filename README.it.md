@@ -23,7 +23,7 @@ Postfix · Dovecot · Rspamd · ClamAV · Redis® · MySQL · Roundcube · nginx
 
 [English](README.md) · **Italiano**
 
-Scritta: 17 novembre 2026 · Ultima modifica: 29 dicembre 2026
+Scritta: 17 novembre 2026 · Ultima modifica: 30 dicembre 2026
 
 <img src="docs/screenshots/it/home.png" alt="La pagina Home di DaemoxCP Mail: i record DNS che servono al server di posta, col valore attuale e quello atteso" width="900">
 
@@ -576,7 +576,7 @@ di quelli che il pannello legge soltanto o che crea un pacchetto.
 | Dove | Che cosa ci scrive il pannello |
 |---|---|
 | `/etc/rc.conf` | una riga per ogni servizio che fa partire: `postfix_enable`, `dovecot_enable`, `rspamd_enable`, `redis_enable`, `clamav_clamd_enable`, `clamav_freshclam_enable`, `mysql_enable`, `nginx_enable`, `php_fpm_enable`, `fail2ban_enable`, `pf_enable`, `local_unbound_enable` (con `local_unbound_forwarders` e `local_unbound_tls` quando scegli un DNS), `daemoxcp_mail_enable`; gli utenti di Rspamd e di PHP; le quattro righe di sendmail a `NO`; `syslogd_flags="-ss"`, così il registro di sistema non prende niente dalla rete; per l'orologio `ntpd_enable` e `ntpd_sync_on_start`; gli indirizzi del server, solo se li cambi dalle *Impostazioni*. Un'impostazione che tieni in `/etc/rc.conf.local` viene cambiata lì: lo fa `sysrc` |
-| `/etc/pf.conf`, `/etc/pf.anchors/panel-fw.conf` | il file intero, quando non c'è; poi tiene aggiornato quello che ha scritto. Quando la pagina *Fail2ban* accende `pf`, le connessioni aperte in quel momento vengono chiuse, come fa `tcpdrop`, e i programmi le riaprono; quelle SSH continuano. Le regole che sono tue non le accende mai da solo. Se cambi una regola il file è tuo: il pannello non lo tocca più, e lo dice. Gli ultimi dieci che ha sostituito restano lì accanto, `pf.conf.bak.<numero>`; mentre l'installazione ne scrive uno nuovo si chiama `/etc/pf.conf.daemoxcp-new`, finché `pf` non l'ha accettato. Il secondo file contiene le regole della pagina *Firewall* (paesi, indirizzi ammessi e bloccati). Per le tue regole c'è `/etc/pf.conf.local`: vedi [più sotto](#le-tue-regole-del-firewall) |
+| `/etc/pf.conf`, `/etc/pf.anchors/panel-fw.conf` | il file intero, quando non c'è; poi tiene aggiornato quello che ha scritto. Quando la pagina *Fail2ban* accende `pf`, le connessioni aperte in quel momento vengono chiuse, come fa `tcpdrop`, e i programmi le riaprono; le sessioni SSH verso questo server continuano. Le regole che sono tue non le accende mai da solo. Se cambi una regola il file è tuo: il pannello non lo tocca più, e lo dice. Gli ultimi dieci che ha sostituito restano lì accanto, `pf.conf.bak.<numero>`; mentre l'installazione ne scrive uno nuovo si chiama `/etc/pf.conf.daemoxcp-new`, finché `pf` non l'ha accettato. Il secondo file contiene le regole della pagina *Firewall* (paesi, indirizzi ammessi e bloccati). Per le tue regole c'è `/etc/pf.conf.local`: vedi [più sotto](#le-tue-regole-del-firewall) |
 | `/etc/sysctl.conf` | `net.pf.request_maxcount`, solo quando gli elenchi di un paese hanno bisogno di più di quello che c'è. Una riga tua resta, come commento, sopra quella nuova |
 | `/boot/loader.conf` | `pf_load="YES"`, solo quando fai accendere `pf` dalla pagina *Fail2ban* e il suo modulo del kernel non era caricato |
 | `/etc/periodic.conf` | i controlli giornalieri di sendmail, spenti |
