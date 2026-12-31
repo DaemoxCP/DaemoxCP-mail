@@ -22,9 +22,6 @@ public final class EmergencyCode {
     /** The line's action in the activity log. */
     public static final String ACTION = "CONSOLE_CODE_MADE";
 
-    /** Who the log says it was: not a name an administrator can have. */
-    static final String ACTOR = "root@server";
-
     /** What became of the email. FIRST: none, while nobody has ever signed in to this panel. */
     public enum Notice { SENT, NOT_SENT, NO_EMAIL, FIRST }
 
@@ -37,7 +34,7 @@ public final class EmergencyCode {
     public static Given make(AuthStore.Admin admin) {
         String code = LoginCodes.issueConsoleCode(admin);
         Notice notice = tell(admin);
-        Main.mailDatabase.logAuditEvent(ACTION, "127.0.0.1", "admin=" + admin.username() + " email=" + notice.name().toLowerCase(java.util.Locale.ROOT), ACTOR);
+        Main.mailDatabase.logAuditEvent(ACTION, "127.0.0.1", "admin=" + admin.username() + " email=" + notice.name().toLowerCase(java.util.Locale.ROOT), ServerActions.ACTOR);
         return new Given(admin.username(), LoginCodes.grouped(code), notice);
     }
 

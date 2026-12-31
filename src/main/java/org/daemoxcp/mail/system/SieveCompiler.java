@@ -152,8 +152,10 @@ public final class SieveCompiler {
 
     /**
      * Like {@link #compile(Path)}, but the compiled file beside the script is replaced only if it differs from
-     * what the installed sievec makes now: UNCHANGED if it was already that (finding 241). The compiled file is
-     * deterministic.
+     * what the installed sievec makes now, or is not newer than the script: UNCHANGED if it was already right (finding
+     * 241). The compiled file is deterministic. A script written again with the same text (the page's "Regenerate",
+     * until 31/12/2026) made the old compiled file stale for Dovecot, and only comparing the bytes never mended it: an
+     * error in the mail log at every message.
      */
     public static Outcome refresh(Path script) {
         return compile(script, true, List.of());
@@ -192,7 +194,7 @@ public final class SieveCompiler {
                 return notCompiled("sievec saved no binary" + (c.text().isBlank() ? "" : ": " + c.text().strip()));
             // The folder belongs only to root (RootOnlyPath, above): root reads the existing compiled file without
             // following links.
-            if (onlyIfDifferent && Files.isRegularFile(binary, LinkOption.NOFOLLOW_LINKS)
+            if (onlyIfDifferent && newer(binary, s)
                     && Files.size(binary) == cat.out().length && java.util.Arrays.equals(Files.readAllBytes(binary), cat.out()))
                 return new Outcome(Status.UNCHANGED, "");
             install(binary, cat.out(), like);
@@ -242,6 +244,12 @@ public final class SieveCompiler {
     }
 
     // ===================== The pieces =====================
+
+    /** Is there a real compiled file, strictly newer than its script, as Pigeonhole wants it? */
+    static boolean newer(Path binary, Path script) throws IOException {
+        return Files.isRegularFile(binary, LinkOption.NOFOLLOW_LINKS)
+                && Files.getLastModifiedTime(binary, LinkOption.NOFOLLOW_LINKS).compareTo(Files.getLastModifiedTime(script, LinkOption.NOFOLLOW_LINKS)) > 0;
+    }
 
     /** name.sieve -> name.svbin in the same folder, as Pigeonhole looks for it; null if it is not a .sieve. Pure. */
     static Path binaryFor(Path script) {

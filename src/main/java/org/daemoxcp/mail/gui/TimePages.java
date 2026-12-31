@@ -2,6 +2,7 @@ package org.daemoxcp.mail.gui;
 
 import com.googlecode.lanterna.gui2.MultiWindowTextGUI;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.security.ServerActions;
 import org.daemoxcp.mail.system.DnsChoice;
 import org.daemoxcp.mail.system.DnsSetup;
 import org.daemoxcp.mail.system.SystemTimeZone;
@@ -60,7 +61,9 @@ public final class TimePages {
         String zone = ZoneList.choose(gui, SystemTimeZone.current(), was -> MenuPages.write(gui, title, I18n.tr("console.tz.ask"), was));
         if (zone == null) return false;
         if (zone.equals(SystemTimeZone.current())) return true;
+        String before = SystemTimeZone.current();
         TimeSetup.Change c = MenuPages.wait(gui, title, I18n.tr("console.time.setting"), say -> TimeSetup.setZone(zone));
+        if (c.not() == null) ServerActions.wrote("SERVER_TIME_ZONE", before + " -> " + zone);
         MenuPages.say(gui, title, c.not() != null ? c.not() : I18n.tr("console.time.set", Map.of("zone", zone, "now", TimeSetup.clockNow()))
                 + (c.off().isEmpty() ? "" : "\n\n" + c.warning()));
         return c.not() == null;
@@ -74,6 +77,7 @@ public final class TimePages {
         }
         if (!MenuPages.ask(gui, title, I18n.tr("console.time.clock.why"), I18n.tr("console.time.clock.turn"))) return false;
         String why = MenuPages.wait(gui, title, I18n.tr("console.time.clock.turning"), say -> TimeSetup.keepClock());
+        if (why == null) ServerActions.wrote("SERVER_CLOCK", "ntpd on");
         MenuPages.say(gui, title, why != null ? why : I18n.tr("console.time.clock.on"));
         return why == null;
     }
@@ -101,6 +105,7 @@ public final class TimePages {
             }
             if (!MenuPages.ask(gui, title, I18n.tr("console.dns.sure", Map.of("dns", DnsSetup.line(want), "why", DnsSetup.why(want))), I18n.tr("console.dns.set"))) continue;
             DnsSetup.Outcome o = MenuPages.wait(gui, title, I18n.tr("dns.step.checking"), say -> DnsSetup.change(want, say));
+            ServerActions.wrote(o.done() ? "SERVER_DNS" : "SERVER_DNS_NOT_CHANGED", now + " -> " + (o.done() ? DnsSetup.now() : want));
             Page p = new Page(title).on(gui).gap().text(o.text(), o.done() ? Page.Look.DONE : Page.Look.BAD).gap();
             for (DnsSetup.Check k : o.checks())
                 p.text(switch (k.state()) { case OK -> "\u2713 "; case NOTE -> "! "; case BAD -> "\u2717 "; } + k.text(), k.state() == DnsSetup.State.BAD ? Page.Look.BAD : Page.Look.PLAIN);

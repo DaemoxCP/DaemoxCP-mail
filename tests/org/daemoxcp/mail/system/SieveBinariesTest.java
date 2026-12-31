@@ -135,6 +135,20 @@ public class SieveBinariesTest {
         }
         check("the " + places + " places that look at Postfix's maps after pkg do it too", places >= 3 && without == 0);
 
+        System.out.println("\n== 6. Whoever writes Dovecot's configuration again");
+        // The rule that moves spam is written with it: its compiled file would be the older one, and Dovecot wants it newer
+        List<String> who = new ArrayList<>(), forget = new ArrayList<>();
+        try (var s = Files.list(src)) {
+            for (Path p : s.filter(x -> x.toString().endsWith(".java")).toList()) {
+                String t = Files.readString(p);
+                int at = t.indexOf(".scriptFragment()");
+                if (at < 0) continue;
+                who.add(p.getFileName().toString());
+                if (t.indexOf("SieveBinaries.refreshNow()", at) < 0) forget.add(p.getFileName().toString());
+            }
+        }
+        check("compiles the rules after it: " + who + (forget.isEmpty() ? "" : ", NOT " + forget), who.size() >= 2 && forget.isEmpty());
+
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");
         System.exit(failed == 0 ? 0 : 1);
     }

@@ -2,6 +2,7 @@ package org.daemoxcp.mail.gui;
 
 import com.googlecode.lanterna.gui2.*;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
+import org.daemoxcp.mail.security.ServerActions;
 import org.daemoxcp.mail.i18n.I18n;
 import org.daemoxcp.mail.security.PemTls;
 import org.daemoxcp.mail.sqli.dataBaseManager;
@@ -303,7 +304,20 @@ public class ModifyData implements GuidedSetup.Form {
     }
 
     private boolean saveDataToDatabase() {
-        return database_manager.update_panel_config(panelHost.getText(), panelPort.getText(), resolvedCert, resolvedKey,
-                resolvedChain, sessionsPrefix);
+        String oldHost = "", oldPort = "", oldCert = "";
+        try (java.sql.ResultSet r = database_manager.get_data_config()) {
+            if (r.next()) {
+                oldHost = r.getString("panel_host");
+                oldPort = r.getString("panel_port");
+                oldCert = r.getString("panel_ssl_cert");
+            }
+        } catch (java.sql.SQLException e) {
+            // the line will say what is there now, from "none"
+        }
+        if (!database_manager.update_panel_config(panelHost.getText(), panelPort.getText(), resolvedCert, resolvedKey,
+                resolvedChain, sessionsPrefix)) return false;
+        ServerActions.wrote("PANEL_SETTINGS", ServerActions.changes("name", oldHost, panelHost.getText(), "port", oldPort, panelPort.getText(),
+                "certificate!", oldCert, resolvedCert));
+        return true;
     }
 }

@@ -80,7 +80,7 @@ public class Fail2banClientTest {
     static void theSource() throws Exception {
         System.out.println("\n== 1. fail2ban-client runs only in Fail2banClient");
         Pattern run = Pattern.compile(
-                "\\brun\\s*\\([^;]*?(?:\"(?:/usr/local/bin/)?fail2ban-client\"|Fail2banClient\\.PATH)", Pattern.DOTALL);
+                "\\brun\\s*\\([^;]*?(?:\"(?:/usr/local/bin/)?fail2ban-client[\" ]|Fail2banClient\\.PATH)", Pattern.DOTALL);
         List<String> found = new ArrayList<>();
         int files = 0;
         try (Stream<Path> all = Files.walk(Path.of("src/main/java"))) {
@@ -102,6 +102,8 @@ public class Fail2banClientTest {
                 run.matcher("Fail2banHealthHandlers.run(5, \"/usr/local/bin/fail2ban-client\", \"status\");").find());
         check("  it finds Fail2banClient.PATH given to Shell.run",
                 run.matcher("Shell.run(LIMIT, Fail2banClient.PATH, \"ping\");").find());
+        check("  it finds a shell line that starts it",
+                run.matcher("run(\"sh\", \"-c\", \"fail2ban-client get \\\"$1\\\" logpath 2>/dev/null\", \"sh\", name);").find());
         check("  it leaves Fail2banClient.run and the checks that it is installed",
                 !run.matcher("Fail2banClient.run(LONG, \"reload\"); Shell.resolve(\"fail2ban-client\");").find());
     }

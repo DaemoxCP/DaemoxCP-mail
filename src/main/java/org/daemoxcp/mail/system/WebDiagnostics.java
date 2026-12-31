@@ -201,7 +201,7 @@ public class WebDiagnostics {
         // Conversely, a jail called "nginx-something" but pointed elsewhere would have passed
         // as good. The name of a thing is not the thing: now fail2ban is asked WHICH FILES
         // each jail watches.
-        RunResult f2b = run("sh", "-c", "fail2ban-client status 2>/dev/null");
+        RunResult f2b = fail2ban("status");
         if (f2b.code == 0) {
             r.put("fail2banRead", true).put("jail", f2b.output.trim());
 
@@ -217,7 +217,7 @@ public class WebDiagnostics {
             boolean watchNginx = false;
             boolean allRead = true;
             for (String name : names) {
-                RunResult lp = run("sh", "-c", "fail2ban-client get \"$1\" logpath 2>/dev/null", "sh", name);
+                RunResult lp = fail2ban("get", name, "logpath");
                 if (lp.code != 0) { allRead = false; continue; }
                 boolean onNginx = lp.output.contains("/nginx/") || lp.output.contains("nginx-");
                 if (onNginx) watchNginx = true;
@@ -227,14 +227,14 @@ public class WebDiagnostics {
                 // <property>"), so we go through there. A jail can have several actions and
                 // each its own port.
                 String actions = "";
-                RunResult ac = run("sh", "-c", "fail2ban-client get \"$1\" actions 2>/dev/null", "sh", name);
+                RunResult ac = fail2ban("get", name, "actions");
                 if (ac.code == 0) actions = ac.output.trim();
                 java.util.LinkedHashSet<String> ports = new java.util.LinkedHashSet<>();
                 boolean readPorts = false;
                 for (String az : actions.replaceAll("(?s).*?:", "").split(",")) {
                     String a = az.trim();
                     if (a.isEmpty()) continue;
-                    RunResult pr = run("sh", "-c", "fail2ban-client get \"$1\" action \"$2\" port 2>/dev/null", "sh", name, a);
+                    RunResult pr = fail2ban("get", name, "action", a, "port");
                     if (pr.code != 0) continue;
                     String v = pr.output.trim();
                     if (!v.isEmpty() && !v.toLowerCase(Locale.ROOT).contains("not ")) {
@@ -330,6 +330,12 @@ public class WebDiagnostics {
      */
     private static RunResult run(String... cmd) {
         Shell.Result r = Shell.run(Shell.SERVICE_LIMIT, cmd);
+        return new RunResult(r.exitCode(), r.output());
+    }
+
+    /** What fail2ban answers: all its questions go through one place, where they cost one program together. */
+    private static RunResult fail2ban(String... words) {
+        Shell.Result r = org.daemoxcp.mail.security.Fail2banClient.run(Shell.DEFAULT_TIMEOUT, words);
         return new RunResult(r.exitCode(), r.output());
     }
 }

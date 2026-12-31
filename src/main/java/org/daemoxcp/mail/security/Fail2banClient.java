@@ -49,6 +49,9 @@ import java.util.regex.Pattern;
  * an unban, a failure found, a reload, a jail started or stopped: each one writes a line), and no command that changes
  * something ran here. The page's cards ask the same reads a few seconds apart: of about 113 fail2ban-client at the
  * page's opening, 49 were different, and with the panel just started the page took 30 seconds.
+ *
+ * <p>And the reads are asked in one conversation ({@link Fail2banConversation}, 31/12/2026): one program for all of them
+ * instead of one each. What it cannot answer is asked as above.
  */
 public final class Fail2banClient {
 
@@ -73,6 +76,13 @@ public final class Fail2banClient {
      * fail2ban-client's own version: counted as a change, it threw away every answer kept at each health report.
      */
     static final Set<String> READS = Set.of("status", "get", "ping", "version", "banned", "--version");
+    /**
+     * What only looks at the files, or at nothing: it changes nothing, so the answers kept stay good; its own answer is never
+     * kept, because the files change without a line in fail2ban's log. Until 31/12/2026 each {@code -d} threw every answer away.
+     */
+    static final Set<String> LOOKS = Set.of("-d", "--dp", "-t", "--str2sec");
+    /** The reads in one conversation; tests that count the programs turn it off. */
+    static boolean conversation = true;
     /** The reads under way, by program and arguments. */
     private static final ConcurrentHashMap<String, CompletableFuture<Shell.Result>> ASKING = new ConcurrentHashMap<>();
 
@@ -118,6 +128,7 @@ public final class Fail2banClient {
      * and leaves it while it waits to try again.
      */
     public static Shell.Result run(Duration limit, String... args) {
+        if (args.length > 0 && LOOKS.contains(args[0])) return runOwn(limit, args);
         if (args.length == 0 || !READS.contains(args[0])) {
             changed();
             try {
@@ -146,7 +157,8 @@ public final class Fail2banClient {
             }
         }
         try {
-            Shell.Result r = runOwn(limit, args);
+            Shell.Result r = conversation && !args[0].startsWith("-") ? Fail2banConversation.ask(limit, command, args) : null;
+            if (r == null) r = runOwn(limit, args);
             if (r.success()) keep(key, new Answer(r, state, now));
             mine.complete(r);
             return r;

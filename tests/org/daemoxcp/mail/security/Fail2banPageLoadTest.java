@@ -44,6 +44,8 @@ public class Fail2banPageLoadTest {
         // fail2ban's socket and log of the test's own: the real ones change while it runs
         Fail2banClient.socket = Files.writeString(base.resolve("fail2ban.sock"), "");
         Fail2banClient.log = Files.writeString(base.resolve("fail2ban.log"), "");
+        // Here each question has a program of its own, as when the conversation cannot be had (Fail2banConversationTest)
+        Fail2banClient.conversation = false;
         try {
             places(base);
             sharedReads(base);
@@ -180,6 +182,14 @@ public class Fail2banPageLoadTest {
         Fail2banClient.run(LIMIT, "status", "no-jail");
         check("an answer that failed is not given again: two fail2ban-client (" + starts(log, "status no-jail") + ")",
                 starts(log, "status no-jail") == 2);
+        Fail2banClient.command = new String[] {"/bin/sh", slowFake(base, "looks.sh", log).toString()};
+        Fail2banClient.run(LIMIT, "status", "kept-jail");
+        for (String look : List.of("-d", "--dp", "-t")) Fail2banClient.run(LIMIT, look);
+        Fail2banClient.run(LIMIT, "status", "kept-jail");
+        check("looking at the files (-d, --dp, -t) leaves the answers kept (" + starts(log, "status kept-jail") + ")",
+                starts(log, "status kept-jail") == 1);
+        Fail2banClient.run(LIMIT, "-d");
+        check("  and its own is asked anew each time (" + starts(log, "-d") + ")", starts(log, "-d") == 2);
         check("only reads are shared: status, get, ping, version, banned, --version",
                 Fail2banClient.READS.equals(Set.of("status", "get", "ping", "version", "banned", "--version")));
     }
@@ -263,6 +273,7 @@ public class Fail2banPageLoadTest {
         System.out.println("\n== 4. The sources ==");
         String handlers = source("webserver/Fail2banHandlers.java");
         String liveAll = handlers.substring(handlers.indexOf("\"live_state_all\".equals(action)"));
+        check("the page's wait for a jail is longer than the one the jail gives itself (45 s)", liveAll.contains("f.get(50, java.util.concurrent.TimeUnit.SECONDS)"));
         liveAll = liveAll.substring(0, liveAll.indexOf("response.put(\"jails\", arr);"));
         check("the live state of every jail reads the light list of jails", liveAll.contains("getJailList()")
                 && !liveAll.contains("getStatus()"));

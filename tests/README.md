@@ -1635,7 +1635,9 @@ replaces them (MySQL flavor only); the protected dependencies used as they are; 
 named; where Postfix delivers with LMTP; before against after (a failed test, a port lost or new, a Sieve extension
 gone, a test not run, the password process back to root); the probes against servers on this machine: IMAP on TLS
 only with the pinned certificate, EXAMINE and never SELECT, the password quoted; LMTP never reaching DATA; ManageSieve;
-the authentication socket that greets, the silent one and the missing one. On the VM.
+the authentication socket that greets, the silent one and the missing one; and the configuration's way back, with links to
+somebody's own file and folder, and with Dovecot's folder itself a link: names, texts, owners and permissions of before, what
+is behind the links too. On the VM.
 
 **JobJournalTest** — the jobs' log on disk (`JobJournal`, finding 196): one file per job in
 `/var/db/daemoxcp-mail/jobs` (here a temporary folder), that survives a restart of the panel or of the server and is
@@ -3326,3 +3328,27 @@ then a rotation for real with an nginx of the test's own, and the visit after it
 pkg's repositories as pkg makes them, also where the panel had left them closed. As root on the VM, with nginx.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.NginxLogsTest
+
+**Fail2banConversationTest** (31/12/2026) — the questions the Fail2ban page asks, all to one `fail2ban-client -i` instead of a
+program each (`Fail2banConversation`): 91 questions answered as 91 programs do, one by one, and in a fifth of the time at most; a
+jail that is not there, words that are not plain, a question past its limit; fail2ban stopped under it, said at once and not at
+the end of the limit, and started again (with `-De2e.vm=yes` the real one too, for some seconds); many asked at
+once; the program ends when idle, when old, and when the panel is killed; nothing of it in fail2ban's log. As root on the VM,
+with fail2ban on. **Fail2banPageLoadTest** says how many programs one opening of the page starts.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banConversationTest
+
+**DovecotRefusedTest** (31/12/2026) — a new configuration of Dovecot that is not good: refused by Dovecot, a disk that is full, a
+command that fails, a file or the whole conf.d that is a link to somebody's own. Each time the configuration of before is back
+whole, with and without `set -e` around the piece, and a file that never changed was not written again; one that cannot be given
+back is said, with where its copy is; with no copy possible nothing is changed. **SetETest**: in the scripts with `set -e`, no
+`X=$(a command that can say no)` that would end the script in silence.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.DovecotRefusedTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.SetETest
+
+**ServerActionsTest** (31/12/2026) — what is changed from the terminal menu is in the activity log: the line says what changed, with no
+address, certificate or password in it, and every window of the menu that saves writes one (looked for in the sources).
+TerminalMenuTest reads one back from the test's MySQL, and from the log's file.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.ServerActionsTest
