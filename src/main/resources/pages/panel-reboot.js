@@ -74,7 +74,7 @@ function panelRebootRefresh() {
         // which says that the server has been restarted (as in DaemoxCP Web; until 31/12/2026 only the page that had
         // scheduled it did, the others went to a sign-in that spoke of an ended session).
         if (r && r.success && r.scheduled && r.at && !panelReboot.poll) {
-            panelReboot.at = r.at;
+            panelReboot.at = panelRebootAt(r);
             panelReboot.sawDown = false;
             panelRebootWatch();
         }
@@ -208,7 +208,8 @@ function panelRebootCancel() {
 // not happen.
 // A page that slept meanwhile (a closed laptop, a hidden tab) finds the server back without having seen it down: long after
 // the time a lost session is not the shutdown's any more, and it goes to the sign-in too. One cancelled or moved from
-// another page: a minute and a half after the time (a server that shuts down may answer so for a moment) it is over here too.
+// another page: asked every 30 seconds before the time; once it has come, over after a minute and a half (a server that
+// shuts down may answer so for a moment).
 function panelRebootWaiting() {
     var box = document.getElementById('panelRebootBanner');
     var line = panelRebootEl('div', 'alert alert-warning mb-0', t('rb.waiting'));
@@ -218,13 +219,35 @@ function panelRebootWaiting() {
     if (body) body.replaceChildren(panelRebootEl('p', 'mb-0', t('rb.waiting')));
 }
 
+// The restart's time by this browser's clock, which may be minutes away from the server's: what is counted here starts from it.
+function panelRebootAt(r) {
+    return r.now ? Date.now() + (r.at - r.now) : r.at;
+}
+
+// The one that was followed is no more: the strip is read again, and follows the new one if there is one.
+function panelRebootAgain() {
+    clearInterval(panelReboot.poll);
+    panelReboot.poll = null;
+    window.panelRebootPending = false;
+    panelRebootRefresh();
+}
+
 function panelRebootWatch() {
     if (panelReboot.poll) clearInterval(panelReboot.poll);
+    panelReboot.asked = Date.now();
     panelReboot.poll = panelRepeat(function () {
-        if (Date.now() < panelReboot.at) return;
+        var early = Date.now() < panelReboot.at;
+        if (early && Date.now() - panelReboot.asked < 30000) return;
+        panelReboot.asked = Date.now();
         // From here a lost session is the restart's, not a reason to leave at once (head.html reads this).
-        window.panelRebootPending = true;
+        if (!early) window.panelRebootPending = true;
         panelRebootApi('reboot_state').then(function (r) {
+            if (!panelReboot.poll) return;
+            var known = r && r.success && !r.scheduledUnknown, on = known && r.scheduled && r.at;
+            if (early) {
+                if (known && (!r.scheduled || (on && Math.abs(panelRebootAt(r) - panelReboot.at) > 30000))) panelRebootAgain();
+                return;
+            }
             if (r && r.network) {
                 panelReboot.sawDown = true;
                 panelRebootWaiting();
@@ -235,15 +258,10 @@ function panelRebootWatch() {
                 } else {
                     panelRebootWaiting();
                 }
-            } else if (r && r.success && r.scheduled && r.at > Date.now()) {
-                panelReboot.at = r.at;
-                window.panelRebootPending = false;
-                panelRebootRefresh();
-            } else if (Date.now() > panelReboot.at + (r && r.success && !r.scheduled ? 1.5 : 10) * 60000) {
-                clearInterval(panelReboot.poll);
-                panelReboot.poll = null;
-                window.panelRebootPending = false;
-                panelRebootRefresh();
+            } else if (on && panelRebootAt(r) > Date.now()) {
+                panelRebootAgain();
+            } else if (Date.now() > panelReboot.at + (known && !r.scheduled ? 1.5 : 10) * 60000) {
+                panelRebootAgain();
             }
         });
     }, 5000);

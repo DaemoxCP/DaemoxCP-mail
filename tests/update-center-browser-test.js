@@ -123,7 +123,7 @@ function replies(o, st) {
             others: st.plainDone ? [] : [{ name: 'libX11', installed: '1.8.12,1', available: '1.8.14,1' }, { name: 'brotli', installed: '1.1.0,1', available: '1.2.1,1' }] },
         branch_status: { success: true, branch: 'quarterly', explanation: 'Quarterly.', changeable: true, destination: ['latest'], panelOwnedFile: false, repository: [] },
         reboot_state: Object.assign({ success: true, state: o.reboot || 'needed', installedKernel: '15.1-RELEASE-p5', runningKernel: '15.1-RELEASE',
-            scheduled: !!o.scheduled && !st.cancelled }, o.rebootAt && !st.cancelled ? { at: o.rebootAt } : {}),
+            scheduled: !!o.scheduled && !st.cancelled }, o.rebootAt && !st.cancelled ? { at: o.rebootAt, now: Date.now() - (o.behind || 0) } : {}),
         reboot_preview: o.busy
             ? { success: false, busy: 'Package update (dovecot), started 2 minutes ago',
                 error: 'Still running: Package update (dovecot), started 2 minutes ago. A restart now would stop it halfway.' }
@@ -683,7 +683,36 @@ let slowReads = null;
         const { p, o } = await follow(1000);
         o.rebootAt = Date.now() + 15 * 60000;
         check('moved from another page: this one follows the new time', await p.waitForFunction(at => window.panelRebootPending === false
-            && panelReboot.at === at && document.body.classList.contains('panel-restart-locked'), o.rebootAt, { timeout: 8000 }).then(() => true, () => false));
+            && Math.abs(panelReboot.at - at) < 2000 && document.body.classList.contains('panel-restart-locked'), o.rebootAt, { timeout: 8000 }).then(() => true, () => false));
+        await p.close();
+    })(), (async () => {
+        // This browser's clock 5 minutes ahead of the server's: the server says its own time with the restart's
+        const o = { scheduled: true, rebootAt: Date.now() - 5 * 60000 - 1000, behind: 5 * 60000, noPatches: true, fast: true };
+        const { page: p } = await open(ctx, 'home', 'en', o);
+        await p.waitForFunction(() => window.panelRebootPending === true, null, { timeout: 10000 });
+        o.scheduled = false;
+        await p.waitForTimeout(1500);
+        check('the browser\'s clock 5 minutes ahead: not taken for cancelled', await p.evaluate(() => window.panelRebootPending === true && !!panelReboot.poll));
+        o.panelIs = 'signed out';
+        await p.waitForTimeout(1500);
+        check('  nor for over: it waits', new URL(p.url()).pathname === '/home');
+        await p.close();
+    })(), (async () => {
+        // Before its time, looked at every 30 seconds
+        const o = { scheduled: true, rebootAt: Date.now() + 15 * 60000, noPatches: true, fast: true };
+        const { page: p, calls } = await open(ctx, 'home', 'en', o);
+        await p.waitForFunction(() => document.body.classList.contains('panel-restart-locked') && !!panelReboot.poll, null, { timeout: 10000 });
+        const asks = () => calls.filter(c => c.action === 'reboot_state').length, first = asks();
+        await p.waitForTimeout(1500);
+        check('before the time: not asked at every turn', asks() === first);
+        o.rebootAt = Date.now() + 5 * 60000;
+        await p.evaluate(() => { panelReboot.asked = 0; panelReboot.was = panelReboot.at; });
+        check('  brought forward from another page: the new time', await p.waitForFunction(() => panelReboot.was - panelReboot.at > 9 * 60000 && !!panelReboot.poll,
+            null, { timeout: 8000 }).then(() => true, () => false));
+        o.scheduled = false;
+        await p.evaluate(() => { panelReboot.asked = 0; });
+        check('  cancelled from another page: free again, long before the time', await p.waitForFunction(() => !panelReboot.poll
+            && !document.body.classList.contains('panel-restart-locked'), null, { timeout: 8000 }).then(() => true, () => false));
         await p.close();
     })(), (async () => {
         const f = await open(ctx, 'updates', 'en', { noPatches: true, fast: true, reboot: 'none', silent: 'panel_update_status' });

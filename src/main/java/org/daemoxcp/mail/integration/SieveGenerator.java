@@ -23,7 +23,6 @@ public class SieveGenerator {
     public static final String SIEVE_DIR = "/var/mail/sieve";
     /** The panel's rules file in every domain/name folder: Dovecot runs it before those of the mailbox. */
     public static final String SCRIPT = ".dovecot.sieve";
-    private static final String GLOBAL_SIEVE = "/usr/local/etc/dovecot/sieve/global.sieve";
 
     /**
      * The first line of every panel script (date is needed by currentdate, in the auto-reply; mailbox by

@@ -111,11 +111,18 @@ public final class DovecotConfig {
         return FOLDER_COPY.replace("__WRITTEN__", String.join(" ", written()));
     }
 
-    /** Every file the panel writes in Dovecot's folder, of both formats: read from what writes them, so that none is forgotten. */
+    /**
+     * Every file the panel writes in Dovecot's folder: those of both formats, read from what writes them so that none is forgotten; what
+     * is written elsewhere, the learning of the spam (its lines are of 2.4: left behind a link, 2.3 would not start) and the panel's own
+     * mailbox user; and the compiled copies of the rules. DovecotRefusedTest looks for the others in the sources.
+     */
     static java.util.Set<String> written() {
         java.util.Set<String> out = new java.util.TreeSet<>();
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^ *(?:cat >|mv \"[^\"]+\") \"\\$DOVECOT_ETC/([A-Za-z0-9._/-]+)\"").matcher(config23() + "\n" + config24());
         while (m.find()) out.add(m.group(1));
+        out.addAll(java.util.List.of("conf.d/" + org.daemoxcp.mail.system.SpamLearning.CONF_NAME, org.daemoxcp.mail.system.SpamLearning.SPAM_SCRIPT_IN_ETC,
+                org.daemoxcp.mail.system.SpamLearning.HAM_SCRIPT_IN_ETC, "master-users"));
+        for (String f : java.util.List.copyOf(out)) if (f.endsWith(".sieve")) out.add(f.substring(0, f.length() - ".sieve".length()) + ".svbin");
         return out;
     }
 

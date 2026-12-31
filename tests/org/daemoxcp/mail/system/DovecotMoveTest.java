@@ -195,6 +195,10 @@ public class DovecotMoveTest {
         Files.writeString(real.resolve("conf.d/10-ssl.conf"), "ssl of 2.4\n");
         Files.writeString(real.resolve("conf.d/10-new.conf"), "new\n");
         Files.writeString(ownFolder.resolve(rule), "of 2.4\n");
+        // The learning of the spam, which the move writes after the configuration: 2.3 does not know its lines
+        for (String f : List.of(SpamLearning.SPAM_SCRIPT_IN_ETC, SpamLearning.HAM_SCRIPT_IN_ETC))
+            for (String n : List.of(Path.of(f).getFileName().toString(), Path.of(f).getFileName().toString().replace(".sieve", ".svbin")))
+                Files.writeString(ownFolder.resolve(n), "of 2.4\n");
         // Meanwhile, in their own folder: a certificate renewed, a file more
         Files.writeString(ownFolder.resolve("certificate"), "renewed\n");
         Files.writeString(ownFolder.resolve("another"), "theirs\n");
@@ -206,6 +210,9 @@ public class DovecotMoveTest {
         check("  every file, permission and link as before, and what is behind the links", after.equals(before) && Files.isSymbolicLink(real.resolve(folder)));
         check("  what is not the panel's in their folder is as they left it", Files.readString(ownFolder.resolve("certificate")).equals("renewed\n")
                 && Files.readString(ownFolder.resolve("another")).equals("theirs\n") && Files.isSymbolicLink(ownFolder.resolve("nowhere")) && Files.isSymbolicLink(ownFolder.resolve("again")));
+        try (var s = Files.list(ownFolder)) {
+            check("  what the move wrote anew in their folder is gone", s.noneMatch(p -> p.getFileName().toString().startsWith("learn-")));
+        }
         check("  and nothing of it was copied", Files.exists(backup.resolve("etc.linked").resolve(folder).resolve(rule)) && !Files.exists(backup.resolve("etc.linked").resolve(folder).resolve("certificate")));
         check("  the folder itself is what it was", Files.isSymbolicLink(dovecot) == linked);
         check("  the 2.4 configuration is kept, to be read", Files.readString(backup.resolve("etc-2.4-refused/dovecot.conf")).equals("2.4\n")

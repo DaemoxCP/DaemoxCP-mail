@@ -48,6 +48,17 @@ public class DovecotRefusedTest {
         for (DovecotConfig.FileConf f : DovecotConfig.file24()) wanted.add(f.path());
         java.util.regex.Matcher any = java.util.regex.Pattern.compile("(?:>|mv) *\"\\$DOVECOT_ETC/([^\"]+)\"").matcher(DovecotConfig.fromPanelConfig().scriptFragment());
         while (any.find()) wanted.add(any.group(1));
+        // And what other classes write there: named in the sources
+        java.util.regex.Pattern named = java.util.regex.Pattern.compile("\"(?:/usr/local/etc/dovecot/)?(?:(?:conf\\.d/)?([0-9]{2}-[a-z-]+\\.conf|[a-z-]+\\.conf\\.ext)|(sieve/[a-z-]+\\.sieve)|(master-users))\"");
+        try (var s = Files.walk(Path.of("src/main/java"))) {
+            for (Path p : s.filter(x -> x.toString().endsWith(".java")).toList()) {
+                java.util.regex.Matcher n = named.matcher(Files.readString(p));
+                while (n.find()) wanted.add(n.group(1) != null ? "conf.d/" + n.group(1) : n.group(2) != null ? n.group(2) : n.group(3));
+            }
+        }
+        java.util.Set<String> forgotten = new java.util.TreeSet<>(wanted);
+        forgotten.removeAll(written);
+        check("  none is forgotten: " + forgotten, forgotten.isEmpty() && wanted.contains("conf.d/16-learn-from-users.conf") && wanted.contains("master-users"));
         check("every file the panel writes is among the ones kept from behind a link (" + written.size() + ")", written.size() > 10 && written.containsAll(wanted));
         Path base = Files.createTempDirectory(Path.of("/var/tmp"), "dovecot-refused-");
         try {
