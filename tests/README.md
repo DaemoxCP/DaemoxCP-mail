@@ -3326,3 +3326,25 @@ then a rotation for real with an nginx of the test's own, and the visit after it
 pkg's repositories as pkg makes them, also where the panel had left them closed. As root on the VM, with nginx.
 
     java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.NginxLogsTest
+
+**Fail2banConversationTest** (31/12/2026) — the questions the Fail2ban page asks, all to one `fail2ban-client -i` instead of a
+program each (`Fail2banConversation`): 91 questions answered as 91 programs do, one by one, and in a hundredth of the time; a
+jail that is not there, words that are not plain, a question past its limit, fail2ban stopped and started again; many asked at
+once; the program ends when idle, when old, and when the panel is killed; nothing of it in fail2ban's log. As root on the VM,
+with fail2ban on. **Fail2banPageLoadTest** says how many programs one opening of the page starts.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.Fail2banConversationTest
+
+**DovecotRefusedTest** (31/12/2026) — a new configuration of Dovecot that is not good: refused by Dovecot, a disk that is full, a
+command that fails, a file that is a link to somebody's own. Each time the configuration of before is back whole, with and
+without `set -e` around the piece; with no copy possible nothing is changed. **SetETest**: in the scripts with `set -e`, no
+`X=$(a command that can say no)` that would end the script in silence.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.DovecotRefusedTest
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.scripts.SetETest
+
+**ServerActionsTest** (31/12/2026) — what is changed from the terminal menu is in the activity log: the line says what changed, with no
+address, certificate or password in it, and every window of the menu that saves writes one (looked for in the sources).
+TerminalMenuTest reads one back from the test's MySQL.
+
+    java -cp "tests:target/daemoxcp-mail.jar" org.daemoxcp.mail.security.ServerActionsTest

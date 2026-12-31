@@ -231,7 +231,9 @@ final class RequestFilters {
                     || "0:0:0:0:0:0:0:1".equals(HostCheck.literalIp(name));
         }
         if (HostCheck.allowed(host, configured)) return true;
-        SSLMailServer.LOGGER.warning(HostCheck.why(host, configured));
+        // INFO: what a request did, not what is wrong with the panel. The update program goes back at every WARNING of a
+        // start, and a scanner's request in those seconds is no reason to (31/12/2026; DaemoxCP Web does so since 23/12).
+        SSLMailServer.LOGGER.info(HostCheck.why(host, configured));
         return false;
     }
 

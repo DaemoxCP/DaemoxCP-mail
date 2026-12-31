@@ -438,7 +438,7 @@ public class Main {
     }
 
     /** For the check of the installation, which also looks at the administrators: before the installation there are none. */
-    static void connectIfInstalled() {
+    public static void connectIfInstalled() {
         if (!org.daemoxcp.mail.system.ReinstallJob.mailServerHere(dbManager.isServiceInstalled("postfix"))) return;
         // One that is off is known at once: the driver tries again for four seconds, twice for each page of the menu, which
         // stayed empty meanwhile (29/12/2026).
