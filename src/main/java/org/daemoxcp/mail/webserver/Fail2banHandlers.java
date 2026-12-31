@@ -173,8 +173,7 @@ final class Fail2banHandlers {
 
                 } else if ("live_state_all".equals(action)) {
                     // For ALL the active jails: the live state of each one, the jails and the six fail2ban-client
-                    // get of each asked together. Every fail2ban-client waits for its place (Fail2banClient.PARALLEL),
-                    // since fail2ban answers one at a time: all together, most were refused and tried again later.
+                    // get of each asked together, in one conversation with fail2ban-client (Fail2banConversation).
                     // The list of jails is the light one: the full status asked four more things of every jail and
                     // read the log, for a list of names.
                     Fail2banManager.Fail2banStatus overall = server.fail2banManager.getJailList();
@@ -190,7 +189,7 @@ final class Fail2banHandlers {
                                 I18n.withCurrentSupplier(() -> server.fail2banManager.liveState.getJailLiveState(jail)), exec));
                         }
                         for (var f : futures) {
-                            Fail2banManager.JailLiveState s = f.get(20, java.util.concurrent.TimeUnit.SECONDS);
+                            Fail2banManager.JailLiveState s = f.get(50, java.util.concurrent.TimeUnit.SECONDS); // after the 45 each jail gives itself, with its own error
                             JSONObject one = new JSONObject();
                             fillJailLiveStateJson(one, s);
                             arr.put(one);
