@@ -147,6 +147,19 @@ public class SieveBinariesTest {
                 if (t.indexOf("SieveBinaries.refreshNow()", at) < 0) forget.add(p.getFileName().toString());
             }
         }
+        // How many were compiled is said together with how many could not be: these scripts stay without their filter
+        List<String> says = new ArrayList<>(), silent = new ArrayList<>();
+        try (var s = Files.list(src)) {
+            for (Path p : s.filter(x -> x.toString().endsWith(".java")).toList()) {
+                String t = Files.readString(p);
+                for (int at = t.indexOf("\"server.um.dv24move.sieveBinaries\""); at >= 0; at = t.indexOf("\"server.um.dv24move.sieveBinaries\"", at + 1)) {
+                    says.add(p.getFileName().toString());
+                    String next = t.substring(at, Math.min(t.length(), at + 1200));
+                    if (!next.contains(".failed().isEmpty()")) silent.add(p.getFileName().toString());
+                }
+            }
+        }
+        check("says the rules that did not compile too: " + says + (silent.isEmpty() ? "" : ", NOT " + silent), says.size() >= 3 && silent.isEmpty());
         check("compiles the rules after it: " + who + (forget.isEmpty() ? "" : ", NOT " + forget), who.size() >= 2 && forget.isEmpty());
 
         System.out.println(failed == 0 ? "\nALL OK" : "\n" + failed + " FAILED");

@@ -41,6 +41,25 @@ public class DovecotRefusedTest {
 
     public static void main(String[] args) throws Exception {
         I18n.setCurrent("en");
+        // What is kept from behind the links is named: every file that is written must be among them
+        java.util.Set<String> written = DovecotConfig.written();
+        java.util.List<String> wanted = new java.util.ArrayList<>(java.util.List.of("dovecot.conf", "dovecot-sql.conf", "dovecot-sql.conf.pre-2.4", "conf.d/auth-sql.conf.ext",
+                org.daemoxcp.mail.system.SpecialFolders.SCRIPT_IN_ETC));
+        for (DovecotConfig.FileConf f : DovecotConfig.file24()) wanted.add(f.path());
+        java.util.regex.Matcher any = java.util.regex.Pattern.compile("(?:>|mv) *\"\\$DOVECOT_ETC/([^\"]+)\"").matcher(DovecotConfig.fromPanelConfig().scriptFragment());
+        while (any.find()) wanted.add(any.group(1));
+        // And what other classes write there: named in the sources
+        java.util.regex.Pattern named = java.util.regex.Pattern.compile("\"(?:/usr/local/etc/dovecot/)?(?:(?:conf\\.d/)?([0-9]{2}-[a-z-]+\\.conf|[a-z-]+\\.conf\\.ext)|(sieve/[a-z-]+\\.sieve)|(master-users))\"");
+        try (var s = Files.walk(Path.of("src/main/java"))) {
+            for (Path p : s.filter(x -> x.toString().endsWith(".java")).toList()) {
+                java.util.regex.Matcher n = named.matcher(Files.readString(p));
+                while (n.find()) wanted.add(n.group(1) != null ? "conf.d/" + n.group(1) : n.group(2) != null ? n.group(2) : n.group(3));
+            }
+        }
+        java.util.Set<String> forgotten = new java.util.TreeSet<>(wanted);
+        forgotten.removeAll(written);
+        check("  none is forgotten: " + forgotten, forgotten.isEmpty() && wanted.contains("conf.d/16-learn-from-users.conf") && wanted.contains("master-users"));
+        check("every file the panel writes is among the ones kept from behind a link (" + written.size() + ")", written.size() > 10 && written.containsAll(wanted));
         Path base = Files.createTempDirectory(Path.of("/var/tmp"), "dovecot-refused-");
         try {
             for (boolean setE : new boolean[] {true, false}) {
@@ -61,8 +80,9 @@ public class DovecotRefusedTest {
             }
             for (boolean setE : new boolean[] {true, false}) {
                 Result folder = run(base, "folder-link" + setE, setE, 89, "doveconf: Fatal: no", null, null, "folder");
-                check("conf.d is a link to somebody's own folder: what is in it is as before " + differences(folder), folder.exit == 1
-                        && folder.after.equals(folder.before) && folder.before.containsKey("(theirs) 99-own.conf") && folder.said.contains("[RESTORE] Done"));
+                check("conf.d is a link to somebody's own folder: what the panel wrote in it is as before, what they changed meanwhile stays " + differences(folder),
+                        folder.exit == 1 && differences(folder).equals("{(theirs) added-by-them=new, (theirs) their-cert.pem=changed}")
+                        && folder.before.containsKey("(theirs) 99-own.conf") && folder.said.contains("[RESTORE] Done"));
             }
             if (System.getProperty("os.name").contains("FreeBSD") && "root".equals(System.getProperty("user.name"))) {
                 // Their file cannot be written any more when it has to come back: it is not said that it did.
@@ -121,12 +141,18 @@ public class DovecotRefusedTest {
         Files.writeString(etc.resolve("conf.d/99-own.conf"), "# by hand\nmail_max_userip_connections = 40\n");
         Path secret = Files.writeString(etc.resolve("conf.d/auth-sql.conf.ext"), "# a password here\n");
         Files.setPosixFilePermissions(secret, PosixFilePermissions.fromString("rw-------"));
+        if (special.equals("folder")) {
+            Files.writeString(real.resolve("their-cert.pem"), "of before\n");
+            Files.createSymbolicLink(real.resolve("nowhere"), Path.of("/there-is/no-such/file"));
+            Files.createSymbolicLink(real.resolve("again"), real);
+        }
         // Somebody's own file, somewhere else, with a link where Dovecot looks
         Path theirs = Files.writeString(w.resolve("my-ssl.conf"), "# mine, in my own folder\nssl = required\n");
         Files.createSymbolicLink(etc.resolve("conf.d/10-ssl.conf"), theirs);
 
         Path bin = Files.createDirectory(w.resolve("bin"));
-        Path fake = Files.writeString(bin.resolve("doveconf"), "#!/bin/sh\n" + (special.equals("locked") ? "chflags schg " + theirs + "\n" : "") + (doveconfSays.isEmpty() ? "" : "echo '" + doveconfSays + "' >&2\n") + "exit " + doveconfExit + "\n");
+        Path fake = Files.writeString(bin.resolve("doveconf"), "#!/bin/sh\n" + (special.equals("locked") ? "chflags schg " + theirs + "\n" : "")
+                + (special.equals("folder") ? "echo renewed > " + real.resolve("their-cert.pem") + "; echo theirs > " + real.resolve("added-by-them") + "\n" : "") + (doveconfSays.isEmpty() ? "" : "echo '" + doveconfSays + "' >&2\n") + "exit " + doveconfExit + "\n");
         Files.setPosixFilePermissions(fake, PosixFilePermissions.fromString("rwxr-xr-x"));
         String fragment = DovecotConfig.fromPanelConfig().scriptFragment();
         String moved = fragment.replace("DOVECOT_ETC=/usr/local/etc/dovecot\n", "DOVECOT_ETC=" + etc + "\n")

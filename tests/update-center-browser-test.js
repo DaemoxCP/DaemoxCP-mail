@@ -123,7 +123,7 @@ function replies(o, st) {
             others: st.plainDone ? [] : [{ name: 'libX11', installed: '1.8.12,1', available: '1.8.14,1' }, { name: 'brotli', installed: '1.1.0,1', available: '1.2.1,1' }] },
         branch_status: { success: true, branch: 'quarterly', explanation: 'Quarterly.', changeable: true, destination: ['latest'], panelOwnedFile: false, repository: [] },
         reboot_state: Object.assign({ success: true, state: o.reboot || 'needed', installedKernel: '15.1-RELEASE-p5', runningKernel: '15.1-RELEASE',
-            scheduled: !!o.scheduled && !st.cancelled }, o.rebootAt && !st.cancelled ? { at: o.rebootAt } : {}),
+            scheduled: !!o.scheduled && !st.cancelled }, o.rebootAt && !st.cancelled ? { at: o.rebootAt, now: Date.now() - (o.behind || 0) } : {}),
         reboot_preview: o.busy
             ? { success: false, busy: 'Package update (dovecot), started 2 minutes ago',
                 error: 'Still running: Package update (dovecot), started 2 minutes ago. A restart now would stop it halfway.' }
@@ -183,9 +183,12 @@ async function open(ctx, name, lang, o = {}) {
     page.on('pageerror', e => errors.push(String(e)));
     page.on('dialog', d => { dialogs.push(d.type() + ': ' + d.message()); d.dismiss(); });
     csp.watch(page, errors);
+    if (o.fast) await page.addInitScript(() => { const st = window.setInterval; window.setInterval = (f, ms, ...a) => st(f, Math.min(ms || 0, 400), ...a); });
     await page.route('**/*', async route => {
         const req = route.request();
         const p = new URL(req.url()).pathname;
+        if (p.startsWith('/api/') && o.panelIs === 'down') return route.abort('connectionrefused');
+        if (p.startsWith('/api/') && o.panelIs === 'signed out') return route.fulfill({ status: 401, contentType: 'application/json', body: '{"success":false}' });
         if (p.startsWith('/assets/')) return csp.asset(route, pages, p);
         if (p.startsWith('/i18n/')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(pages, p)) });
         if (p.startsWith('/vendor/') || p.startsWith('/fa/')) {
@@ -204,6 +207,8 @@ async function open(ctx, name, lang, o = {}) {
                     body: JSON.stringify({ success: false, error: 'The database is not answering (it is restarting): nothing was done. The page tries again by itself.' }) });
             }
             calls.push(body);
+            // As from a panel that stops while it answers: no answer ever comes
+            if (o.silent === body.action) return new Promise(() => {});
             (st.marks = st.marks || []).push({ action: body.action, background: req.headers()['x-panel-background'] === '1' });
             if (o.slow && body.action === 'os_status') await new Promise(r => setTimeout(r, 700));
             if (slowReads && ['os_status', 'packages_overview'].includes(body.action)) await slowReads;
@@ -641,6 +646,84 @@ let slowReads = null;
     await lk.page.waitForTimeout(800);
     check('  the same button works again', lk.calls.length > after);
     await lk.page.close();
+
+    console.log('\n== 10b. The restart followed to its end: seen down, slept through, cancelled or moved from another page ==');
+    // A restart whose time was "ago" ms ago, still scheduled: the page follows it, and has asked once
+    const follow = async ago => {
+        const o = { scheduled: true, rebootAt: Date.now() - ago, noPatches: true, fast: true };
+        const f = await open(ctx, 'home', 'en', o);
+        await f.page.waitForFunction(() => window.panelRebootPending === true, null, { timeout: 10000 });
+        return { p: f.page, o };
+    };
+    const lands = (p, where) => p.waitForURL(u => u.pathname + u.search === where, { timeout: 8000 }).then(() => true, () => false);
+    await Promise.all([(async () => {
+        const { p, o } = await follow(1000);
+        o.panelIs = 'signed out';
+        await p.waitForFunction(() => document.getElementById('panelRebootBanner').innerText.includes(t('rb.waiting')), null, { timeout: 8000 });
+        await p.waitForTimeout(1500);
+        check('shutting down, still answering without a session: it waits and says so', new URL(p.url()).pathname === '/home');
+        o.panelIs = 'down';
+        await p.waitForTimeout(1500);
+        o.panelIs = 'signed out';
+        check('seen down, then back: the sign-in, which says that the server has restarted', await lands(p, '/index?session=rebooted'));
+        await p.close();
+    })(), (async () => {
+        const { p, o } = await follow(5 * 60000);
+        o.panelIs = 'signed out';
+        check('slept through it (a closed laptop): the sign-in, not "restarting" for ever', await lands(p, '/index?session=ended'));
+        await p.close();
+    })(), (async () => {
+        const { p, o } = await follow(2 * 60000);
+        o.scheduled = false;
+        o.rebootAt = 0;
+        check('cancelled from another page: this one is free again', await p.waitForFunction(() => window.panelRebootPending === false
+            && !document.body.classList.contains('panel-restart-locked'), null, { timeout: 8000 }).then(() => true, () => false));
+        await p.close();
+    })(), (async () => {
+        const { p, o } = await follow(1000);
+        o.rebootAt = Date.now() + 15 * 60000;
+        check('moved from another page: this one follows the new time', await p.waitForFunction(at => window.panelRebootPending === false
+            && Math.abs(panelReboot.at - at) < 2000 && document.body.classList.contains('panel-restart-locked'), o.rebootAt, { timeout: 8000 }).then(() => true, () => false));
+        await p.close();
+    })(), (async () => {
+        // This browser's clock 5 minutes ahead of the server's: the server says its own time with the restart's
+        const o = { scheduled: true, rebootAt: Date.now() - 5 * 60000 - 1000, behind: 5 * 60000, noPatches: true, fast: true };
+        const { page: p } = await open(ctx, 'home', 'en', o);
+        await p.waitForFunction(() => window.panelRebootPending === true, null, { timeout: 10000 });
+        o.scheduled = false;
+        await p.waitForTimeout(1500);
+        check('the browser\'s clock 5 minutes ahead: not taken for cancelled', await p.evaluate(() => window.panelRebootPending === true && !!panelReboot.poll));
+        o.panelIs = 'signed out';
+        await p.waitForTimeout(1500);
+        check('  nor for over: it waits', new URL(p.url()).pathname === '/home');
+        await p.close();
+    })(), (async () => {
+        // Before its time, looked at every 30 seconds
+        const o = { scheduled: true, rebootAt: Date.now() + 15 * 60000, noPatches: true, fast: true };
+        const { page: p, calls } = await open(ctx, 'home', 'en', o);
+        await p.waitForFunction(() => document.body.classList.contains('panel-restart-locked') && !!panelReboot.poll, null, { timeout: 10000 });
+        const asks = () => calls.filter(c => c.action === 'reboot_state').length, first = asks();
+        await p.waitForTimeout(1500);
+        check('before the time: not asked at every turn', asks() === first);
+        o.rebootAt = Date.now() + 5 * 60000;
+        await p.evaluate(() => { panelReboot.asked = 0; panelReboot.was = panelReboot.at; });
+        check('  brought forward from another page: the new time', await p.waitForFunction(() => panelReboot.was - panelReboot.at > 9 * 60000 && !!panelReboot.poll,
+            null, { timeout: 8000 }).then(() => true, () => false));
+        o.scheduled = false;
+        await p.evaluate(() => { panelReboot.asked = 0; });
+        check('  cancelled from another page: free again, long before the time', await p.waitForFunction(() => !panelReboot.poll
+            && !document.body.classList.contains('panel-restart-locked'), null, { timeout: 8000 }).then(() => true, () => false));
+        await p.close();
+    })(), (async () => {
+        const f = await open(ctx, 'updates', 'en', { noPatches: true, fast: true, reboot: 'none', silent: 'panel_update_status' });
+        await f.page.waitForFunction(() => typeof relPoll === 'function');
+        const asked = () => f.calls.filter(c => c.action === 'panel_update_status').length;
+        await f.page.evaluate(() => { const st = AbortSignal.timeout; AbortSignal.timeout = ms => st.call(AbortSignal, Math.min(ms, 300)); relPoll(); });
+        for (let i = 0; i < 80 && asked() < 2; i++) await f.page.waitForTimeout(100);
+        check('the panel\'s own update followed: an answer that never comes is asked again (' + asked() + ')', asked() >= 2);
+        await f.page.close();
+    })()]);
+
     const bz = await open(ctx, 'updates', 'en', { busy: true, noPatches: true });
     allErrors.push(bz.errors); allDialogs.push(bz.dialogs);
     await bz.page.waitForSelector('#panelRebootBanner button', { timeout: 10000 });

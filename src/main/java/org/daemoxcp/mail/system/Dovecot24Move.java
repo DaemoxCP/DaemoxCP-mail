@@ -438,7 +438,7 @@ public final class Dovecot24Move {
             backupDir = DOVECOT24_BACKUP + "/" + ts;
             if (!UpdateManager.ok("mkdir -p -m 700 \"$1\" && chmod 700 \"$1\" && mkdir -m 700 \"$2\" && mkdir -m 700 \"$2\"/pkg", 30, DOVECOT24_BACKUP, backupDir))
                 throw new IllegalStateException("cannot create " + backupDir);
-            if (!UpdateManager.ok(DovecotConfig.FOLDER_COPY + "dovecot_keep \"$1\" \"$2\"/etc", 120, UpdateManager.DOVECOT_DIR, backupDir) || !UpdateManager.ok("test -f \"$1\"/etc/dovecot.conf", 15, backupDir))
+            if (!UpdateManager.ok(CONFIGURATION_KEPT, 120, UpdateManager.DOVECOT_DIR, backupDir, DovecotConfig.writtenNames()) || !UpdateManager.ok("test -f \"$1\"/etc/dovecot.conf", 15, backupDir))
                 throw new IllegalStateException("the copy of " + UpdateManager.DOVECOT_DIR + " did not succeed");
             for (String n : remove) {
                 String nv = UpdateManager.sh("pkg query %n-%v \"$1\" 2>/dev/null", 20, n).trim();
@@ -592,9 +592,12 @@ public final class Dovecot24Move {
         return false;
     }
 
-    /** $1 the move's folder, $2 Dovecot's: the 2.4 configuration kept to be read, the one of before put back, links and what is behind them. */
+    /** $1 Dovecot's folder, $2 the move's, $3 what the panel writes in the first: its copy. */
+    static final String CONFIGURATION_KEPT = DovecotConfig.FOLDER_COPY + "DOVECOT_WRITES=$3; dovecot_keep \"$1\" \"$2\"/etc";
+
+    /** $1 the move's folder, $2 Dovecot's, $3 what the panel writes in it: the 2.4 configuration kept to be read, the one of before put back, links and what is behind them. */
     static final String CONFIGURATION_BACK = DovecotConfig.FOLDER_COPY
-            + "rm -rf \"$1\"/etc-2.4-refused \"$1\"/etc-2.4-refused.linked; dovecot_keep \"$2\" \"$1\"/etc-2.4-refused; dovecot_put_back \"$1\"/etc \"$2\"";
+            + "DOVECOT_WRITES=$3; rm -rf \"$1\"/etc-2.4-refused \"$1\"/etc-2.4-refused.linked; dovecot_keep \"$2\" \"$1\"/etc-2.4-refused; dovecot_put_back \"$1\"/etc \"$2\"";
 
     /**
      * Puts 2.3 back as it was, from the copy of the move: out with the 2.4 packages and what the plan brought only
@@ -627,13 +630,14 @@ public final class Dovecot24Move {
             }
             for (String f : pkgFiles)
                 if (UpdateManager.runLoggedWith(job, "pkg add \"$1\" 2>&1", 300, null, null, f) != 0) return false;
-            if (!UpdateManager.ok(CONFIGURATION_BACK, 120, backupDir, UpdateManager.DOVECOT_DIR)) return false;
+            if (!UpdateManager.ok(CONFIGURATION_BACK, 120, backupDir, UpdateManager.DOVECOT_DIR, DovecotConfig.writtenNames())) return false;
             job.write("    " + I18n.tr("server.um.dv24move.configBack"));
             if (!startDovecot(job)) return false;
             // The panel's rules compiled again by 2.3, if 2.4 had already recompiled them (finding 241).
             SieveBinaries.Result sieveBinaries = SieveBinaries.refreshNow();
             job.write("    " + I18n.tr("server.um.dv24move.sieveBinaries", Map.of("done", String.valueOf(sieveBinaries.recompiled()),
                     "same", String.valueOf(sieveBinaries.unchanged()))));
+            if (!sieveBinaries.failed().isEmpty()) job.write("    " + I18n.tr("server.um.x.sieveNotCompiled", Map.of("n", String.valueOf(sieveBinaries.failed().size()))));
             job.write("    " + I18n.tr("server.um.dv24move.testsAgain"));
             UpdateManager.MailState again = mailTests(job, mailbox, masterPassword, sieve);
             UpdateManager.ok("postqueue -f", 60);

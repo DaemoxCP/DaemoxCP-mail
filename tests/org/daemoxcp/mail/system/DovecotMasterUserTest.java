@@ -537,9 +537,11 @@ public class DovecotMasterUserTest {
             String s = e.getValue();
             check(e.getKey() + ": contains the piece, once", s.indexOf(fragment) >= 0 && s.indexOf(fragment) == s.lastIndexOf(fragment));
             // Outside the piece master-users appears only where Dovecot reads it (auth-master.conf.ext,
-            // 2.3 and 2.4) or in a comment: nobody writes it, or changes its owner or mode.
+            // 2.3 and 2.4), in a comment, or by name in the list of the files kept aside before a change (DovecotConfig.written):
+            // nobody writes it, or changes its owner or mode.
             List<String> others = s.replace(fragment, "").lines()
                     .filter(l -> l.contains("master-users"))
+                    .filter(l -> !l.trim().matches("DOVECOT_WRITES=\"[A-Za-z0-9._/ -]+\""))
                     .filter(l -> !l.trim().startsWith("#") && !l.trim().matches("(args|passwd_file_path)\\s*=\\s*" + Pattern.quote(DovecotMasterUser.MASTER_USERS)))
                     .toList();
             check(e.getKey() + ": nobody else writes master-users" + (others.isEmpty() ? "" : " " + others), others.isEmpty());

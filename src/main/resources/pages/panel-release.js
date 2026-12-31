@@ -283,6 +283,7 @@
                 try {
                     res = await fetch('/api/updates', {
                         method: 'POST',
+                        signal: AbortSignal.timeout(20000), // the panel stops while it answers: no answer ever comes on that connection
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ action: 'panel_update_status', csrf_token: document.getElementById('csrf_token').value })
                     });
