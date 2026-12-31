@@ -469,6 +469,34 @@ public class GuidedSetupTest {
         webmail();
         mail();
 
+        OUT.println("\n== The whole form: the chain alone changed ==");
+        lang = "en";
+        I18n.setCurrent("en");
+        open();
+        until(t("console.guide.allTogether"));
+        key(KeyType.ArrowDown, KeyType.Enter);
+        until(t("console.allowedChars"));
+        // Each field has its Clear button beside it; the chain is the fifth
+        for (int i = 0; i < 8; i++) key(KeyType.Tab);
+        type(right.certificate());
+        key(KeyType.Tab, KeyType.Tab, KeyType.Enter);
+        until(t("console.confirmSave"));
+        key(KeyType.Tab, KeyType.Enter);
+        until(t("console.savedText"));
+        check("saved", saved("panel_ssl_chain").strip().equals(right.certificate().strip()));
+        // The activity log is in the mail server's database, which is not here: what its line is made from
+        String before = ModifyData.tls(right.certificate(), right.key(), "");
+        check("the key alone or the chain alone: the certificate's line is written", org.daemoxcp.mail.security.ServerActions.changes("certificate!", before,
+                ModifyData.tls(right.certificate(), right.key(), right.certificate())).equals("certificate changed")
+                && org.daemoxcp.mail.security.ServerActions.changes("certificate!", before, ModifyData.tls(right.certificate(), other.key(), "")).equals("certificate changed"));
+        check("  the same three with other line ends: no line", org.daemoxcp.mail.security.ServerActions.changes("certificate!", before,
+                ModifyData.tls(right.certificate() + "\n", right.key().strip(), null)).isEmpty());
+        check("  what is saved is compared, all three of it", Files.readString(Path.of("src/main/java/org/daemoxcp/mail/gui/ModifyData.java"))
+                .contains("\"certificate!\", oldTls, tls(resolvedCert, resolvedKey, resolvedChain)"));
+        key(KeyType.Enter);
+        menu.join(3000);
+        menu.interrupt();
+
         OUT.println("\n== The whole form, in the same terminal ==");
         for (String readme : new String[]{"README.md", "README.it.md"}) {
             String s = Files.readString(Path.of("src").toRealPath().getParent().resolve(readme));

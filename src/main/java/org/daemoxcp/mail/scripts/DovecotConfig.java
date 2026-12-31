@@ -98,21 +98,46 @@ public final class DovecotConfig {
     public String getDbUser() { return dbUser; }
 
     /**
-     * A folder's copy, and the way back from it, for the shell: {@code dovecot_keep FOLDER COPY} and {@code dovecot_put_back COPY FOLDER}.
+     * The copy of Dovecot's folder, and the way back from it, for the shell: {@code dovecot_keep FOLDER COPY} and
+     * {@code dovecot_put_back COPY FOLDER}.
      *
-     * <p>A link to somebody's own file or folder is written through, so what is behind the links is kept too, beside the copy (COPY.linked):
-     * the link alone would not bring its text back. On the way back what the copy does not have goes first (it is of the configuration
-     * that did not work, and gives its space back); then only what is different is touched, so that a disk with no room left takes nothing
-     * away that was never changed. Both say no when something could not be done.
+     * <p>A link to somebody's own file or folder is written through, so what the panel writes behind the links is kept too, beside the
+     * copy (COPY.linked): the link alone would not bring its text back. Only that, by name: the rest of a folder of theirs is neither
+     * copied nor touched, whatever is in it (a link that leads nowhere, a certificate renewed meanwhile). On the way back what the copy
+     * does not have goes first (it is of the configuration that did not work, and gives its space back); then only what is different is
+     * touched, so that a disk with no room left takes nothing away that was never changed. Both say no when something could not be done.
      */
-    public static final String FOLDER_COPY = """
+    public static String folderCopy() {
+        return FOLDER_COPY.replace("__WRITTEN__", String.join(" ", written()));
+    }
+
+    /** Every file the panel writes in Dovecot's folder, of both formats: read from what writes them, so that none is forgotten. */
+    static java.util.Set<String> written() {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^ *(?:cat >|mv \"[^\"]+\") \"\\$DOVECOT_ETC/([A-Za-z0-9._/-]+)\"").matcher(config23() + "\n" + config24());
+        while (m.find()) out.add(m.group(1));
+        return out;
+    }
+
+    private static final String FOLDER_COPY = """
+            DOVECOT_WRITES="__WRITTEN__"
+            # The file $2 of the folder $1 is reached through a link: it is somebody's own, or in a folder of theirs
+            dovecot_theirs() {
+                q=$1
+                for part in $(echo "$2" | tr / ' '); do
+                    q="$q/$part"
+                    [ -L "$q" ] && return 0
+                done
+                return 1
+            }
             dovecot_keep() (
                 umask 077
                 mkdir -p "$2" && cd "$1/" || exit 1
-                find . -type l | while IFS= read -r n; do
-                    [ -e "$n" ] || continue
-                    mkdir -p "$(dirname "$2.linked/$n")" && cp -RpL "$n" "$2.linked/$n" || exit 1
-                done && cp -Rp . "$2/" && sync
+                for n in $DOVECOT_WRITES; do
+                    dovecot_theirs . "$n" && [ -f "$n" ] || continue
+                    mkdir -p "$(dirname "$2.linked/$n")" && cp -pL "$n" "$2.linked/$n" || exit 1
+                done
+                cp -Rp . "$2/" && sync
             )
             # The text, the owner, the permissions and the time of $1 given to $2, only where they are different; through a link.
             # The time too: a Sieve rule newer than its compiled file is compiled again at every message, with an error each.
@@ -122,7 +147,7 @@ public final class DovecotConfig {
                     { chown "$(stat -L -f '%u:%g' "$1")" "$2" && chmod "$(stat -L -f '%Lp' "$1")" "$2"; } || return 1
                 [ "$(stat -L -f %Fm "$1")" = "$(stat -L -f %Fm "$2")" ] || touch -r "$1" "$2"
             }
-            # $2 as in $1 again: the links as links
+            # The folder $2 as in $1 again: the links as links, and nothing behind them
             dovecot_back() {
                 (cd "$2/" && find . -mindepth 1 | sort -r) | while IFS= read -r n; do
                     [ -e "$1/$n" ] || [ -L "$1/$n" ] || rm -rf "$2/$n"
@@ -137,13 +162,16 @@ public final class DovecotConfig {
                     fi
                 done
             }
-            # And then what is behind them
+            # And then what the panel wrote behind them; a file that was not there goes away, never the link that leads to it
             dovecot_put_back() {
-                dovecot_back "$1" "$2" && (cd "$1/" && find . -type l) | while IFS= read -r n; do
-                    if [ -d "$1.linked/$n" ]; then dovecot_back "$1.linked/$n" "$2/$n" || exit 1
-                    elif [ -f "$1.linked/$n" ]; then dovecot_as "$1.linked/$n" "$2/$n" || exit 1
+                dovecot_back "$1" "$2" || return 1
+                for n in $DOVECOT_WRITES; do
+                    dovecot_theirs "$2" "$n" && [ -f "$2/$n" ] || continue
+                    if [ -f "$1.linked/$n" ]; then dovecot_as "$1.linked/$n" "$2/$n" || return 1
+                    else rm -f "$(readlink -f "$2/$n")" || return 1
                     fi
-                done && sync
+                done
+                sync
             }
             """;
 
@@ -303,7 +331,7 @@ public final class DovecotConfig {
             fi
             [ "$DOVECOT_E" = no ] || set -e
             """
-            .replace("__FOLDER_COPY__\n", FOLDER_COPY)
+            .replace("__FOLDER_COPY__\n", folderCopy())
             .replace("__DBNAME__", dbName)
             .replace("__DBUSER__", dbUser)
             // The blocks must NOT be indented: the shell recognises the terminator of a

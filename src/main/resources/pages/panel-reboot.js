@@ -206,6 +206,9 @@ function panelRebootCancel() {
 // after having been down, the session is gone (it is valid for one run only): it goes to the login, which
 // says that the server has been restarted. If after ten minutes it has never been down, the restart did
 // not happen.
+// A page that slept meanwhile (a closed laptop, a hidden tab) finds the server back without having seen it down: long after
+// the time a lost session is not the shutdown's any more, and it goes to the sign-in too. One cancelled or moved from
+// another page: a minute and a half after the time (a server that shuts down may answer so for a moment) it is over here too.
 function panelRebootWaiting() {
     var box = document.getElementById('panelRebootBanner');
     var line = panelRebootEl('div', 'alert alert-warning mb-0', t('rb.waiting'));
@@ -226,13 +229,17 @@ function panelRebootWatch() {
                 panelReboot.sawDown = true;
                 panelRebootWaiting();
             } else if (r && r.status === 401) {
-                if (panelReboot.sawDown) {
+                if (panelReboot.sawDown || Date.now() > panelReboot.at + 3 * 60000) {
                     clearInterval(panelReboot.poll);
-                    location.replace('/index?session=rebooted');
+                    location.replace('/index?session=' + (panelReboot.sawDown ? 'rebooted' : 'ended'));
                 } else {
                     panelRebootWaiting();
                 }
-            } else if (Date.now() > panelReboot.at + 10 * 60000) {
+            } else if (r && r.success && r.scheduled && r.at > Date.now()) {
+                panelReboot.at = r.at;
+                window.panelRebootPending = false;
+                panelRebootRefresh();
+            } else if (Date.now() > panelReboot.at + (r && r.success && !r.scheduled ? 1.5 : 10) * 60000) {
                 clearInterval(panelReboot.poll);
                 panelReboot.poll = null;
                 window.panelRebootPending = false;

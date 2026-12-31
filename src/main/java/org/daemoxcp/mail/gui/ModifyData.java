@@ -303,13 +303,20 @@ public class ModifyData implements GuidedSetup.Form {
         if (result == MessageDialogButton.OK) window.close();
     }
 
+    /** Certificate, key and chain in one text, only to know whether any of the three changed: it goes nowhere. */
+    static String tls(String... pem) {
+        StringBuilder b = new StringBuilder();
+        for (String s : pem) b.append(s == null ? "" : s.strip()).append('\n');
+        return b.toString();
+    }
+
     private boolean saveDataToDatabase() {
-        String oldHost = "", oldPort = "", oldCert = "";
+        String oldHost = "", oldPort = "", oldTls = "";
         try (java.sql.ResultSet r = database_manager.get_data_config()) {
             if (r.next()) {
                 oldHost = r.getString("panel_host");
                 oldPort = r.getString("panel_port");
-                oldCert = r.getString("panel_ssl_cert");
+                oldTls = tls(r.getString("panel_ssl_cert"), database_manager.panelTlsKey(), r.getString("panel_ssl_chain"));
             }
         } catch (java.sql.SQLException e) {
             // the line will say what is there now, from "none"
@@ -317,7 +324,7 @@ public class ModifyData implements GuidedSetup.Form {
         if (!database_manager.update_panel_config(panelHost.getText(), panelPort.getText(), resolvedCert, resolvedKey,
                 resolvedChain, sessionsPrefix)) return false;
         ServerActions.wrote("PANEL_SETTINGS", ServerActions.changes("name", oldHost, panelHost.getText(), "port", oldPort, panelPort.getText(),
-                "certificate!", oldCert, resolvedCert));
+                "certificate!", oldTls, tls(resolvedCert, resolvedKey, resolvedChain)));
         return true;
     }
 }
