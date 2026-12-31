@@ -180,14 +180,32 @@ public final class DovecotConfig {
             fi
 
             # --- Safety copy: it is what makes everything else reversible ---
+            # A file that is a link to somebody's own file is written through the link: what is behind it is kept too,
+            # because the link alone would not bring its text back.
             DOVECOT_BAK="/var/db/daemoxcp-mail/dovecot-config-$(date '+%Y%m%d-%H%M%S')"
+            DOVECOT_LINKED="$DOVECOT_BAK.linked"
             if [ -d "$DOVECOT_ETC" ]; then
                 mkdir -p "$DOVECOT_BAK"
-                cp -Rp "$DOVECOT_ETC/." "$DOVECOT_BAK/" 2>/dev/null
+                find "$DOVECOT_ETC/" -type l | while IFS= read -r l; do
+                    [ -f "$l" ] || continue
+                    kept="$DOVECOT_LINKED/${l#"$DOVECOT_ETC/"}"
+                    mkdir -p "$(dirname "$kept")" && cp -pL "$l" "$kept" || exit 1
+                done && cp -Rp "$DOVECOT_ETC/." "$DOVECOT_BAK/" || {
+                    echo "[ERROR] The copy of the present configuration could not be made: nothing was changed."
+                    exit 1
+                }
                 sync
                 echo "[CONFIG] Previous configuration saved in $DOVECOT_BAK"
             fi
 
+            # Everything that writes is in the parentheses, and stops at the first thing that goes wrong: a full disk, a
+            # command that fails, Dovecot that refuses. Whatever it was, the lines after them put the configuration of
+            # before back. Until 31/12/2026 only a refusal did, and not when this runs from the panel's page: with set -e
+            # the line that asked Dovecot ended the whole script, before the one that puts everything back.
+            case $- in *e*) DOVECOT_E=yes ;; *) DOVECOT_E=no ;; esac
+            set +e
+            (
+            set -e
             mkdir -p "$DOVECOT_ETC/conf.d"
 
             if [ "$DOVECOT_MAJOR" -ge 3 ] 2>/dev/null || \\
@@ -215,25 +233,39 @@ public final class DovecotConfig {
             # If it does not, everything goes back and it does NOT restart, so the server keeps
             # running with the previous configuration instead of stopping.
             if command -v doveconf >/dev/null 2>&1; then
-                DOVECONF_ERR=$(doveconf -n 2>&1 >/dev/null)
+                DOVECONF_ERR=$(doveconf -n 2>&1 >/dev/null) || DOVECONF_ERR="${DOVECONF_ERR:-doveconf exited with $?}"
                 if [ -n "$DOVECONF_ERR" ]; then
                     echo "[ERROR] Dovecot does NOT accept the configuration just written:"
                     echo "$DOVECONF_ERR" | sed 's/^/        /'
-                    if [ -d "$DOVECOT_BAK" ]; then
-                        echo "[RESTORE] Putting back the previous configuration from $DOVECOT_BAK"
-                        rm -rf "$DOVECOT_ETC"
-                        mkdir -p "$DOVECOT_ETC"
-                        cp -Rp "$DOVECOT_BAK/." "$DOVECOT_ETC/"
-                        echo "[RESTORE] Done. The service was NOT restarted: it keeps running with the previous configuration."
-                    else
-                        echo "[WARNING] No copy available: the written configuration stays, but the service is NOT started."
-                    fi
                     exit 1
                 fi
                 echo "[CONFIG] doveconf accepts the configuration."
             else
                 echo "[WARNING] doveconf not available: cannot validate before restarting."
             fi
+            )
+            DOVECOT_WRITTEN=$?
+            if [ "$DOVECOT_WRITTEN" -ne 0 ]; then
+                echo "[ERROR] The new configuration was not put in place (exit $DOVECOT_WRITTEN)."
+                if [ -d "$DOVECOT_BAK" ]; then
+                    echo "[RESTORE] Putting back the previous configuration from $DOVECOT_BAK"
+                    # What is in the folder, not the folder: it may be somebody's own link to another place.
+                    find "$DOVECOT_ETC/" -mindepth 1 -delete
+                    if cp -Rp "$DOVECOT_BAK/." "$DOVECOT_ETC/"; then
+                        [ ! -d "$DOVECOT_LINKED" ] || (cd "$DOVECOT_LINKED" && find . -type f) | while IFS= read -r f; do
+                            cat "$DOVECOT_LINKED/$f" > "$DOVECOT_ETC/$f"
+                        done
+                        sync
+                        echo "[RESTORE] Done. The service was NOT restarted: it keeps running with the previous configuration."
+                    else
+                        echo "[ERROR] It could not be put back whole: copy it by hand from $DOVECOT_BAK before Dovecot starts again."
+                    fi
+                else
+                    echo "[WARNING] No copy available: the written configuration stays, but the service is NOT started."
+                fi
+                exit 1
+            fi
+            [ "$DOVECOT_E" = no ] || set -e
             """
             .replace("__DBNAME__", dbName)
             .replace("__DBUSER__", dbUser)
