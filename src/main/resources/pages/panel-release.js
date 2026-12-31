@@ -98,6 +98,7 @@
         const REL_STEPS = ['download', 'signature', 'checks', 'snapshot', 'stop', 'boot_environment', 'copy', 'swap',
             'first_start', 'compare_first', 'second_start', 'compare_second'];
         let relPollTimer = null;
+        let relPollBusy = false;
         let relShownStep = '';
 
         function relStepText(step) {
@@ -237,8 +238,22 @@
             if (button) button.disabled = true;
             const r = await updSend('panel_update_start', { version: version, confirm: 'INSTALL' });
             if (!r || !r.success) {
-                if (button) button.disabled = false;
-                relUpdateNote(relNotNow(r && r.error), 'text-danger');
+                const why = relNotNow(r && r.error);
+                if (!button || !button.isConnected) { relUpdateNote(why, 'text-danger'); return; }
+                // The button stays, the reason under it: "a package job is running" must leave something to press when
+                // the job has finished, as in DaemoxCP Web. Until 31/12/2026 the reason took the button's place, and
+                // only a reload of the page brought it back.
+                button.disabled = false;
+                let note = document.getElementById('relInstallRefused');
+                if (!note) {
+                    note = relEl('p', 'text-danger mt-2 mb-0');
+                    note.id = 'relInstallRefused';
+                    note.setAttribute('role', 'alert');
+                    button.after(note);
+                }
+                const icon = relEl('i', 'fas fa-circle-exclamation me-2');
+                icon.setAttribute('aria-hidden', 'true');
+                note.replaceChildren(icon, why);
                 return;
             }
             relProgress({ step: 'download', version: version, from: current });
@@ -259,44 +274,53 @@
         }
 
         // Straight with fetch, not updSend: a panel that is down, and one that is back without this session, are
-        // told apart from the answer itself.
+        // told apart from the answer itself. One request at a time: a slow answer is not asked again over itself.
         async function relPollOnce() {
-            let res;
+            if (relPollBusy) return;
+            relPollBusy = true;
             try {
-                res = await fetch('/api/updates', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'panel_update_status', csrf_token: document.getElementById('csrf_token').value })
-                });
-            } catch (e) {
-                relUpdateNote(t('rel.upd.restarting'));
-                return;
-            }
-            if (res.status === 401 || res.status === 403) {
+                let res;
+                try {
+                    res = await fetch('/api/updates', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ action: 'panel_update_status', csrf_token: document.getElementById('csrf_token').value })
+                    });
+                } catch (e) {
+                    relUpdateNote(t('rel.upd.restarting'));
+                    return;
+                }
+                if (res.status === 401 || res.status === 403) {
+                    relPollStop();
+                    // The page stays as it is until the administrator signs in again: the other requests of this page,
+                    // refused too now, must not take it to the sign-in page before the note below is read.
+                    window.panelUpdatePending = true;
+                    relShownStep = '';
+                    const box = document.getElementById('relUpdate');
+                    const a = relEl('a', 'btn btn-primary btn-sm ms-2', t('rel.upd.signInButton'));
+                    // The sign-in page brings back here afterwards, to the update's outcome (index.html, "then").
+                    a.href = '/index?then=updates';
+                    const p = relEl('p', 'mb-0', t('rel.upd.signIn'));
+                    p.append(a);
+                    box.replaceChildren(p);
+                    return;
+                }
+                const u = res.ok ? await res.json().catch(() => null) : null;
+                if (!u || !u.success) { relUpdateNote(t('rel.upd.restarting')); return; }
+                if (u.running && u.last) { relProgress(u.last); return; }
                 relPollStop();
-                // The page stays as it is until the administrator signs in again: the other requests of this page,
-                // refused too now, must not take it to the sign-in page before the note below is read.
-                window.panelUpdatePending = true;
-                relShownStep = '';
-                const box = document.getElementById('relUpdate');
-                const a = relEl('a', 'btn btn-primary btn-sm ms-2', t('rel.upd.signInButton'));
-                // The sign-in page brings back here afterwards, to the update's outcome (index.html, "then").
-                a.href = '/index?then=updates';
-                const p = relEl('p', 'mb-0', t('rel.upd.signIn'));
-                p.append(a);
-                box.replaceChildren(p);
-                return;
+                relLoad();
+            } finally {
+                relPollBusy = false;
             }
-            const u = res.ok ? await res.json().catch(() => null) : null;
-            if (!u || !u.success) { relUpdateNote(t('rel.upd.restarting')); return; }
-            if (u.running && u.last) { relProgress(u.last); return; }
-            relPollStop();
-            relLoad();
         }
 
         function relError(message) {
             const out = document.getElementById('relOutcome');
-            if (out) out.replaceChildren(relEl('p', 'small text-danger mb-2', t('rel.notRead', { error: message || '?' })));
+            if (!out) return;
+            const said = relEl('p', 'small text-danger mb-2', t('rel.notRead', { error: message || '?' }));
+            said.setAttribute('role', 'alert');
+            out.replaceChildren(said);
         }
 
         async function relLoad() {

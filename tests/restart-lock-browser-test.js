@@ -9,6 +9,8 @@
 //  2. The server refuses every change with 409, before any confirmation: a route the web part serves itself (it asks
 //     the root), a route the root serves, a route that asks for a recent confirmation (no passkey request first).
 //  3. Reads still work: a GET, and a POST action that only reads.
+//     Another page, opened with the restart already scheduled, follows it too: the server down (its answers replaced here)
+//     is said in the strip, and with the server back it lands on the sign-in that says it has been restarted.
 //  4. "Cancel the restart" from the strip: the stand-in is gone, the strip goes, and the same change is no longer refused.
 //
 // Through an SSH tunnel to the VM's port 2096 (self-signed certificate: errors ignored, for this test machine only).
@@ -91,6 +93,29 @@ function standIn() {
         const get = await page.evaluate(() => fetch('/api/domains').then(r => r.status));
         const read = await post('/api/updates', { action: 'os_status', csrf_token: await page.inputValue('#csrf_token') });
         check('a GET (' + get + ') and a POST that only reads (' + read.status + ')', get === 200 && read.status === 200 && read.body.success === true);
+
+        const other = await page.context().newPage();
+        other.on('pageerror', e => errors.push(e.message));
+        await other.goto(BASE + '/domains');
+        await other.waitForFunction(() => panelReboot.poll !== null, null, { timeout: 15000 }).catch(() => {});
+        const followed = await other.evaluate(() => ({ on: panelReboot.poll !== null, at: panelReboot.at, pending: !!window.panelRebootPending }));
+        // The time is read from ps, whose seconds are whole: two readings may differ by a couple of them.
+        const apart = Math.abs(followed.at - web.body.restart_at) / 1000;
+        check('another page follows it, with the same time (' + apart + ' s apart), and before that time an ended session is'
+            + ' still said as such', followed.on && apart <= 5 && !followed.pending);
+        let answers = 'down';
+        await other.route('**/api/updates', route => answers === 'down' ? route.abort('connectionrefused')
+            : route.fulfill({ status: 401, contentType: 'application/json', body: '{"success":false}' }));
+        await other.route('**/index?session=rebooted', route => route.fulfill({ contentType: 'text/html', body: '<title>signed out</title>' }));
+        await other.evaluate(() => { panelReboot.at = Date.now() - 1; });
+        await other.waitForFunction(() => panelReboot.sawDown, null, { timeout: 15000 }).catch(() => {});
+        const waiting = await other.innerText('#panelRebootBanner');
+        check('the server down: the page says it is restarting (' + waiting.trim().slice(0, 50) + ')', /restarting/i.test(waiting)
+            && await other.evaluate(() => window.panelRebootPending === true));
+        answers = 'back';
+        await other.waitForURL('**/index?session=rebooted', { timeout: 15000 }).catch(() => {});
+        check('the server back: the sign-in that says it has been restarted', other.url().endsWith('/index?session=rebooted'));
+        await other.close();
 
         console.log('\n== 4. Cancel the restart ==');
         // Cancelling is a system action: it asks for a recent confirmation like the others. Given here, after section 2

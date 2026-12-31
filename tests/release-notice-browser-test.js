@@ -256,6 +256,19 @@ const NEWER = { version: '1.1.0', tag: 'v1.1.0', url: 'https://github.com/Daemox
         await page.click('#panelAskGo');
         await page.waitForFunction(() => /package job/.test(document.getElementById('relUpdate').textContent), null, { timeout: 10000 });
         check('confirmed: one request, and the refusal said in words (a package job is running)', started === 1);
+        // 31/12/2026: the refusal took the button's place, so nothing was left to press once the job had finished but a
+        // reload of the page.
+        const refusal = (await page.locator('#relInstallRefused').innerText().catch(() => '')).trim();
+        check('the button is still there to press once the job has finished, the reason under it as an alert with an'
+            + ' icon not read aloud (' + refusal.slice(0, 60) + ')', await page.locator('#relInstallButton').isEnabled().catch(() => false)
+            && await page.locator('#relInstallButton + #relInstallRefused[role="alert"]').count() === 1
+            && /package job/.test(refusal) && await page.locator('#relInstallRefused i[aria-hidden="true"]').count() === 1);
+        await page.click('#relInstallButton');
+        await page.waitForSelector('#panelAskModal.show', { timeout: 10000 });
+        await page.click('#panelAskGo');
+        for (let i = 0; i < 50 && started < 2; i++) await page.waitForTimeout(100);
+        check('pressed again: a second request, and still one reason under the button', started === 2
+            && await page.locator('#relInstallRefused').count() === 1 && await page.locator('#relInstallButton').count() === 1);
 
         const inProgress = { running: true, last: { state: 'running', step: 'first_start', command: 'upgrade', version: NEWER.version, from: '1.0.2', updated: '2026-12-16T10:00:00Z', message: 'x' } };
         text = await show(inProgress, NEWER);

@@ -70,7 +70,16 @@ function panelRebootRefresh() {
     return panelRebootApi('reboot_state').then(function (r) {
         panelReboot.state = r;
         panelRestartLock(!!(r && r.success && r.scheduled));
+        // A restart scheduled from another page or by someone else: this page too follows it, and lands on the sign-in,
+        // which says that the server has been restarted (as in DaemoxCP Web; until 31/12/2026 only the page that had
+        // scheduled it did, the others went to a sign-in that spoke of an ended session).
+        if (r && r.success && r.scheduled && r.at && !panelReboot.poll) {
+            panelReboot.at = r.at;
+            panelReboot.sawDown = false;
+            panelRebootWatch();
+        }
         document.dispatchEvent(new CustomEvent('panel:reboot', { detail: r }));
+        if (window.panelRebootPending) return r;
         if (!r || !r.success || (r.state === 'none' && !r.scheduled)) {
             box.hidden = true;
             box.replaceChildren();
@@ -79,7 +88,7 @@ function panelRebootRefresh() {
         var alert = panelRebootEl('div', 'alert ' + (r.state === 'advised' && !r.scheduled ? 'alert-info' : 'alert-warning')
             + ' d-flex flex-wrap align-items-center gap-2 mb-0');
         alert.setAttribute('role', 'status');
-        var icon = panelRebootEl('i', 'fas fa-rotate-right');
+        var icon = panelRebootEl('i', 'fas ' + (r.scheduled ? 'fa-clock' : 'fa-rotate-right'));
         icon.setAttribute('aria-hidden', 'true');
         var text = panelRebootEl('span', 'flex-grow-1', r.scheduled
             ? (r.at ? t('rb.lockedAt', { time: panelRebootTime(r.at) }) : t('rb.locked')) : panelRebootWhy(r));
@@ -170,7 +179,6 @@ function panelRebootGo() {
         }
         panelReboot.at = Date.now() + minutes * 60000;
         panelReboot.sawDown = false;
-        window.panelRebootPending = true;
         body.replaceChildren(panelRebootEl('p', 'fw-semibold', t('rb.at', { time: panelRebootTime(panelReboot.at) })),
             panelRebootButton('btn btn-outline-secondary', 'fa-ban', t('rb.cancel'), 'panelRebootCancel()'));
         go.hidden = true;
@@ -211,6 +219,8 @@ function panelRebootWatch() {
     if (panelReboot.poll) clearInterval(panelReboot.poll);
     panelReboot.poll = panelRepeat(function () {
         if (Date.now() < panelReboot.at) return;
+        // From here a lost session is the restart's, not a reason to leave at once (head.html reads this).
+        window.panelRebootPending = true;
         panelRebootApi('reboot_state').then(function (r) {
             if (r && r.network) {
                 panelReboot.sawDown = true;
@@ -224,6 +234,7 @@ function panelRebootWatch() {
                 }
             } else if (Date.now() > panelReboot.at + 10 * 60000) {
                 clearInterval(panelReboot.poll);
+                panelReboot.poll = null;
                 window.panelRebootPending = false;
                 panelRebootRefresh();
             }
