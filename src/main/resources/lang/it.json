@@ -4101,7 +4101,7 @@
   "server.um.removalCandidates.8": "programmi installati: qui si guardano solo quelli di testo, cioè gli script",
   "server.um.removalCandidates.9": "come sopra",
   "server.um.findSystemUpdates.1": "sistema non aggiornabile con freebsd-update",
-  "server.um.defaultsConsistency.2": "Mk/bsd.default-versions.mk del repository ufficiale dei port FreeBSD (cgit.freebsd.org), rami main e 2026Q4 — coincidono. Verificato il 27/12/2026.",
+  "server.um.defaultsConsistency.2": "Mk/bsd.default-versions.mk del repository ufficiale dei port FreeBSD (cgit.freebsd.org), rami main e 2026Q4 — coincidono. Verificato il 31/12/2026.",
   "server.um.defaultsConsistency.3": "È una fotografia datata, non una lettura dal vivo: per questo confronto il pannello non va su internet. Va riverificata quando cambia il trimestre.",
   "server.um.dovecotCompatibility.1": "Nessun file di configurazione trovato in {dovecotDir}: impossibile dire se sopravvivrebbe alla 2.4.",
   "server.um.dovecotCompatibility.4": "sintassi nuova %{user}, %{user | domain}, %{home}",

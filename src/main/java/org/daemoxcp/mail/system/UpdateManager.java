@@ -897,7 +897,7 @@ public final class UpdateManager {
      * what departing from it entails.
      *
      * SOURCE: Mk/bsd.default-versions.mk from the official ports repository
-     * (cgit.freebsd.org), branches main and 2026Q4 - they match. Verified on 2026-12-27 (PHP was 8.4 until 2026Q3).
+     * (cgit.freebsd.org), branches main and 2026Q4 - they match. Verified on 2026-12-31 (PHP was 8.4 until 2026Q3).
      *
      * It is a dated snapshot, not a live read: the panel does not go on the internet.
      * It must be re-verified when the quarter changes, and the tab says so instead of making people
@@ -916,9 +916,10 @@ public final class UpdateManager {
 
     /**
      * The PHP versions FreeBSD builds the extensions and Roundcube for, beside the default (_ALL_PHP_VERSIONS of
-     * Mk/Uses/php.mk, same branches, same day): one of these is not a fault, and the panel itself installs 8.4.
+     * Mk/Uses/php.mk, main, same day): one of these is not a fault, and the panel itself installs 8.4. Not 8.2: its security
+     * support ended on 2026-12-31, and main took it away; 2026Q4 is the last branch that has it.
      */
-    static final java.util.Set<String> PHP_BUILT = java.util.Set.of("php82", "php83", "php84", "php85", "php86");
+    static final java.util.Set<String> PHP_BUILT = java.util.Set.of("php83", "php84", "php85", "php86");
 
     /**
      * What is installed of a component of DEFAULTS, as pkg names it. Each script is written here whole, as fixed text:
