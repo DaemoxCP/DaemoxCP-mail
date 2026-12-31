@@ -31,7 +31,8 @@ import java.util.regex.Pattern;
  * <p>After each question the panel asks fail2ban to repeat a word made for it ({@code echo}): the answer is what comes before
  * that word, whole and never another question's. When something is not as expected the answer here is null, and the question
  * is asked with a program of its own, as before: words that are not plain, an error that is not fail2ban's refusal, a program
- * that ended, one without this mode.
+ * that ended, one without this mode, and fail2ban stopped: it is fail2ban's server that repeats the word, so without it an error
+ * comes in its place ({@link #unanswered}). Until that was looked for, the page waited two minutes for a fail2ban just stopped.
  *
  * <p>The program ends {@link #idleMillis} after the last question, and at the latest {@link #ageMillis} after its start: it
  * sees the end of its input. It does too when the panel ends, however it ends.
@@ -49,10 +50,17 @@ final class Fail2banConversation {
     /** Any other line the program logs about itself: a socket that refuses, an answer it cannot lay out. */
     private static final Pattern LOGGED = Pattern.compile("(?m)^\\S+ \\S+ fail2ban\\S*\\s+\\[\\d+\\]: (ERROR|WARNING|CRITICAL)\\b");
 
+    /** What takes the place of the word when fail2ban's server is not there: only lines the program logs. */
+    private static final Pattern NO_SERVER = Pattern.compile("(\\S+ \\S+ fail2ban\\S*\\s+\\[\\d+\\]: ERROR[^\\n]*\\n)+");
+    /** How long a program just started has to answer: one that says nothing is not waited for as long as a question. */
+    private static final long START_NANOS = TimeUnit.SECONDS.toNanos(10);
+
     /** How long the program waits for another question, how long it lives, and how long after a failed start it is tried again. */
     static long idleMillis = 10_000;
     static long ageMillis = 60_000;
     static long againMillis = 60_000;
+    /** How long after fail2ban was found stopped: it may be back at any time. */
+    static long stoppedMillis = 1_000;
 
     /** Whose turn it is: one question at a time, in order. Everything below is read and written under it. */
     private static final ReentrantLock TURN = new ReentrantLock(true);
@@ -70,6 +78,8 @@ final class Fail2banConversation {
     /** What the program said since the last answer was taken. */
     private final ByteArrayOutputStream said = new ByteArrayOutputStream();
     private boolean over;
+    /** Its last question had no answer because fail2ban's server is not there. */
+    private boolean unanswered;
 
     private Fail2banConversation(String[] command) throws IOException {
         this.command = List.of(command);
@@ -136,15 +146,19 @@ final class Fail2banConversation {
         String why = "";
         try {
             fresh = new Fail2banConversation(command);
-            first = fresh.answerTo("", until);
+            first = fresh.answerTo("", Math.min(until, System.nanoTime() + START_NANOS));
         } catch (IOException e) {
             why = e.getMessage();
         } finally {
             if (first == null && fresh != null) fresh.end();
         }
+        if (first == null && fresh != null && fresh.unanswered) {
+            notBefore = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(stoppedMillis);
+            return false;
+        }
         if (first == null) {
             notBefore = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(againMillis);
-            if (!toldNoStart) LOGGER.info("fail2ban-client answers one question at a time here (its interactive mode did not start"
+            if (!toldNoStart) LOGGER.info("fail2ban is asked one question at a time for a while (the interactive mode of fail2ban-client did not answer"
                     + (why.isEmpty() ? "" : ": " + why) + "): the Fail2ban page takes longer");
             toldNoStart = true;
             return false;
@@ -177,11 +191,21 @@ final class Fail2banConversation {
                     askedAt = System.nanoTime();
                     return new String(all, 0, from, StandardCharsets.UTF_8);
                 }
+                unanswered = unanswered(all);
                 long left = until - System.nanoTime();
-                if (over || left <= 0) return null;
+                if (unanswered || over || left <= 0) return null;
                 said.wait(Math.max(1, TimeUnit.NANOSECONDS.toMillis(left)));
             }
         }
+    }
+
+    /** Does it end with errors of the program's own where the word should be, between the last two prompts? */
+    private static boolean unanswered(byte[] all) {
+        int from = Math.max(0, all.length - 4_096);
+        String tail = new String(all, from, all.length - from, StandardCharsets.UTF_8);
+        int last = tail.length() - PROMPT.length();
+        int before = last > 0 && tail.endsWith(PROMPT) ? tail.lastIndexOf(PROMPT, last - 1) : -1;
+        return before >= 0 && NO_SERVER.matcher(tail.substring(before + PROMPT.length(), last)).matches();
     }
 
     /** Reads what the program says until it ends, on a thread of its own: a full pipe would stop it. */
@@ -202,6 +226,12 @@ final class Fail2banConversation {
                 said.notifyAll();
             }
         }
+    }
+
+    /** Is there a conversation now? For the tests. */
+    static boolean isOpen() {
+        TURN.lock();
+        try { return open != null && !open.isOver(); } finally { TURN.unlock(); }
     }
 
     private boolean isOver() {

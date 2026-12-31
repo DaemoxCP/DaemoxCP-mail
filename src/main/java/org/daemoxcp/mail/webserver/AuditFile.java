@@ -100,6 +100,11 @@ public final class AuditFile {
                 + " details=\"" + safeDetails + "\"\n";
     }
 
+    /** What is changed on the server itself (security.ServerActions), in the file too; only where there is one: the panel makes it. */
+    public static void fromTheServer(String username, String action, String ip, String details) {
+        if (java.nio.file.Files.isRegularFile(java.nio.file.Path.of(getAuditLogPath()))) writeAuditToFile(action, ip, username, details);
+    }
+
     private static boolean writeAuditToFile(String action, String ip, String username, String details) {
         String path = getAuditLogPath();
         String line = auditLine(action, ip, username, details);

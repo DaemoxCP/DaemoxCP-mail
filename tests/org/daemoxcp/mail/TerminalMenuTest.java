@@ -552,6 +552,8 @@ public class TerminalMenuTest {
                 System.getProperty("mysql.database", "daemoxcp_mail_test"));
         configured(PANEL, WEBMAIL, true);
         check("the test MySQL answers as the panel's", ConsoleCommands.database() == null);
+        Path authLog = Files.writeString(Path.of("auth.log").toAbsolutePath(), "");
+        Main.mailDatabase.setSetting("audit_log_file_path", authLog.toString());
         // As in a menu just opened, where nothing has reached MySQL yet.
         Main.mailDatabase = null;
         Main.mysqlAvailable = false;
@@ -561,6 +563,8 @@ public class TerminalMenuTest {
             String line = r.next() ? r.getString(1) : "none";
             check("what the menu changes is in the activity log (" + line + ")", line.equals("root@server PANEL_SETTINGS 127.0.0.1 port 2096 -> 2087"));
         }
+        String inFile = Files.readString(authLog);
+        check("  and in its file, as what is done from the browser (" + inFile.trim() + ")", inFile.endsWith("[PANEL_SETTINGS] ip=127.0.0.1 user=root@server details=\"port 2096 -> 2087\"\n"));
         Main.mailDatabase.dropAllTables();
         ConsoleCommands.database();
     }

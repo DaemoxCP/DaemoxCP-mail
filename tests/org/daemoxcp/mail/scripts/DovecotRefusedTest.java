@@ -59,7 +59,16 @@ public class DovecotRefusedTest {
                 Result warned = run(base, how + "-warned", setE, 0, "doveconf: Warning: something is not as it should be", null);
                 check("  accepted with a complaint: put back too, as always " + differences(warned), warned.exit == 1 && warned.after.equals(warned.before));
             }
+            for (boolean setE : new boolean[] {true, false}) {
+                Result folder = run(base, "folder-link" + setE, setE, 89, "doveconf: Fatal: no", null, null, "folder");
+                check("conf.d is a link to somebody's own folder: what is in it is as before " + differences(folder), folder.exit == 1
+                        && folder.after.equals(folder.before) && folder.before.containsKey("(theirs) 99-own.conf") && folder.said.contains("[RESTORE] Done"));
+            }
             if (System.getProperty("os.name").contains("FreeBSD") && "root".equals(System.getProperty("user.name"))) {
+                // Their file cannot be written any more when it has to come back: it is not said that it did.
+                Result locked = run(base, "locked", true, 89, "doveconf: Fatal: no", null, null, "locked");
+                check("a file that cannot be given back: said, with where the copy is", locked.exit == 1 && !locked.said.contains("[RESTORE] Done")
+                        && locked.said.contains("could not be put back whole") && differences(locked).equals("{(their own file)=changed}"));
                 Path small = Files.createDirectory(base.resolve("small"));
                 check("a disk of 64 KB", Shell.run(LIMIT, "mount", "-t", "tmpfs", "-o", "size=65536", "tmpfs", small.toString()).success());
                 try {
@@ -97,9 +106,16 @@ public class DovecotRefusedTest {
     }
 
     static Result run(Path base, String name, boolean setE, int doveconfExit, String doveconfSays, Path small, String backups) throws Exception {
+        return run(base, name, setE, doveconfExit, doveconfSays, small, backups, "");
+    }
+
+    /** {@code special}: "folder", conf.d is a link to a folder of somebody's; "locked", their own file is closed to everyone while doveconf is asked. */
+    static Result run(Path base, String name, boolean setE, int doveconfExit, String doveconfSays, Path small, String backups, String special) throws Exception {
         Path w = Files.createDirectory(base.resolve(name.replace(' ', '-')));
         Path etc = small == null ? w.resolve("etc") : small.resolve(name);
-        Files.createDirectories(etc.resolve("conf.d"));
+        Files.createDirectories(etc);
+        Path real = Files.createDirectory(special.equals("folder") ? w.resolve("their-conf.d") : etc.resolve("conf.d"));
+        if (special.equals("folder")) Files.createSymbolicLink(etc.resolve("conf.d"), real);
         Files.writeString(etc.resolve("dovecot.conf"), "# somebody's own\nprotocols = imap\n!include conf.d/*.conf\n");
         Files.writeString(etc.resolve("conf.d/10-auth.conf"), "auth_mechanisms = plain\n");
         Files.writeString(etc.resolve("conf.d/99-own.conf"), "# by hand\nmail_max_userip_connections = 40\n");
@@ -110,7 +126,7 @@ public class DovecotRefusedTest {
         Files.createSymbolicLink(etc.resolve("conf.d/10-ssl.conf"), theirs);
 
         Path bin = Files.createDirectory(w.resolve("bin"));
-        Path fake = Files.writeString(bin.resolve("doveconf"), "#!/bin/sh\n" + (doveconfSays.isEmpty() ? "" : "echo '" + doveconfSays + "' >&2\n") + "exit " + doveconfExit + "\n");
+        Path fake = Files.writeString(bin.resolve("doveconf"), "#!/bin/sh\n" + (special.equals("locked") ? "chflags schg " + theirs + "\n" : "") + (doveconfSays.isEmpty() ? "" : "echo '" + doveconfSays + "' >&2\n") + "exit " + doveconfExit + "\n");
         Files.setPosixFilePermissions(fake, PosixFilePermissions.fromString("rwxr-xr-x"));
         String fragment = DovecotConfig.fromPanelConfig().scriptFragment();
         String moved = fragment.replace("DOVECOT_ETC=/usr/local/etc/dovecot\n", "DOVECOT_ETC=" + etc + "\n")
@@ -124,12 +140,16 @@ public class DovecotRefusedTest {
         Map<String, String> before = state(etc, theirs);
         Shell.Result r = Shell.run(LIMIT, "sh", script.toString());
         Map<String, String> after = state(etc, theirs);
+        if (special.equals("locked")) Shell.run(LIMIT, "chflags", "noschg", theirs.toString());
         if (small != null) Shell.run(LIMIT, "rm", "-rf", small.resolve("filler").toString(), etc.toString());
         Files.writeString(w.resolve("said.txt"), r.output());
         return new Result(r.exitCode(), r.output(), before, after);
     }
 
-    /** Every name in the folder with its text, its permissions or what it points at, and the file behind the link. */
+    /**
+     * Every name in the folder with its text, its permissions or what it points at, and what is behind the links. A file that was never
+     * changed is the same file, not a copy of it: a disk with no room left takes it away for nothing.
+     */
     static Map<String, String> state(Path etc, Path theirs) throws Exception {
         Map<String, String> out = new TreeMap<>();
         try (Stream<Path> all = Files.walk(etc)) {
@@ -138,9 +158,10 @@ public class DovecotRefusedTest {
                 String mode = PosixFilePermissions.toString(Files.getPosixFilePermissions(p, LinkOption.NOFOLLOW_LINKS));
                 if (Files.isSymbolicLink(p)) out.put(n, "link " + Files.readSymbolicLink(p));
                 else if (Files.isDirectory(p)) out.put(n + "/", mode);
-                else out.put(n, mode + "\n" + Files.readString(p, StandardCharsets.UTF_8));
+                else out.put(n, mode + "\n" + (n.endsWith("99-own.conf") ? Files.getAttribute(p, "unix:ino") + " " + Files.getLastModifiedTime(p) + "\n" : "") + Files.readString(p, StandardCharsets.UTF_8));
             }
         }
+        if (Files.isSymbolicLink(etc.resolve("conf.d"))) state(etc.resolve("conf.d").toRealPath(), theirs).forEach((k, v) -> out.put("(theirs) " + k, v));
         out.put("(their own file)", Files.readString(theirs));
         return out;
     }

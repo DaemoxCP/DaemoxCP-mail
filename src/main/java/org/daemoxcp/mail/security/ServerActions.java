@@ -21,6 +21,8 @@ public final class ServerActions {
         if (Main.dbManager == null) return;
         Main.connectIfInstalled();
         if (Main.mailDatabase != null && Main.mailDatabase.isConnected()) Main.mailDatabase.logAuditEvent(action, "127.0.0.1", detail, ACTOR);
+        // And in the file, as what is done from the browser: it is there with MySQL stopped too
+        org.daemoxcp.mail.webserver.AuditFile.fromTheServer(ACTOR, action, "127.0.0.1", detail);
     }
 
     /**

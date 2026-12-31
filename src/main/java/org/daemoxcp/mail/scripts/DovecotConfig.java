@@ -180,16 +180,15 @@ public final class DovecotConfig {
             fi
 
             # --- Safety copy: it is what makes everything else reversible ---
-            # A file that is a link to somebody's own file is written through the link: what is behind it is kept too,
-            # because the link alone would not bring its text back.
+            # A link to somebody's own file or folder is written through: what is behind it is kept too, because the link
+            # alone would not bring its text back.
             DOVECOT_BAK="/var/db/daemoxcp-mail/dovecot-config-$(date '+%Y%m%d-%H%M%S')"
             DOVECOT_LINKED="$DOVECOT_BAK.linked"
             if [ -d "$DOVECOT_ETC" ]; then
                 mkdir -p "$DOVECOT_BAK"
-                find "$DOVECOT_ETC/" -type l | while IFS= read -r l; do
-                    [ -f "$l" ] || continue
-                    kept="$DOVECOT_LINKED/${l#"$DOVECOT_ETC/"}"
-                    mkdir -p "$(dirname "$kept")" && cp -pL "$l" "$kept" || exit 1
+                (cd "$DOVECOT_ETC/" && find . -type l) | while IFS= read -r n; do
+                    [ -e "$DOVECOT_ETC/$n" ] || continue
+                    mkdir -p "$(dirname "$DOVECOT_LINKED/$n")" && cp -RpL "$DOVECOT_ETC/$n" "$DOVECOT_LINKED/$n" || exit 1
                 done && cp -Rp "$DOVECOT_ETC/." "$DOVECOT_BAK/" || {
                     echo "[ERROR] The copy of the present configuration could not be made: nothing was changed."
                     exit 1
@@ -197,6 +196,30 @@ public final class DovecotConfig {
                 sync
                 echo "[CONFIG] Previous configuration saved in $DOVECOT_BAK"
             fi
+
+            # The text, the owner and the permissions of $1 given to $2, only where they are different; through a link.
+            dovecot_as() {
+                [ -d "$1" ] || cmp -s "$1" "$2" || cat "$1" > "$2" || return 1
+                [ "$(stat -L -f '%u:%g %Lp' "$1")" = "$(stat -L -f '%u:%g %Lp' "$2")" ] || \\
+                    { chown "$(stat -L -f '%u:%g' "$1")" "$2" && chmod "$(stat -L -f '%Lp' "$1")" "$2"; }
+            }
+            # $1 a copy of a folder, $2 the folder: as in the copy again. What the copy does not have goes first (it is of the
+            # new configuration, and gives its space back); then only what is different is touched, so that a disk with no
+            # room left takes nothing away that was never changed.
+            dovecot_back() {
+                (cd "$2/" && find . -mindepth 1 | sort -r) | while IFS= read -r n; do
+                    [ -e "$1/$n" ] || [ -L "$1/$n" ] || rm -rf "$2/$n"
+                done
+                (cd "$1/" && find . -mindepth 1 | sort) | while IFS= read -r n; do
+                    if [ -L "$1/$n" ]; then
+                        [ "$(readlink "$1/$n")" = "$(readlink "$2/$n")" ] || { rm -rf "$2/$n"; cp -RpP "$1/$n" "$2/$n"; } || exit 1
+                    elif [ ! -e "$2/$n" ]; then
+                        cp -Rp "$1/$n" "$2/$n" || exit 1
+                    else
+                        dovecot_as "$1/$n" "$2/$n" || exit 1
+                    fi
+                done
+            }
 
             # Everything that writes is in the parentheses, and stops at the first thing that goes wrong: a full disk, a
             # command that fails, Dovecot that refuses. Whatever it was, the lines after them put the configuration of
@@ -249,13 +272,15 @@ public final class DovecotConfig {
                 echo "[ERROR] The new configuration was not put in place (exit $DOVECOT_WRITTEN)."
                 if [ -d "$DOVECOT_BAK" ]; then
                     echo "[RESTORE] Putting back the previous configuration from $DOVECOT_BAK"
-                    # What is in the folder, not the folder: it may be somebody's own link to another place.
-                    find "$DOVECOT_ETC/" -mindepth 1 -delete
-                    if cp -Rp "$DOVECOT_BAK/." "$DOVECOT_ETC/"; then
-                        [ ! -d "$DOVECOT_LINKED" ] || (cd "$DOVECOT_LINKED" && find . -type f) | while IFS= read -r f; do
-                            cat "$DOVECOT_LINKED/$f" > "$DOVECOT_ETC/$f"
-                        done
-                        sync
+                    DOVECOT_BACK=yes
+                    dovecot_back "$DOVECOT_BAK" "$DOVECOT_ETC" || DOVECOT_BACK=no
+                    (cd "$DOVECOT_BAK/" && find . -type l) | while IFS= read -r n; do
+                        if [ -d "$DOVECOT_LINKED/$n" ]; then dovecot_back "$DOVECOT_LINKED/$n" "$DOVECOT_ETC/$n" || exit 1
+                        elif [ -f "$DOVECOT_LINKED/$n" ]; then dovecot_as "$DOVECOT_LINKED/$n" "$DOVECOT_ETC/$n" || exit 1
+                        fi
+                    done || DOVECOT_BACK=no
+                    sync
+                    if [ "$DOVECOT_BACK" = yes ]; then
                         echo "[RESTORE] Done. The service was NOT restarted: it keeps running with the previous configuration."
                     else
                         echo "[ERROR] It could not be put back whole: copy it by hand from $DOVECOT_BAK before Dovecot starts again."

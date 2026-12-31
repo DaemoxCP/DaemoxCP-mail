@@ -32,7 +32,7 @@ public class DiskCopyTest {
     private static final Map<String, String> SHELL = Map.ofEntries(
             Map.entry("/etc/resolv.conf", "put back by the same command, if at all"),
             Map.entry("/etc/resolvconf.conf", "put back by the same command, if at all"),
-            Map.entry("\"$DOVECOT_BAK/.\"", "the way back: the copy stays"),
+            Map.entry("\"$1/$n\" \"$2/$n\"", "the way back: the copy stays"),
             Map.entry("\\\"$1\\\"/my.cnf /usr/local/etc", "the way back: the copy stays"),
             Map.entry("\\\"$1\\\"/my.cnf \\\"$2\\\"", "the way back: the copy stays"),
             Map.entry("\\\"$1\\\"/nginx.conf \\\"$2\\\"", "the way back: the copy stays"),

@@ -58,6 +58,11 @@ public class Fail2banConversationTest {
             #!/bin/sh
             L=%s
             answer() {
+              if [ -e "$L.stopped" ]; then
+                echo "2026-12-31 07:13:13,690 fail2ban                [20073]: ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running?"
+                [ -n "$T" ] || exit 255
+                return
+              fi
               case "$*" in
                 "echo "*) echo "$2" ;;
                 "get long "*) awk 'BEGIN { for (i = 0; i < 9000; i++) printf "198.51.100.%%d 2026-12-31 08:00:00 + 600 = line %%d\\n", i %% 250, i }' ;;
@@ -145,6 +150,20 @@ public class Fail2banConversationTest {
         clean &= ask("status", "last").output().equals("answer to status last\n");
         check("  and the late answer is nobody's: the twenty questions after it, and one when it would have come, have theirs", clean);
 
+        // fail2ban stopped: its client's own error comes where the repeated word should be, and nothing may wait for the word.
+        Path stopped = Files.writeString(Path.of(log + ".stopped"), "");
+        for (String when : List.of("while a conversation is open", "already, with none open", "still")) {
+            t0 = System.nanoTime();
+            r = ask("status", "stopped");
+            ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0);
+            check("fail2ban stopped " + when + ": said at once, as its own program says it (" + ms + " ms)", r.exitCode() == 255 && !r.timedOut()
+                    && r.output().contains("Is fail2ban running?") && ms < 2500);
+        }
+        Files.delete(stopped);
+        Thread.sleep(Fail2banConversation.stoppedMillis + 100);
+        long own = lines(log, "single");
+        check("  started again: a conversation again", ask("status", "started").output().equals("answer to status started\n") && lines(log, "single") == own);
+
         long idle = Fail2banConversation.idleMillis, age = Fail2banConversation.ageMillis, again = Fail2banConversation.againMillis;
         try {
             Fail2banConversation.idleMillis = 300;
@@ -231,6 +250,25 @@ public class Fail2banConversationTest {
         long single = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0);
         check("every answer and exit code the same as with a program each (" + different + " different)", different == 0);
         check("in a fifth of the time or less: " + talk + " ms against " + single, talk * 5 < single);
+
+        // The real one stopped with a conversation open (31/12/2026: the page waited two minutes for it, and only the live trial saw it)
+        if ("yes".equals(System.getProperty("e2e.vm"))) {
+            ask("ping");
+            Shell.runShell(Duration.ofSeconds(60), "service fail2ban stop > /dev/null 2>&1");
+            try {
+                for (String when : List.of("stopped under a conversation", "still stopped")) {
+                    t0 = System.nanoTime();
+                    Shell.Result r = ask("status");
+                    long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0);
+                    check("fail2ban " + when + ": said at once (" + r.exitCode() + ", " + ms + " ms)", r.exitCode() == 255 && !r.timedOut() && ms < 5000);
+                }
+            } finally {
+                Shell.runShell(Duration.ofSeconds(60), "service fail2ban start > /dev/null 2>&1");
+            }
+            for (int i = 0; i < 100 && !ask("ping").output().contains("pong"); i++) Thread.sleep(200);
+            Thread.sleep(Fail2banConversation.stoppedMillis + 100);
+            check("  started: every jail back, in one conversation", ask("status").output().contains("Jail list") && Fail2banConversation.isOpen());
+        }
 
         ProcessBuilder pb = new ProcessBuilder(System.getProperty("java.home") + "/bin/java", "-cp", System.getProperty("java.class.path"),
                 Fail2banConversationTest.class.getName(), "ask-and-die");
