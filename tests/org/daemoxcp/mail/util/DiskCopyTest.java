@@ -39,7 +39,6 @@ public class DiskCopyTest {
             Map.entry("\\\"$1\\\"/nginx-\\\"$2\\\"", "the way back: the copy stays"),
             Map.entry("\\\"$1\\\"/config.inc.php", "the way back: the copy stays"),
             Map.entry("30, copy, mainCf", "the way back: the copy stays"),
-            Map.entry("etc-2.4-refused", "the way back: the copy stays"),
             Map.entry("cp -p \" + v", "a command that is only shown"),
             Map.entry("\\\"$1\\\"/. \\\"$2\\\"/", "a copy to work on"),
             Map.entry("\\\"$1\\\"/. \\\"$t\\\"/", "a copy to work on"),

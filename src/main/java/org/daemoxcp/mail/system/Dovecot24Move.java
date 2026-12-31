@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import org.daemoxcp.mail.i18n.I18n;
+import org.daemoxcp.mail.scripts.DovecotConfig;
 import org.daemoxcp.mail.security.TemporaryFiles;
 import org.daemoxcp.mail.util.ErrorText;
 import org.daemoxcp.mail.util.FileText;
@@ -437,7 +438,7 @@ public final class Dovecot24Move {
             backupDir = DOVECOT24_BACKUP + "/" + ts;
             if (!UpdateManager.ok("mkdir -p -m 700 \"$1\" && chmod 700 \"$1\" && mkdir -m 700 \"$2\" && mkdir -m 700 \"$2\"/pkg", 30, DOVECOT24_BACKUP, backupDir))
                 throw new IllegalStateException("cannot create " + backupDir);
-            if (!UpdateManager.ok("cp -Rp \"$1\" \"$2\"/etc && sync", 120, UpdateManager.DOVECOT_DIR, backupDir) || !UpdateManager.ok("test -f \"$1\"/etc/dovecot.conf", 15, backupDir))
+            if (!UpdateManager.ok(DovecotConfig.FOLDER_COPY + "dovecot_keep \"$1\" \"$2\"/etc", 120, UpdateManager.DOVECOT_DIR, backupDir) || !UpdateManager.ok("test -f \"$1\"/etc/dovecot.conf", 15, backupDir))
                 throw new IllegalStateException("the copy of " + UpdateManager.DOVECOT_DIR + " did not succeed");
             for (String n : remove) {
                 String nv = UpdateManager.sh("pkg query %n-%v \"$1\" 2>/dev/null", 20, n).trim();
@@ -484,7 +485,7 @@ public final class Dovecot24Move {
             job.write("[5/" + TOT + "] " + I18n.tr("server.um.dv24move.s5"));
             script = TemporaryFiles.file(TemporaryFiles.system(), "dovecot24-config-", ".sh");
             Files.setPosixFilePermissions(script, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"));
-            Files.writeString(script, "#!/bin/sh\nset -e\n" + org.daemoxcp.mail.scripts.DovecotConfig.fromPanelConfig().scriptFragment() + "\n");
+            Files.writeString(script, "#!/bin/sh\nset -e\n" + DovecotConfig.fromPanelConfig().scriptFragment() + "\n");
             // The password from the ENVIRONMENT, as in the regeneration: not in the text of the script nor on the
             // command line.
             Map<String, String> env = new LinkedHashMap<>();
@@ -591,6 +592,10 @@ public final class Dovecot24Move {
         return false;
     }
 
+    /** $1 the move's folder, $2 Dovecot's: the 2.4 configuration kept to be read, the one of before put back, links and what is behind them. */
+    static final String CONFIGURATION_BACK = DovecotConfig.FOLDER_COPY
+            + "rm -rf \"$1\"/etc-2.4-refused \"$1\"/etc-2.4-refused.linked; dovecot_keep \"$2\" \"$1\"/etc-2.4-refused; dovecot_put_back \"$1\"/etc \"$2\"";
+
     /**
      * Puts 2.3 back as it was, from the copy of the move: out with the 2.4 packages and what the plan brought only
      * for them, in with the 2.3 ones rebuilt by pkg create, the previous configuration, Dovecot started, and again
@@ -622,7 +627,7 @@ public final class Dovecot24Move {
             }
             for (String f : pkgFiles)
                 if (UpdateManager.runLoggedWith(job, "pkg add \"$1\" 2>&1", 300, null, null, f) != 0) return false;
-            if (!UpdateManager.ok("rm -rf \"$1\"/etc-2.4-refused && mv \"$2\" \"$1\"/etc-2.4-refused && cp -Rp \"$1\"/etc \"$2\"", 120, backupDir, UpdateManager.DOVECOT_DIR)) return false;
+            if (!UpdateManager.ok(CONFIGURATION_BACK, 120, backupDir, UpdateManager.DOVECOT_DIR)) return false;
             job.write("    " + I18n.tr("server.um.dv24move.configBack"));
             if (!startDovecot(job)) return false;
             // The panel's rules compiled again by 2.3, if 2.4 had already recompiled them (finding 241).
@@ -654,11 +659,11 @@ public final class Dovecot24Move {
     public static JSONObject dovecot24Preview() {
         JSONObject r = new JSONObject().put("success", true);
         try {
-            org.daemoxcp.mail.scripts.DovecotConfig c = org.daemoxcp.mail.scripts.DovecotConfig.fromPanelConfig();
+            DovecotConfig c = DovecotConfig.fromPanelConfig();
             // Every flavor, of 2.3 and of 2.4: like the script (DovecotConfig).
             boolean pigeonhole = !UpdateManager.sh("pkg query -g %n 'dovecot-pigeonhole*' 'dovecot24-pigeonhole*' 2>/dev/null", 15).isBlank();
             JSONArray file = new JSONArray();
-            for (var f : org.daemoxcp.mail.scripts.DovecotConfig.file24()) {
+            for (var f : DovecotConfig.file24()) {
                 String text = f.content()
                         .replace("${DB_USER}", c.getDbUser())
                         .replace("${DB_NAME}", c.getDbName())
@@ -668,7 +673,7 @@ public final class Dovecot24Move {
                         .put("content", text));
             }
             JSONArray ver = new JSONArray();
-            for (String[] v : org.daemoxcp.mail.scripts.DovecotConfig.checks24())
+            for (String[] v : DovecotConfig.checks24())
                 ver.put(new JSONObject().put("state", v[0]).put("setting", v[1]).put("note", v[2]));
             return r.put("file", file).put("checks", ver)
                     .put("dbName", c.getDbName()).put("dbUser", c.getDbUser())

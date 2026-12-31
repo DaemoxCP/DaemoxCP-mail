@@ -44,6 +44,7 @@ import org.daemoxcp.mail.scripts.DovecotConfig;
  *     SELECT), the password quoted; LMTP stops before DATA; POP3's greeting, and a port that accepts and closes at
  *     once (pop3-login dying on 2.4 after a reload) is not POP3; ManageSieve's extensions; the authentication socket's
  *     greeting, a silent one and a missing one.
+ *  6. The configuration's way back: the folder as before, somebody's links and what is behind them, also when the whole folder is a link.
  */
 public class DovecotMoveTest {
 
@@ -58,6 +59,7 @@ public class DovecotMoveTest {
             lmtpTarget();
             beforeAndAfter();
             probes(work);
+            for (boolean linked : new boolean[] {false, true}) wayBack(work, linked);
         } finally {
             new ProcessBuilder("rm", "-rf", work.toString()).start().waitFor();
         }
@@ -163,6 +165,41 @@ public class DovecotMoveTest {
         r.put("IMAP login on 993", imapFailure);
         r.put("ManageSieve 4190", null);
         return new UpdateManager.MailState(r, new TreeSet<>(listeners), sieve == null ? null : new TreeSet<>(sieve), "dovecot");
+    }
+
+    static void wayBack(Path work, boolean linked) throws Exception {
+        System.out.println("== 6. The configuration's way back" + (linked ? ", Dovecot's folder a link" : "") + " ==");
+        Path w = Files.createDirectory(work.resolve("back-" + linked)), backup = Files.createDirectory(w.resolve("backup"));
+        Path real = Files.createDirectory(w.resolve("real")), dovecot = real;
+        if (linked) dovecot = Files.createSymbolicLink(w.resolve("dovecot"), real);
+        Path own = Files.writeString(w.resolve("own-ssl.conf"), "ssl = required\n"), ownFolder = Files.createDirectory(w.resolve("own-folder"));
+        Files.writeString(ownFolder.resolve("rules"), "of before\n");
+        Files.createDirectory(real.resolve("conf.d"));
+        Files.writeString(real.resolve("dovecot.conf"), "2.3\n");
+        Files.writeString(real.resolve("conf.d/90-own.conf"), "by hand\n");
+        Path secret = Files.writeString(real.resolve("master-users"), "secret\n");
+        Files.setPosixFilePermissions(secret, java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"));
+        Files.createSymbolicLink(real.resolve("conf.d/10-ssl.conf"), own);
+        Files.createSymbolicLink(real.resolve("more"), ownFolder);
+        String list = "cd \"$1\" && find -L . ../own-ssl.conf ../own-folder | sort | xargs stat -L -f '%N %Lp %u:%g' && find . -type l | sort | xargs readlink && find -L . -type f | sort | xargs cat";
+        String before = UpdateManager.sh(list, 30, real.toString());
+        check("the copy is made", UpdateManager.ok(DovecotConfig.FOLDER_COPY + "dovecot_keep \"$1\" \"$2\"/etc", 60, dovecot.toString(), backup.toString()));
+
+        // What the 2.4 configuration does: writes through the links, new files, a file gone
+        Files.writeString(real.resolve("dovecot.conf"), "2.4\n");
+        Files.writeString(real.resolve("conf.d/10-ssl.conf"), "ssl of 2.4\n");
+        Files.writeString(real.resolve("conf.d/10-new.conf"), "new\n");
+        Files.writeString(real.resolve("more/rules"), "of 2.4\n");
+        Files.writeString(real.resolve("more/another"), "of 2.4\n");
+        Files.delete(real.resolve("conf.d/90-own.conf"));
+        Files.setPosixFilePermissions(secret, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+        check("  changed by the move", !UpdateManager.sh(list, 30, real.toString()).equals(before));
+        check("the way back says yes", UpdateManager.ok(Dovecot24Move.CONFIGURATION_BACK, 60, backup.toString(), dovecot.toString()));
+        String after = UpdateManager.sh(list, 30, real.toString());
+        check("  every file, permission and link as before, and what is behind the links", after.equals(before) && Files.isSymbolicLink(real.resolve("more")));
+        check("  the folder itself is what it was", Files.isSymbolicLink(dovecot) == linked);
+        check("  the 2.4 configuration is kept, to be read", Files.readString(backup.resolve("etc-2.4-refused/dovecot.conf")).equals("2.4\n")
+                && Files.readString(backup.resolve("etc-2.4-refused.linked/conf.d/10-ssl.conf")).equals("ssl of 2.4\n"));
     }
 
     static void probes(Path work) throws Exception {
