@@ -114,6 +114,16 @@ public class SieveCompilerE2ETest {
         check("  and the next delivery is quiet again" + (noise.isEmpty() ? "" : ": " + noise),
                 noise.isEmpty() && count(ALICE, "SieveTwo", s) == 1);
 
+        // What "Regenerate" does to the rule that moves spam: the same text, written again (31/12/2026)
+        Files.writeString(SCRIPT, other);
+        check("the same text written again: the compiled file is made again, though it would be the same",
+                SieveCompiler.refresh(SCRIPT).status() == SieveCompiler.Status.COMPILED && SieveCompiler.newer(BINARY, SCRIPT));
+        check("  and then left as it is", SieveCompiler.refresh(SCRIPT).status() == SieveCompiler.Status.UNCHANGED);
+        int before = newLog().size();
+        s = deliver(CAROL, ALICE, "compiled-" + RUN + "-f");
+        noise = sieveNoise(before);
+        check("  and a delivery after it is quiet" + (noise.isEmpty() ? "" : ": " + noise), noise.isEmpty() && countAll(ALICE, s) == 1);
+
         System.out.println("\n== 3. validateScript ==");
         SieveGenerator.ValidationResult bad = GENERATOR.validateScript("require \"fileinto\";\nif true { fileinto \"X\" }\n");
         check("a text with an error: refused at its line (" + bad.errorLine + ")", !bad.valid && bad.errorLine == 2);

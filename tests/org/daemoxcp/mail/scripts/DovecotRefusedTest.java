@@ -158,7 +158,7 @@ public class DovecotRefusedTest {
                 String mode = PosixFilePermissions.toString(Files.getPosixFilePermissions(p, LinkOption.NOFOLLOW_LINKS));
                 if (Files.isSymbolicLink(p)) out.put(n, "link " + Files.readSymbolicLink(p));
                 else if (Files.isDirectory(p)) out.put(n + "/", mode);
-                else out.put(n, mode + "\n" + (n.endsWith("99-own.conf") ? Files.getAttribute(p, "unix:ino") + " " + Files.getLastModifiedTime(p) + "\n" : "") + Files.readString(p, StandardCharsets.UTF_8));
+                else out.put(n, mode + "\n" + Files.getLastModifiedTime(p) + (n.endsWith("99-own.conf") ? " " + Files.getAttribute(p, "unix:ino") : "") + "\n" + Files.readString(p, StandardCharsets.UTF_8));
             }
         }
         if (Files.isSymbolicLink(etc.resolve("conf.d"))) state(etc.resolve("conf.d").toRealPath(), theirs).forEach((k, v) -> out.put("(theirs) " + k, v));

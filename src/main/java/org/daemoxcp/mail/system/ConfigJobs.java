@@ -156,6 +156,10 @@ public final class ConfigJobs {
                 return;
             }
 
+            // The rule that moves spam was written again with the rest: its compiled file must be newer than it
+            SieveBinaries.Result rules = SieveBinaries.refreshNow();
+            job.write("    " + I18n.tr("server.um.dv24move.sieveBinaries", Map.of("done", String.valueOf(rules.recompiled()), "same", String.valueOf(rules.unchanged()))));
+
             job.advance(3, 3);
             job.write("");
             job.write(I18n.tr("server.um.x.dcReload33"));

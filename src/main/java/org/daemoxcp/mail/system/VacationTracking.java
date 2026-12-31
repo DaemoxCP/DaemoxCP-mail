@@ -5,9 +5,7 @@ import org.daemoxcp.mail.security.SafeNames;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -90,11 +88,7 @@ public final class VacationTracking {
 
     /** True if next to the script there is no real compiled file that is strictly newer, as Pigeonhole wants it. */
     static boolean stale(Path script) throws IOException {
-        Path binary = script.resolveSibling(BINARY);
-        if (!Files.isRegularFile(binary, LinkOption.NOFOLLOW_LINKS)) return true;
-        FileTime b = Files.getLastModifiedTime(binary, LinkOption.NOFOLLOW_LINKS);
-        FileTime s = Files.getLastModifiedTime(script, LinkOption.NOFOLLOW_LINKS);
-        return b.compareTo(s) <= 0;
+        return !SieveCompiler.newer(script.resolveSibling(BINARY), script);
     }
 
     /** The result of a run: the scripts recompiled, and those that could not be recompiled. */

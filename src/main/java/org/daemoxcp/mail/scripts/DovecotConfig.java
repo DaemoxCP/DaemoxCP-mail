@@ -114,11 +114,13 @@ public final class DovecotConfig {
                     mkdir -p "$(dirname "$2.linked/$n")" && cp -RpL "$n" "$2.linked/$n" || exit 1
                 done && cp -Rp . "$2/" && sync
             )
-            # The text, the owner and the permissions of $1 given to $2, only where they are different; through a link.
+            # The text, the owner, the permissions and the time of $1 given to $2, only where they are different; through a link.
+            # The time too: a Sieve rule newer than its compiled file is compiled again at every message, with an error each.
             dovecot_as() {
                 [ -d "$1" ] || cmp -s "$1" "$2" || cat "$1" > "$2" || return 1
                 [ "$(stat -L -f '%u:%g %Lp' "$1")" = "$(stat -L -f '%u:%g %Lp' "$2")" ] || \\
-                    { chown "$(stat -L -f '%u:%g' "$1")" "$2" && chmod "$(stat -L -f '%Lp' "$1")" "$2"; }
+                    { chown "$(stat -L -f '%u:%g' "$1")" "$2" && chmod "$(stat -L -f '%Lp' "$1")" "$2"; } || return 1
+                [ "$(stat -L -f %Fm "$1")" = "$(stat -L -f %Fm "$2")" ] || touch -r "$1" "$2"
             }
             # $2 as in $1 again: the links as links
             dovecot_back() {
