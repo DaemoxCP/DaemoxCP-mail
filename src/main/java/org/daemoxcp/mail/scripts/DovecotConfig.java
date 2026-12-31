@@ -97,9 +97,14 @@ public final class DovecotConfig {
     public String getDbName() { return dbName; }
     public String getDbUser() { return dbUser; }
 
+    /** The names of {@link #written()} in a row, as {@link #FOLDER_COPY} wants them in DOVECOT_WRITES: a value given to it, never put in its text. */
+    public static String writtenNames() {
+        return String.join(" ", written());
+    }
+
     /**
      * The copy of Dovecot's folder, and the way back from it, for the shell: {@code dovecot_keep FOLDER COPY} and
-     * {@code dovecot_put_back COPY FOLDER}.
+     * {@code dovecot_put_back COPY FOLDER}, with what the panel writes in the folder in DOVECOT_WRITES ({@link #writtenNames()}).
      *
      * <p>A link to somebody's own file or folder is written through, so what the panel writes behind the links is kept too, beside the
      * copy (COPY.linked): the link alone would not bring its text back. Only that, by name: the rest of a folder of theirs is neither
@@ -107,27 +112,7 @@ public final class DovecotConfig {
      * does not have goes first (it is of the configuration that did not work, and gives its space back); then only what is different is
      * touched, so that a disk with no room left takes nothing away that was never changed. Both say no when something could not be done.
      */
-    public static String folderCopy() {
-        return FOLDER_COPY.replace("__WRITTEN__", String.join(" ", written()));
-    }
-
-    /**
-     * Every file the panel writes in Dovecot's folder: those of both formats, read from what writes them so that none is forgotten; what
-     * is written elsewhere, the learning of the spam (its lines are of 2.4: left behind a link, 2.3 would not start) and the panel's own
-     * mailbox user; and the compiled copies of the rules. DovecotRefusedTest looks for the others in the sources.
-     */
-    static java.util.Set<String> written() {
-        java.util.Set<String> out = new java.util.TreeSet<>();
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^ *(?:cat >|mv \"[^\"]+\") \"\\$DOVECOT_ETC/([A-Za-z0-9._/-]+)\"").matcher(config23() + "\n" + config24());
-        while (m.find()) out.add(m.group(1));
-        out.addAll(java.util.List.of("conf.d/" + org.daemoxcp.mail.system.SpamLearning.CONF_NAME, org.daemoxcp.mail.system.SpamLearning.SPAM_SCRIPT_IN_ETC,
-                org.daemoxcp.mail.system.SpamLearning.HAM_SCRIPT_IN_ETC, "master-users"));
-        for (String f : java.util.List.copyOf(out)) if (f.endsWith(".sieve")) out.add(f.substring(0, f.length() - ".sieve".length()) + ".svbin");
-        return out;
-    }
-
-    private static final String FOLDER_COPY = """
-            DOVECOT_WRITES="__WRITTEN__"
+    public static final String FOLDER_COPY = """
             # The file $2 of the folder $1 is reached through a link: it is somebody's own, or in a folder of theirs
             dovecot_theirs() {
                 q=$1
@@ -137,7 +122,9 @@ public final class DovecotConfig {
                 done
                 return 1
             }
+            # With no list ($DOVECOT_WRITES) both say no: what is behind the links would be forgotten without a word.
             dovecot_keep() (
+                [ -n "$DOVECOT_WRITES" ] || exit 1
                 umask 077
                 mkdir -p "$2" && cd "$1/" || exit 1
                 for n in $DOVECOT_WRITES; do
@@ -171,6 +158,7 @@ public final class DovecotConfig {
             }
             # And then what the panel wrote behind them; a file that was not there goes away, never the link that leads to it
             dovecot_put_back() {
+                [ -n "$DOVECOT_WRITES" ] || return 1
                 dovecot_back "$1" "$2" || return 1
                 for n in $DOVECOT_WRITES; do
                     dovecot_theirs "$2" "$n" && [ -f "$2/$n" ] || continue
@@ -181,6 +169,21 @@ public final class DovecotConfig {
                 sync
             }
             """;
+
+    /**
+     * Every file the panel writes in Dovecot's folder: those of both formats, read from what writes them so that none is forgotten; what
+     * is written elsewhere, the learning of the spam (its lines are of 2.4: left behind a link, 2.3 would not start) and the panel's own
+     * mailbox user; and the compiled copies of the rules. DovecotRefusedTest looks for the others in the sources.
+     */
+    static java.util.Set<String> written() {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?m)^ *(?:cat >|mv \"[^\"]+\") \"\\$DOVECOT_ETC/([A-Za-z0-9._/-]+)\"").matcher(config23() + "\n" + config24());
+        while (m.find()) out.add(m.group(1));
+        out.addAll(java.util.List.of("conf.d/" + org.daemoxcp.mail.system.SpamLearning.CONF_NAME, org.daemoxcp.mail.system.SpamLearning.SPAM_SCRIPT_IN_ETC,
+                org.daemoxcp.mail.system.SpamLearning.HAM_SCRIPT_IN_ETC, "master-users"));
+        for (String f : java.util.List.copyOf(out)) if (f.endsWith(".sieve")) out.add(f.substring(0, f.length() - ".sieve".length()) + ".svbin");
+        return out;
+    }
 
     /**
      * Shell fragment that writes the WHOLE Dovecot configuration, validates it and only
@@ -265,6 +268,7 @@ public final class DovecotConfig {
             fi
 
             # --- Safety copy: it is what makes everything else reversible ---
+            DOVECOT_WRITES="__WRITTEN__"
             __FOLDER_COPY__
             DOVECOT_BAK="/var/db/daemoxcp-mail/dovecot-config-$(date '+%Y%m%d-%H%M%S')"
             if [ -d "$DOVECOT_ETC" ]; then
@@ -338,7 +342,8 @@ public final class DovecotConfig {
             fi
             [ "$DOVECOT_E" = no ] || set -e
             """
-            .replace("__FOLDER_COPY__\n", folderCopy())
+            .replace("__WRITTEN__", writtenNames())
+            .replace("__FOLDER_COPY__\n", FOLDER_COPY)
             .replace("__DBNAME__", dbName)
             .replace("__DBUSER__", dbUser)
             // The blocks must NOT be indented: the shell recognises the terminator of a

@@ -33,7 +33,19 @@ function status(hostHeader, extra) {
     });
 }
 
+// Where the firewall opens the panel's port to Cloudflare only, this computer goes among those addresses in pf's table, in
+// memory, for the time of the test: the panel's own list, the one it believes the header from, stays as it is.
+function door() {
+    const mine = remote("echo $SSH_CLIENT | cut -d' ' -f1").trim();
+    if (!/^[0-9.]+$/.test(mine) || !/<cloudflare> to any port = /.test(remote('pfctl -sr 2>/dev/null; true'))) return;
+    if (/^1/.test(remote('pfctl -q -t cloudflare -T test ' + mine + ' > /dev/null 2>&1 && echo 1 || echo 0'))) return;
+    remote('pfctl -q -t cloudflare -T add ' + mine);
+    process.on('exit', () => remote('pfctl -q -t cloudflare -T delete ' + mine));
+    console.log('the panel\'s port is for Cloudflare only: opened to this computer until the end');
+}
+
 (async () => {
+    door();
     console.log('== 1. Another name, with the headers Cloudflare sends ==');
     const other = await status('evil.example', { 'CF-RAY': '8a1b2c3d4e5f-FRA', 'CF-Connecting-IP': FORGED });
     check('421 Misdirected Request (' + other + ')', other === 421);

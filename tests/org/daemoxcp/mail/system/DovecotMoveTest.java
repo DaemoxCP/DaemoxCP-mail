@@ -188,7 +188,11 @@ public class DovecotMoveTest {
         Files.createSymbolicLink(real.resolve(folder), ownFolder);
         String list = "cd \"$1\" && find . ../own-ssl.conf ../own-folder/" + rule + " | sort | xargs stat -L -f '%N %Lp %u:%g' && find . -type l | sort | xargs readlink && find . ../own-ssl.conf ../own-folder/" + rule + " -type f | sort | xargs cat";
         String before = UpdateManager.sh(list, 30, real.toString());
-        check("the copy is made", UpdateManager.ok(DovecotConfig.folderCopy() + "dovecot_keep \"$1\" \"$2\"/etc", 60, dovecot.toString(), backup.toString()));
+        check("the copy is made", UpdateManager.ok(Dovecot24Move.CONFIGURATION_KEPT, 60, dovecot.toString(), backup.toString(), DovecotConfig.writtenNames()));
+        check("  without the list of what the panel writes, neither the copy nor the way back says yes",
+                !UpdateManager.ok(Dovecot24Move.CONFIGURATION_KEPT, 60, dovecot.toString(), w.resolve("no-list").toString())
+                        && !UpdateManager.ok(Dovecot24Move.CONFIGURATION_BACK, 60, backup.toString(), dovecot.toString())
+                        && UpdateManager.sh(list, 30, real.toString()).equals(before));
 
         // What the 2.4 configuration does: writes through the links, new files, a file gone
         Files.writeString(real.resolve("dovecot.conf"), "2.4\n");
@@ -205,7 +209,7 @@ public class DovecotMoveTest {
         Files.delete(real.resolve("conf.d/90-own.conf"));
         Files.setPosixFilePermissions(secret, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
         check("  changed by the move", !UpdateManager.sh(list, 30, real.toString()).equals(before));
-        check("the way back says yes", UpdateManager.ok(Dovecot24Move.CONFIGURATION_BACK, 60, backup.toString(), dovecot.toString()));
+        check("the way back says yes", UpdateManager.ok(Dovecot24Move.CONFIGURATION_BACK, 60, backup.toString(), dovecot.toString(), DovecotConfig.writtenNames()));
         String after = UpdateManager.sh(list, 30, real.toString());
         check("  every file, permission and link as before, and what is behind the links", after.equals(before) && Files.isSymbolicLink(real.resolve(folder)));
         check("  what is not the panel's in their folder is as they left it", Files.readString(ownFolder.resolve("certificate")).equals("renewed\n")
